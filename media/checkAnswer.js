@@ -4,7 +4,8 @@
 // question's box) and posts answer, draft, link, next, escape, regrade, focused and concern (src/protocol/check.ts).
 //
 // check.js draws the whole page again on every view, the box with it: the keyboard is saved before (saveFocus) and put
-// back after (restoreFocus), and a `focus` keeps trying while its box may not be drawn yet.
+// back after (restoreFocus), and a `focus` stays pending until its box is drawn (a slow first render can take
+// seconds), unless the person types or clicks in the page first.
 import { el, button, joinDots } from './common.js'
 import { watched } from './report.js'
 import { plainText } from './codeSpans.js'
@@ -15,8 +16,6 @@ const MAX_LINES = 6
 const DRAFT_DEBOUNCE_MS = 300
 /** After a { type: 'focus' }: when to report whether the keyboard reached the box (ms). */
 const FOCUS_CHECK_MS = 1200
-/** Its box may still be being drawn: tried this many times, this far apart (ms): about a second. */
-const FOCUS_TRIES = 10, FOCUS_RETRY_MS = 100
 
 /** Question `id`'s box (null: not drawn). */
 const boxOf = (id) => /** @type {HTMLElement | null} */ (document.querySelector(`.answer[data-id="${CSS.escape(id)}"]`))
@@ -27,6 +26,15 @@ const inBox = (e, id) => {
 }
 /** Nothing has the keyboard (the body has it): what was focused went with a redraw. */
 const keyboardFree = () => !document.activeElement || document.activeElement === document.body
+
+/** The keyboard into question `id`'s box, scrolled into view. Whether its box is drawn. */
+function focusInto(id) {
+  const w = boxOf(id)
+  if (!w) return false
+  focusBox(w)
+  w.scrollIntoView({ block: 'nearest' })
+  return true
+}
 
 /** The keyboard into box `w`: its textarea, the caret at `caret` ([start, end]; undefined: the end; null: left as
  *  it is), or else its "Next question ›". Whether there was one. */
@@ -58,6 +66,10 @@ export function answerBoxes(post) {
   let draftTimer
   /** The question whose answer was just sent from its box: once graded, the keyboard goes back into it (or onto "Next"). */
   let sent
+  /** A `focus` whose box is not drawn yet: applied by the render that draws it (restoreFocus). */
+  let pending
+  // The person acted in the page first: their keyboard wins over a pending focus.
+  for (const type of ['keydown', 'mousedown']) document.addEventListener(type, () => { pending = undefined }, true)
 
   /** Grade text: plain text and code links (a click lights the code; the keyboard stays in the box). */
   function parts(ps, id, w) {
@@ -199,6 +211,7 @@ export function answerBoxes(post) {
     },
     /** After: the keyboard back where it was (the box gone after a pass: on "Next question ›"). */
     restoreFocus(k) {
+      if (pending && (!k || k.id === pending) && keyboardFree() && focusInto(pending)) { pending = undefined; return }
       if (backToSentBox(k) || !k) return
       const w = boxOf(k.id)
       if (w) focusBox(w, k.inBox ? k.caret : null)
@@ -210,17 +223,10 @@ export function answerBoxes(post) {
         const ok = document.hasFocus() && inBox(document.activeElement, id)
         post({ type: 'focused', id, ok })
       }, FOCUS_CHECK_MS)
-      const go = () => {
-        const w = boxOf(id)
-        if (!w) return false
-        focusBox(w)
-        w.scrollIntoView({ block: 'nearest' })
-        return true
-      }
-      // The view may still be drawing this question's box (its view update can come a moment later): keep trying.
-      let tries = 0
-      const again = () => { if (!go() && ++tries < FOCUS_TRIES) setTimeout(again, FOCUS_RETRY_MS) }
-      requestAnimationFrame(again)
+      // Its box may not be drawn yet (its view update can come seconds later on a slow machine): then the render that
+      // draws it puts the keyboard there.
+      pending = id
+      requestAnimationFrame(() => { if (pending === id && focusInto(id)) pending = undefined })
     },
   }
 }

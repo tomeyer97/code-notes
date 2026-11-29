@@ -54,7 +54,8 @@ export const branchesTests = [
       await until('codeNotes.checkOnBase on main', () => chk().onBase === true)
     } finally { backTo('feat/limits') }
     await until('back on the branch', () => checkNotes().length === 3 && notesFromCheck().every((n) => !n.missing))
-    assert.equal(chk().onBase, false, 'a feature branch shows the Check view')
+    // The view's context key follows the branch on its own path, a moment after the threads come back.
+    await until('a feature branch shows the Check view', () => chk().onBase === false)
   }),
 
   test('a branch switch while questions are written: they are written for the branch and commit they were started on, kept in .code-notes/.cache (git-ignored), nothing touches the branch checked out, and they are put in place on return', async () => {
