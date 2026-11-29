@@ -37,9 +37,14 @@ jobs:
     needs: version
     uses: ./.github/workflows/ci.yml
 
+  vscode:
+    name: VS Code tests
+    needs: version
+    uses: ./.github/workflows/vscode-tests.yml
+
   publish:
     name: Publish
-    needs: [version, ci]
+    needs: [version, ci, vscode]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The secrets live in this environment; add required reviewers to it to approve each release by hand.

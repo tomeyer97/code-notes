@@ -1,7 +1,9 @@
 name: CI
 
 # The one list of what gates a change: pull requests and main run it, and the release workflow calls it before it
-# publishes. Not here: test:checktour and test:podcast (screenshot drivers to look at), test:grader (needs a model).
+# publishes. Not here: the tests in a real VS Code (vscode-tests.yml: nightly, by hand and before every release; their
+# timing on shared runners varies too much to gate every change), test:checktour and test:podcast (screenshot drivers
+# to look at), test:grader (needs a model).
 on:
   push:
     branches: [main]
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   test:
-    name: Build, lint, unit tests, VS Code tests
+    name: Build, lint, unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -36,8 +38,6 @@ jobs:
           python3 skills/code-journey/scripts/journey.py help all > /dev/null
           python3 skills/code-journey/scripts/journey.py check examples/shop place-order quiet
           node skills/understanding-check/scripts/questions.mjs > /dev/null
-      - name: Tests in a real VS Code
-        run: npm run test:integration
       - name: Package
         run: npm run package -- --out code-notes.vsix
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
