@@ -1,0 +1,44 @@
+name: VS Code tests
+
+# The extension in a real VS Code (npm run test:integration). Not a gate for every change: on shared runners their
+# timing varies, so they run nightly, by hand, and before every release (release.yml calls this workflow).
+# A failing run gets one retry; a test that passes only on the retry is reported as flaky (a warning and the job
+# summary), so a flaky test is seen without turning the run red.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: vscode-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  vscode:
+    name: Tests in a real VS Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - name: Tests in a real VS Code (one retry; passing only on the retry is reported as flaky)
+        shell: bash
+        run: |
+          set +e
+          failed() { grep -E '^\s+✗ ' "$1" | sed -E 's/^\s*✗ /- /'; }
+          npm run test:integration 2>&1 | tee first.log
+          if [ "${PIPESTATUS[0]}" -eq 0 ]; then echo "### Passed" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          { echo "### Failed on the first run"; failed first.log; } >> "$GITHUB_STEP_SUMMARY"
+          npm run test:integration 2>&1 | tee second.log
+          if [ "${PIPESTATUS[0]}" -eq 0 ]; then
+            echo "::warning title=Flaky VS Code tests::passed only on the retry; the tests that failed first are in the job summary"
+            echo "### Passed on the retry: the tests above are flaky" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          { echo "### Failed again on the retry"; failed second.log; } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
