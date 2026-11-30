@@ -2,7 +2,7 @@
   "name": "code-notes",
   "displayName": "Code Notes",
   "description": "Understand code you did not write: notes your coding agent answers, journeys through how it works, and an understanding check before you merge.",
-  "version": "0.27.1",
+  "version": "0.27.2",
   "publisher": "tomeyer97",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -925,6 +925,11 @@
         "command": "codeNotes.dismissExplanation",
         "key": "escape",
         "when": "codeNotes.explanationShown && editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !inSnippetMode && !codeNotes.moving"
+      },
+      {
+        "command": "codeNotes.endJourney",
+        "key": "escape",
+        "when": "codeNotes.bridgeTourWalked && editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !inSnippetMode && !codeNotes.moving && !codeNotes.explanationShown"
       }
     ],
     "menus": {

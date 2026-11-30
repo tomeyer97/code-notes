@@ -1,8 +1,8 @@
 # The bridge: driving Code Notes from another program
 
 A program on the same computer — a *controller*, such as a desktop assistant or a script — can drive the Code Notes
-extension in every open VS Code window: show lines with an explanation beside them, play a journey from a step, add a
-note, and read where the reader is. The extension dials the controller over a WebSocket; the controller only has to
+extension in every open VS Code window: show lines with an explanation beside them, walk the reader through a few
+steps of its own, play a journey from a step, add a note, and read where the reader is. The extension dials the controller over a WebSocket; the controller only has to
 listen. (The code: `src/bridge/`, `src/core/bridge/`, the messages in `src/protocol/bridge.ts`.)
 
 ## Being found
@@ -47,14 +47,16 @@ the only one besides loopback the extension dials: the token never leaves the co
 Every message is one JSON text frame. When a connection opens, the extension's first message is its hello:
 
 ```json
-{"type": "hello", "protocol": 1, "token": "a long random string", "client": "code-notes", "version": "0.27.1",
+{"type": "hello", "protocol": 1, "token": "a long random string", "client": "code-notes", "version": "0.27.2",
  "window": {"folders": [{"name": "shop", "path": "/home/sam/shop", "uri": "file:///home/sam/shop"}],
-            "remoteName": "wsl", "wslDistro": "Ubuntu"}}
+            "remoteName": "wsl", "wslDistro": "Ubuntu"},
+ "methods": ["reveal", "journey.play", "note.add", "context.get", "steps.show"]}
 ```
 
 Close the connection when the token is wrong. Each VS Code window dials on its own: one connection per window, told
 apart by its `window`. `path` is a path on the machine the extension runs on (inside WSL: a Linux path);
-`remoteName` is VS Code's (`wsl`, `ssh-remote`, … or `null` locally); `wslDistro` is `null` outside WSL. When the
+`remoteName` is VS Code's (`wsl`, `ssh-remote`, … or `null` locally); `wslDistro` is `null` outside WSL. `methods`
+lists the requests this extension answers; an older one sends no `methods` (it answers the first four). When the
 window's folders change, the extension sends `{"type": "window", "window": {…}}`.
 
 When the connection drops or none of the addresses can be reached, the extension dials again after 1 s, then 2, 4, 8,
@@ -109,3 +111,54 @@ folders, and Code Notes' own files, are refused.
 `relative` and `folder` are `null` for a file outside the open folders; `file` is `null` (and nothing else is sent)
 when no file editor is active. Columns are 1-based. The selected text is sent only with `"selectionText": true`, as
 `selection.text`.
+
+### `steps.show`
+
+`{title?, folder?, start?, steps}`: walks the reader through 1 to 12 steps of the controller's own, as a journey is
+walked: the step card above each step's code (its `lead`, the `details` under More), its `marks` lit down to the
+characters, the `links` phrases of the lead linked to their lines, the `values` above their lines, Next / Previous,
+End. No map opens. Each step has the shape of a [journey step](journey-format.md) (v2), without `node`:
+
+```jsonc
+{"type": "request", "id": "9", "method": "steps.show", "params": {
+  "title": "Why the total rounds down",    // ≤ 50 characters (cut); default "From <name>"
+  "folder": "/home/sam/shop",              // optional: an open folder (path or URI); default the first step's
+  "start": 2,                              // optional, 1-based, of the steps sent; default 1
+  "steps": [{
+    "id": "c1", "title": "The cart sums cents", "file": "src/cart.ts", "range": {"start": 9, "end": 20},
+    "lead": "Prices are summed in cents, so no float error builds up.",
+    "details": "optional Markdown, under More",
+    "marks": [{"lines": [12, 12], "match": "Math.floor(total)"}],
+    "links": [{"phrase": "in cents", "file": "src/money.ts", "start": 3, "end": 5}],
+    "values": [{"name": "total", "value": "1999", "file": "src/cart.ts", "line": 12, "text": "total"}],
+    "refs": ["The currency table is in src/money.ts:30-41."],
+    "anchor": "optional, as in the journey format", "scene": "optional, as in the journey format"}]}}
+```
+
+`file`, `range` and `lead` are needed. A `file` (a step's, a mark's, a link's or a value's) is absolute or relative
+to the tour's folder, as for `reveal`. Each file gets a box of its own (the extension makes the map; the controller
+never sends one). A step without `anchor` is anchored on its lines as they are when it arrives, so it follows the
+reader's edits.
+
+Result:
+
+```json
+{"id": "bridge-shop", "step": 2, "steps": 3, "marks": [{"step": 1, "lit": 1, "missed": 0}],
+ "problems": ["step 4 (src/gone.ts): file not found; left out"]}
+```
+
+`step` is where the tour opened and `steps` how many it has, both counting only the steps shown. `marks` says, per
+step of the tour, how many marks light and how many don't: a mark's `match` is looked for on its lines, then up to 20
+lines up and down, nearest first; when it isn't found, nothing lights (as for a journey). `problems` names, by its
+number in the request, each step left out and why: a missing field, a file that isn't there or is outside the open
+folders (`file outside the open folders`), lines past the end of the file. It also names each mark that lights
+nothing, and a `start` that isn't a number. The request fails only when `steps` is missing or empty, has more than 12
+steps, or none of them can be shown (`ok: false`, the problems in `error`), or when `folder` names no open folder.
+
+There is one such tour per window, kept in memory only: nothing is written under `.code-notes/`, and it is never
+listed in the Journeys view or its search. Its `id` is the same for the window every time. It ends when the reader
+presses End (or Finish on its last step) or Esc, or walks a journey, when the next `steps.show` or a `reveal` arrives,
+and when the connection closes. Editing the file or moving the caret doesn't end it. A tour of one step has no Next or
+Previous: Esc ends it.
+
+A controller that talks to older extensions checks the hello: if `methods` lacks `steps.show`, use `reveal`.

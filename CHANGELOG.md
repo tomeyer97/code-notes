@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.2
+
+### Added
+
+- **A program can show you a short tour.** Over the bridge, a program on your computer can send a few steps (up to 12)
+  in the journey format: Code Notes walks them as it walks a journey, with the step card above the code (headed
+  "From" and the program's name), marks on the exact characters, linked phrases, value hints and Next / Previous, but no map and nothing
+  saved. End, Esc, the program showing something else, or the connection closing ends it. The hello lists the
+  requests Code Notes answers (`methods`). The protocol: [docs/bridge.md](docs/bridge.md), `steps.show`.
+
 ## 0.27.1
 
 ### Changed

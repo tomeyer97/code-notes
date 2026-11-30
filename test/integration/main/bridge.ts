@@ -1,6 +1,7 @@
 // The bridge: a local program (a controller, here helpers/wsServer.ts) drives the window over a WebSocket. It writes
 // the discovery file; the extension dials it, says hello with the token and the window's folders, and answers reveal,
-// journey.play, note.add and context.get (reveal's text a transient hint); it dials again after a drop and hangs up when the file goes.
+// journey.play, note.add, context.get and steps.show (reveal's text a transient hint; steps.show a tour of its own,
+// walked without the map); it dials again after a drop and hangs up when the file goes.
 // Source: src/bridge/ (the requests), src/core/bridge/ (discovery, the connection), src/notes/agentNote.ts.
 import * as vscode from 'vscode'
 import * as fs from 'fs'
@@ -9,7 +10,7 @@ import * as path from 'path'
 import assert from 'assert'
 import { readJson, test } from '../helpers'
 import { FakeController } from '../../helpers/wsServer'
-import { caretAt, closeAllEditors, ctx, journeyById, lenses, noteById, notePath, snap, until, wsPath } from './context'
+import { caretAt, closeAllEditors, ctx, journeyById, journeysTree, lenses, noteById, notePath, snap, tour, until, wsPath } from './context'
 import { savingTs, writeSavingJourney } from './fixtures'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,6 +23,8 @@ let ctl: FakeController
 const writeDiscovery = (c: FakeController, token = 'bridge-token') =>
   fs.writeFileSync(discovery, JSON.stringify({ url: c.url, token, name: 'Desk' }), { mode: 0o600 })
 const savingUri = () => vscode.Uri.file(wsPath('src', 'saving.ts'))
+/** The step card shown (its label and Markdown body), or nothing. */
+const card = (): any => tour().card ?? {}
 
 export const bridgeTests = [
   test('a controller\'s discovery file: the extension dials it and says hello with the token and its folders', async () => {
@@ -35,6 +38,7 @@ export const bridgeTests = [
     assert.equal(hello.token, 'bridge-token')
     assert.equal(hello.client, 'code-notes')
     assert.equal(hello.protocol, 1)
+    assert.deepEqual(hello.methods, ['reveal', 'journey.play', 'note.add', 'context.get', 'steps.show'])
     assert.deepEqual(hello.window.folders.map((f: any) => f.path), [ctx.ws])
     assert.equal(hello.window.remoteName, null)
     await until('connected', () => bridge().connected && bridge().file === discovery)
@@ -130,6 +134,88 @@ export const bridgeTests = [
     assert.equal(withText.result.selection.text, ed.document.getText(ed.selection))
     await closeAllEditors()
     assert.deepEqual((await ctl.request('context.get')).result, { file: null })
+  }),
+
+  test('steps.show: the start step opens with its card, only its marks lit, its links and value hints; no map', async () => {
+    await closeAllEditors()
+    const notesBefore = fs.readdirSync(ctx.notesDir).sort()
+    const r = await ctl.request('steps.show', { title: 'Saving, briefly', start: 1, steps: [
+      {
+        id: 'save', title: 'Saves', file: 'src/saving.ts', range: { start: 3, end: 8 },
+        lead: 'It serializes the note, then writes it.', details: 'Behind More.',
+        marks: [{ lines: [5, 5], match: 'write(n.path, raw)' }],
+        links: [{ phrase: 'serializes', file: 'src/saving.ts', start: 4, end: 4 }],
+        values: [{ name: 'raw', value: '"{…}"', file: 'src/saving.ts', line: 4, text: savingTs[3] }],
+      },
+      { id: 'gone', title: 'Gone', file: 'src/nope.ts', range: { start: 1, end: 1 }, lead: 'Not there.' },
+      { id: 'load', title: 'Loads', file: wsPath('src', 'saving.ts'), range: { start: 10, end: 13 }, lead: 'It parses.' },
+    ] })
+    assert.equal(r.ok, true, JSON.stringify(r))
+    assert.match(r.result.id, /^bridge-/)
+    assert.deepEqual({ ...r.result, id: undefined }, {
+      id: undefined, step: 1, steps: 2,
+      marks: [{ step: 1, lit: 1, missed: 0 }, { step: 2, lit: 0, missed: 0 }],
+      problems: ['step 2 (src/nope.ts): file not found; left out'],
+    })
+    await until('walking the tour', () => tour().journey === r.result.id && tour().step === 1 && card().body)
+    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, savingUri().fsPath)
+    assert.equal(card().label, '1/2 · From Desk · Saves')
+    assert.match(card().body, /It .*serializes.* the note, then writes it\./)
+    assert.doesNotMatch(card().body, /Behind More/, 'details under More')
+    assert.match(card().body, /codeNotes\.stepDetails/)
+    assert.doesNotMatch(card().body, /podcastToggle/)
+    await until('only the mark lit', () => tour().marks.length === 1)
+    assert.equal(tour().marks[0].text, 'write(n.path, raw)')
+    await until('the link and the value hint', () => tour().codeLinks.visible.length === 1 && tour().values.length === 1)
+    assert.match(tour().values[0], /^saving\.ts:\d+: /)
+    assert.equal(tour().map, undefined, 'no map')
+    assert.equal(journeyById(r.result.id), undefined, 'not in the journeys list')
+    assert.ok(!journeysTree().some((row) => /Saving, briefly/.test(row)), 'not in the Journeys view')
+    assert.equal(bridge().tour, `code-notes-bridge:/${r.result.id}.json`)
+    assert.deepEqual(fs.readdirSync(ctx.notesDir).sort(), notesBefore, 'nothing written to .code-notes/')
+
+    // An edit in the file and a caret move don't end it.
+    const ed = vscode.window.activeTextEditor!
+    await ed.edit((b) => b.insert(new vscode.Position(0, 0), '// \n'))
+    caretAt(ed, 15)
+    await new Promise((res) => setTimeout(res, 300))
+    assert.equal(tour().step, 1)
+    assert.equal(bridge().tour, `code-notes-bridge:/${r.result.id}.json`)
+    await vscode.commands.executeCommand('workbench.action.files.revert')
+
+    await vscode.commands.executeCommand('codeNotes.nextStep')
+    await until('step 2', () => tour().step === 2 && card().label === '2/2 · From Desk · Loads')
+    assert.equal(tour().map, undefined, 'Next opens no map')
+    // Esc runs End while the tour is walked (the keybinding): the tour ends and goes.
+    await vscode.commands.executeCommand('codeNotes.endJourney')
+    await until('ended and gone', () => !tour().touring && !bridge().tour)
+  }),
+
+  test('steps.show: one step has no Previous or Next; a reveal ends the tour; bad requests are refused', async () => {
+    const one = { file: 'src/saving.ts', range: { start: 10, end: 13 }, lead: 'Parses.' }
+    const r = await ctl.request('steps.show', { steps: [one] })
+    assert.deepEqual([r.ok, r.result.steps, r.result.problems], [true, 1, []])
+    await until('the card', () => tour().journey === r.result.id && card().body)
+    assert.equal(card().label, '1/1 · From Desk · Step 1')
+    assert.doesNotMatch(card().body, /codeNotes\.(nextStep|previousStep)/)
+    await ctl.request('reveal', { file: 'src/saving.ts', start: 3, end: 4 })
+    await until('a reveal ended it', () => !tour().touring && !bridge().tour)
+
+    const why = async (params: unknown) => (await ctl.request('steps.show', params)).error
+    assert.equal(await why({ steps: [] }), 'steps: a list of 1 to 12 steps is needed')
+    assert.equal(await why({ steps: Array.from({ length: 13 }, () => one) }), 'steps: at most 12 (got 13)')
+    assert.equal(await why({ steps: [{ ...one, file: 'src/nope.ts' }] }), 'no step can be shown: step 1 (src/nope.ts): file not found; left out')
+    assert.equal(await why({ steps: [{ ...one, range: { start: 10, end: 99 } }] }),
+      `no step can be shown: step 1 (src/saving.ts): lines 10-99 go past the end of the file (${savingTs.length} lines); left out`)
+  }),
+
+  test('steps.show: the connection closing ends the tour', async () => {
+    const r = await ctl.request('steps.show', { steps: [{ file: 'src/saving.ts', range: { start: 3, end: 8 }, lead: 'Saves.' }] })
+    await until('walking it', () => tour().journey === r.result.id && tour().touring)
+    const before = ctl.connections
+    ctl.drop()
+    await until('ended and gone', () => !tour().touring && !bridge().tour)
+    await ctl.until('dialled again', () => ctl.connections > before && ctl.connected)
   }),
 
   test('dropped: dialled again; the file gone: hung up; disabled: no dial', async () => {

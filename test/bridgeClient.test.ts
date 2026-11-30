@@ -35,15 +35,16 @@ function fastTimers() {
   }
 }
 
-/** A client whose handler echoes the method; its log kept. */
+/** A client whose handler echoes the method; its log and its closed connections kept. */
 function client(timers = fastTimers(), handle?: ClientDeps['handle']) {
   const log: string[] = []
+  const closed: number[] = []
   const c = new BridgeClient({
-    dial, timers, log: (l) => log.push(l), dialTimeoutMs: DIAL_TIMEOUT,
-    hello: (t) => ({ type: 'hello', protocol: 1, token: t.token, client: 'code-notes', version: '9.9.9', window: { folders: [], remoteName: null, wslDistro: 'Ubuntu' } }),
+    dial, timers, log: (l) => log.push(l), dialTimeoutMs: DIAL_TIMEOUT, closed: () => closed.push(Date.now()),
+    hello: (t) => ({ type: 'hello', protocol: 1, token: t.token, client: 'code-notes', version: '9.9.9', window: { folders: [], remoteName: null, wslDistro: 'Ubuntu' }, methods: [] }),
     handle: handle ?? (async (r: BridgeRequest): Promise<BridgeResponse> => ({ type: 'response', id: r.id, ok: true, result: { echo: r.method } })),
   })
-  return { c, log, timers }
+  return { c, log, timers, closed }
 }
 
 const target = (ctl: FakeController, token = 'secret'): BridgeTarget => ({ urls: [ctl.url], token, name: 'Desk' })
@@ -69,7 +70,7 @@ test('connects, says hello with the token first, answers requests; other frames 
   try {
     c.use(target(ctl))
     const hello = await ctl.until('hello', () => ctl.received[0])
-    assert.deepEqual(hello, { type: 'hello', protocol: 1, token: 'secret', client: 'code-notes', version: '9.9.9', window: { folders: [], remoteName: null, wslDistro: 'Ubuntu' } })
+    assert.deepEqual(hello, { type: 'hello', protocol: 1, token: 'secret', client: 'code-notes', version: '9.9.9', window: { folders: [], remoteName: null, wslDistro: 'Ubuntu' }, methods: [] })
     ctl.sendRaw('not json')
     ctl.sendRaw('{"type":"event"}')
     assert.deepEqual(await ctl.request('context.get'), { type: 'response', id: 'r1', ok: true, result: { echo: 'context.get' } })
@@ -104,6 +105,23 @@ test('dials again after a drop, waiting 1 s first, and says hello again', async 
     assert.equal(timers.asked[0], 1000)
     assert.equal(ctl.received[1].type, 'hello')
     assert.equal(log.filter((l) => /trying again/.test(l)).length, 1, 'one line per drop')
+  } finally { c.dispose(); await ctl.close() }
+})
+
+test('closed: said once when an open connection drops and once when it is hung up; never for a dial that fails', async () => {
+  const ctl = await new FakeController().listen()
+  const { c, closed } = client()
+  try {
+    c.use({ urls: [await deadUrl()], token: 's', name: 'Desk' })
+    await new Promise((r) => setTimeout(r, 100))
+    assert.equal(closed.length, 0, 'never connected: nothing closed')
+    c.use(target(ctl))
+    await ctl.until('first hello', () => ctl.received.length === 1)
+    ctl.drop()
+    await ctl.until('second hello', () => ctl.received.length === 2)
+    assert.equal(closed.length, 1, 'the drop')
+    c.use(undefined)
+    assert.equal(closed.length, 2, 'hung up')
   } finally { c.dispose(); await ctl.close() }
 })
 

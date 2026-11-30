@@ -7,14 +7,21 @@ import { editorContext } from './editorContext'
 import { HandlerContext, RequestError, valid } from './failure'
 import { playJourney } from './journey'
 import { addNoteAt, reveal } from './lines'
+import { showSteps } from './steps'
 
 type Handler = (params: unknown, c: HandlerContext) => Promise<unknown>
 
 const HANDLERS: Record<BridgeMethod, Handler> = {
-  'reveal': (p, c) => reveal(valid(readReveal(p)), c),
+  // A reveal ends the bridge tour: the controller shows something else now.
+  'reveal': async (p, c) => {
+    const params = valid(readReveal(p))
+    await c.tours.end()
+    return reveal(params, c)
+  },
   'journey.play': (p) => playJourney(valid(readJourneyPlay(p))),
   'note.add': (p, c) => addNoteAt(valid(readNoteAdd(p)), c),
   'context.get': async (p) => editorContext(valid(readContextGet(p))),
+  'steps.show': (p, c) => showSteps(p, c),
 }
 
 export async function handleRequest(req: BridgeRequest, c: HandlerContext): Promise<BridgeResponse> {

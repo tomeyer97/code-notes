@@ -2,6 +2,7 @@
 // params, with the reason sent back when they can't be used.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { helloOf } from '../src/core/bridge/hello'
 import { isMethod, MAX_TEXT, readContextGet, readFrame, readJourneyPlay, readNoteAdd, readReveal } from '../src/core/bridge/requests'
 
 test('readFrame: a request has a type and an id; anything else is ignored', () => {
@@ -12,8 +13,8 @@ test('readFrame: a request has a type and an id; anything else is ignored', () =
   }
 })
 
-test('isMethod: the four methods', () => {
-  for (const m of ['reveal', 'journey.play', 'note.add', 'context.get']) assert.equal(isMethod(m), true, m)
+test('isMethod: the five methods', () => {
+  for (const m of ['reveal', 'journey.play', 'note.add', 'context.get', 'steps.show']) assert.equal(isMethod(m), true, m)
   for (const m of ['', 'Reveal', 'note.delete', 'toString']) assert.equal(isMethod(m), false, m)
 })
 
@@ -56,4 +57,12 @@ test('readContextGet: no params, or selectionText to also get the selected text'
   assert.deepEqual(readContextGet({ selectionText: true }), { ok: true, value: { selectionText: true } })
   assert.deepEqual(readContextGet({ selectionText: 'yes' }), { ok: true, value: {} }, 'only true asks for text')
   assert.deepEqual(readContextGet(3), { ok: false, error: 'params: an object, or none' })
+})
+
+test('the hello: protocol 1 as before, and the methods a controller may ask (steps.show among them)', () => {
+  const window = { folders: [{ name: 'shop', path: '/w/shop', uri: 'file:///w/shop' }], remoteName: null, wslDistro: null }
+  assert.deepEqual(helloOf('tok', '1.2.3', window), {
+    type: 'hello', protocol: 1, token: 'tok', client: 'code-notes', version: '1.2.3', window,
+    methods: ['reveal', 'journey.play', 'note.add', 'context.get', 'steps.show'],
+  })
 })

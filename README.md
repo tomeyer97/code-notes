@@ -73,8 +73,9 @@ checks that file on the merge request. How to use it, its settings and the CI re
 
 ## Driving Code Notes from another program
 
-A program on your computer (a desktop assistant, a script) can show you lines with an explanation beside them, play
-a journey from a step, add a note, and ask which file and lines you are looking at. It writes
+A program on your computer (a desktop assistant, a script) can show you lines with an explanation beside them, walk
+you through a few steps of its own (as a short journey, without the map), play a journey from a step, add a note, and
+ask which file and lines you are looking at. It writes
 `~/.code-notes/bridge.json` while it runs; Code Notes finds it and connects. Nothing connects when no such program
 runs, and `codeNotes.bridge.enabled` turns it off. The protocol, for a program's author:
 [docs/bridge.md](docs/bridge.md).

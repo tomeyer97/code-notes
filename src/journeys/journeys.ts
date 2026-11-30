@@ -11,17 +11,19 @@ import { LoadedJourney, posKey } from './steps'
 import { StepLocator } from './stepLocator'
 import { InvalidJourney, JourneyRepository } from './repository'
 import { CheckTours } from './checkTours'
+import { BRIDGE_TOUR_SCHEME, BridgeTours, bridgeTourId } from './bridgeTours'
 import { keys } from './keys'
 import { whenThere } from './fileStates'
 
 export { journeysFolderName } from './repository'
 
-// The journeys feature's model, put together: the journey files (repository.ts), the checks' tours (checkTours.ts)
-// and where their steps are (stepLocator.ts), three objects with one job each. This hands what is read to the
+// The journeys feature's model, put together: the journey files (repository.ts), the checks' tours (checkTours.ts),
+// the tour a controller sent over the bridge (bridgeTours.ts) and where their steps are (stepLocator.ts), objects with
+// one job each. This hands what is read to the
 // locator and the editor's events to it; the methods below that only pass a call on keep the API the tour, the panel,
 // the podcast and the lists use (new code can use `files`, `tours` and `locator` directly).
 
-/** A read-only map over several maps, in their order (the checks' tours, then the journey files). */
+/** A read-only map over several maps, in their order (the checks' tours, the bridge's, then the journey files). */
 class Joined<V> implements ReadonlyMap<string, V> {
   constructor(private readonly parts: () => ReadonlyMap<string, V>[]) {}
   get(k: string): V | undefined {
@@ -44,8 +46,10 @@ export class Journeys implements vscode.Disposable {
   readonly locator: StepLocator
   readonly files: JourneyRepository
   readonly tours: CheckTours
-  /** Every loaded journey by key: the journey files and the checks' tours (`all()` is the journey files only). */
-  readonly list: ReadonlyMap<string, LoadedJourney> = new Joined(() => [this.tours.listed, this.files.listed])
+  readonly bridge: BridgeTours
+  /** Every loaded journey by key: the journey files, the checks' tours and the bridge's (`all()` is the journey files
+   *  only). */
+  readonly list: ReadonlyMap<string, LoadedJourney> = new Joined(() => [this.tours.listed, this.bridge.listed, this.files.listed])
   private readonly changed = new vscode.EventEmitter<void>()
   readonly onDidChange = this.changed.event
   /** Steps moved or went stale (no journey file changed). */
@@ -65,9 +69,13 @@ export class Journeys implements vscode.Disposable {
     const changed = () => this.changed.fire()
     this.files = new JourneyRepository({ track: (lj) => this.locator.track(lj), changed, log })
     this.tours = new CheckTours({ locate: (lj) => this.locator.locate(lj), changed, log })
+    const bridgeId = bridgeTourId(vscode.workspace.name)
+    this.bridge = new BridgeTours({ locate: (lj) => this.locator.locate(lj), changed }, bridgeId,
+      vscode.Uri.from({ scheme: BRIDGE_TOUR_SCHEME, path: `/${bridgeId}.json` }))
   }
 
-  /** The journeys of the lists, lenses and search: never a check's tour (it is reached from the Check view).
+  /** The journeys of the lists, lenses and search: never a check's tour (it is reached from the Check view), nor a
+   *  bridge tour (the controller opens it).
    *  By title: an order that never jumps while journeys change. */
   all(): LoadedJourney[] { return [...this.files.values()].sort((a, b) => a.j.title.localeCompare(b.j.title)) }
 

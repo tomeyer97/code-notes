@@ -34,6 +34,8 @@ export const OTHERS = [
   { command: 'codeNotes.closeNoteBox', key: 'escape', when: 'commentEditorFocused && commentController == codeNotes && commentThreadIsEmpty' },
   // Esc puts away a controller's explanation beside the code (the bridge), unless the editor has its own use for it.
   { command: 'codeNotes.dismissExplanation', key: 'escape', when: 'codeNotes.explanationShown && editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !inSnippetMode && !codeNotes.moving' },
+  // Esc ends a tour a controller sent (the bridge's steps.show) while it is walked, as its explanation goes.
+  { command: 'codeNotes.endJourney', key: 'escape', when: 'codeNotes.bridgeTourWalked && editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !inSnippetMode && !codeNotes.moving && !codeNotes.explanationShown' },
 ]
 
 /**
