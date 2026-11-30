@@ -106,7 +106,7 @@ async function compose(context: vscode.ExtensionContext) {
     store: notes.store, mapPanel: journeys.mapPanel, tour: tour.api, refreshJourneyList,
   }, steppers)
   later.check.set(checkFeature)
-  const bridge = activateBridge(context, { claudeLinks: codeLinks.claudeLinks, journeys: journeys.journeys, addNote: addAgentNote })
+  const bridge = activateBridge(context, { claudeLinks: codeLinks.claudeLinks, journeys: journeys.journeys, addNote: addAgentNote, tour: tour.api })
   registerCommands(context, {
     [Cmd.next]: (a?: unknown) => steppers.step(1, a),
     [Cmd.previous]: (a?: unknown) => steppers.step(-1, a),

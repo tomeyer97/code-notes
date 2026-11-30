@@ -23,6 +23,8 @@ export interface StepViewState extends StepTextInput {
   notice?: string
   /** The end of a check's tour: a link to a journey of the repository walking the same code. */
   seeAlso?: string
+  /** A bridge tour: the controller that sent it ("From Desk" in the header); a single step has no Previous / Next. */
+  from?: string
 }
 
 /** A button of the card: a command link. `tutorial`: it stands out while the tutorial's card about the card is up. */
@@ -47,11 +49,14 @@ export interface StepView {
   detailsOpen: boolean
   seeAlso?: string
   notice?: string
+  /** A bridge tour's controller: no podcast, so no Play. */
+  from?: string
 }
 
-/** "3/14 · <title>": a card's header, safe as a comment thread's label (VS Code HTML-escapes a label and then shows
- *  it as text: "&lt;script&gt;"; look-alikes instead). */
-export const stepLabel = (lj: Pick<TextJourney, 'j'>, n: number) => `${n}/${lj.j.steps.length} · ${labelSafe(lj.j.steps[n - 1].title)}`
+/** "3/14 · <title>" ("3/14 · From Desk · <title>" for a bridge tour): a card's header, safe as a comment thread's
+ *  label (VS Code HTML-escapes a label and then shows it as text: "&lt;script&gt;"; look-alikes instead). */
+export const stepLabel = (lj: Pick<TextJourney, 'j'>, n: number, from?: string) =>
+  `${n}/${lj.j.steps.length} · ${from ? `From ${labelSafe(from)} · ` : ''}${labelSafe(lj.j.steps[n - 1].title)}`
 
 /** Where the stale banner's action goes: each card renders its own. */
 const ASK_SLOT = '\uE002'
@@ -65,7 +70,7 @@ export function stepView(lj: TextJourney, n: number, state: StepViewState, link:
   const stale = text.stale || state.fileGone
   return {
     n,
-    label: stepLabel(lj, n),
+    label: stepLabel(lj, n, state.from),
     title: s.title,
     text,
     refs,
@@ -76,6 +81,7 @@ export function stepView(lj: TextJourney, n: number, state: StepViewState, link:
     detailsOpen: state.detailsOpen,
     ...(state.seeAlso ? { seeAlso: state.seeAlso } : {}),
     ...(state.notice !== undefined ? { notice: state.notice } : {}),
+    ...(state.from !== undefined ? { from: state.from } : {}),
   }
 }
 
@@ -85,10 +91,11 @@ export function stepView(lj: TextJourney, n: number, state: StepViewState, link:
  */
 function navButtons(n: number, total: number, t: StepText, state: StepViewState, stale: boolean): Button[] {
   const out: Button[] = []
-  // Words beside the glyphs: a bare ‹ › is too small a target.
-  if (n > 1) out.push({ label: '‹ Previous', cmd: Cmd.previousStep, args: [], tutorial: true })
+  // Words beside the glyphs: a bare ‹ › is too small a target. A bridge tour of one step has nowhere to go (Esc ends it).
+  const walks = !(state.from !== undefined && total === 1)
+  if (walks && n > 1) out.push({ label: '‹ Previous', cmd: Cmd.previousStep, args: [], tutorial: true })
   const next = state.nextIsQuestion ? 'Question ›' : n < total ? 'Next ›' : 'Finish'
-  out.push({ label: next, cmd: Cmd.nextStep, args: [], tutorial: true })
+  if (walks) out.push({ label: next, cmd: Cmd.nextStep, args: [], tutorial: true })
   const asked = state.asked
   if (asked) out.push({ label: `${asked.text} ›`, cmd: HiddenCmd.openNoteId, args: [asked.id], tutorial: false })
   // One Ask: a stale step's is the banner's, which opens the request prefilled.
@@ -163,7 +170,8 @@ export function cardMarkdown(v: StepView, look: CardLook): CardMarkdown {
     ? { label: 'Asked ›', cmd: HiddenCmd.openNoteId, args: [v.updateAsked], tutorial: false }
     : { label: 'Ask', cmd: HiddenCmd.askStepUpdate, args: [], tutorial: true }
   const nav = v.nav.map((b) => buttonLink(b, emphasis))
-  if (look.play) nav.unshift(buttonLink({ label: '▶ Play', title: look.play, cmd: Cmd.podcastToggle, args: [], tutorial: false }, emphasis))
+  // A bridge tour has no podcast: never a Play.
+  if (look.play && v.from === undefined) nav.unshift(buttonLink({ label: '▶ Play', title: look.play, cmd: Cmd.podcastToggle, args: [], tutorial: false }, emphasis))
   const parts: string[] = []
   const banner = staleBanner(v, keep(buttonLink(update, emphasis)))
   if (banner) parts.push(banner)

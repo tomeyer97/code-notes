@@ -8,6 +8,9 @@ The file's shape, step animations and marks included, is a JSON Schema: [journey
 are `journey.py check`'s. Versions: [VERSIONS.md](https://github.com/tomeyer97/code-notes/blob/main/src/core/format/VERSIONS.md); a file's `version` is 2, and an anchor's own `v`
 says its kind.
 
+A program driving the extension over the [bridge](bridge.md) may send a few steps in this shape (`steps.show`, without
+`node` or the rest of the file): the extension wraps them in a journey of its own, walked without the map.
+
 ```jsonc
 {
   "version": 2,

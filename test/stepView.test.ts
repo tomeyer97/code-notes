@@ -91,3 +91,18 @@ test("the map's card: the same view, its own Ask (`ask:update`, or the request a
   assert.match(asked.staleText, /· \[Asked ›\]\(note:n9\)$/)
   assert.equal(stepLabel(lj, 1), '1/1 · A ‹b› ＆ c', 'the header: look-alikes for what a thread label would escape')
 })
+
+test('a bridge tour\'s card: the header names its controller; one step has no Previous or Next; never a Play', () => {
+  const one = journey([step(1, { title: 'The cart sums cents', lead: 'In cents.' })])
+  const v = inline(one, 1, { from: 'Desk' })
+  assert.equal(v.label, '1/1 · From Desk · The cart sums cents')
+  assert.equal(stepLabel(one, 1, 'Desk'), v.label)
+  assert.deepEqual(v.nav.map((b) => b.label), ['Ask'], 'Esc ends a one-step tour')
+  const three = journey([step(1, { lead: 'a' }), step(2, { lead: 'b' }), step(3, { lead: 'c' })])
+  assert.deepEqual(inline(three, 2, { from: 'Desk' }).nav.map((b) => b.label), ['‹ Previous', 'Next ›', 'Ask'], 'walked as a journey')
+  assert.deepEqual(inline(three, 3, { from: 'Desk' }).nav.map((b) => b.label), ['‹ Previous', 'Finish', 'Ask'])
+  const look = { links: [], linkKey: 'k', tutorial: '' as const, play: 'Play the narration on' }
+  assert.doesNotMatch(cardMarkdown(inline(three, 1, { from: 'Desk' }), look).body, /▶ Play|podcastToggle/, 'no podcast toggle')
+  assert.match(cardMarkdown(inline(three, 1), look).body, /▶ Play/, 'a journey keeps it')
+  assert.deepEqual(inline(one, 1).nav.map((b) => b.label), ['Finish', 'Ask'], 'a journey of one step keeps Finish')
+})

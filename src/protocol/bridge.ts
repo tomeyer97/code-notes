@@ -18,7 +18,7 @@ export interface BridgeWindow {
 /** Extension → controller. `hello` first, on every connection; `window` when the folders change; one `response` per
  *  request. */
 export type FromExtension =
-  | { type: 'hello'; protocol: number; token: string; client: 'code-notes'; version: string; window: BridgeWindow }
+  | { type: 'hello'; protocol: number; token: string; client: 'code-notes'; version: string; window: BridgeWindow; methods: readonly BridgeMethod[] }
   | { type: 'window'; window: BridgeWindow }
   | BridgeResponse
 
@@ -29,8 +29,9 @@ export type BridgeResponse =
 /** Controller → extension: a request (`method` one of BRIDGE_METHODS). */
 export interface BridgeRequest { type: 'request'; id: string; method: string; params?: unknown }
 
-/** What a controller may ask, each answered once. */
-export const BRIDGE_METHODS = ['reveal', 'journey.play', 'note.add', 'context.get'] as const
+/** What a controller may ask, each answered once; listed in the hello (`methods`), so a controller sees what it can
+ *  ask (an older extension's hello has no `methods` and no steps.show). */
+export const BRIDGE_METHODS = ['reveal', 'journey.play', 'note.add', 'context.get', 'steps.show'] as const
 export type BridgeMethod = typeof BRIDGE_METHODS[number]
 
 /** 1-based, inclusive lines of a file: workspace-relative (in the window's first folder that has it) or absolute. */
@@ -44,6 +45,21 @@ export interface JourneyPlayParams { id: string; step?: number | string; folder?
 export interface NoteAddParams extends BridgeLines { body: string; session: string }
 /** context.get: `selectionText` also sends the selected text (file contents are sent only when asked). */
 export interface ContextGetParams { selectionText?: boolean }
+
+/** steps.show: 1 to MAX_BRIDGE_STEPS steps in the journey format's step shape, walked as a tour of their own (only
+ *  `file`, `range` and `lead` are required; `node` is set by the extension). The steps are checked against the files
+ *  in core/bridge/stepsShow.ts. */
+export interface StepsShowParams { title: string; folder?: string; start: number; steps: Record<string, unknown>[] }
+
+/** steps.show's result: the tour's id, the step it opened on and how many it has (the usable ones), each step's marks
+ *  lit and missed, and why a step was left out or a part of it can't be used. */
+export interface StepsShowResult {
+  id: string
+  step: number
+  steps: number
+  marks: { step: number; lit: number; missed: number }[]
+  problems: string[]
+}
 
 /** A position as the reader sees it: 1-based line and column. */
 export interface BridgePosition { line: number; column: number }

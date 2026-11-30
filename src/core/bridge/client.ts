@@ -40,6 +40,8 @@ export interface ClientDeps {
   log(line: string): void
   /** DIAL_TIMEOUT_MS unless given (tests). */
   dialTimeoutMs?: number
+  /** A connection that was open closed (dropped, or hung up): what it showed goes with it. */
+  closed?(): void
 }
 
 export class BridgeClient {
@@ -130,6 +132,7 @@ export class BridgeClient {
       this.socket = undefined
       if (!this.quietRetries) this.deps.log(`bridge: no connection to ${target.name}; trying again`)
       this.quietRetries = true
+      if (opened) this.deps.closed?.()
       // A drop waits, then dials every address again; an address that never answered gives way to the next one.
       if (opened) this.later()
       else this.dialNext()
@@ -179,7 +182,9 @@ export class BridgeClient {
     this.socket = undefined
     if (s) {
       this.deps.log('bridge: disconnected')
+      const wasOpen = s.readyState === OPEN
       try { s.close(1000, 'bye') } catch { /* closing a socket that never opened: nothing to do */ }
+      if (wasOpen) this.deps.closed?.()
     }
   }
 }

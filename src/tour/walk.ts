@@ -361,7 +361,9 @@ export class Walk {
       e.document.uri.toString() === uri.toString() && e.viewColumn !== undefined && e.viewColumn !== mapCol)
   }
 
+  /** The journey's map beside the code; a bridge tour has none (its boxes are only its files). */
   showMap(lj: LoadedJourney, preserveFocus = false): void {
+    if (lj.bridge) return
     mapPanel().show(lj, preserveFocus, this.tour.doc?.column)
     fireAndForget(stored().set(STATE.mapJourney, posKey(lj)), 'walk: store mapJourney')
   }

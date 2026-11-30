@@ -14,7 +14,7 @@ export async function launchChromium() {
  * A new page of `browser`, `width` × `height`, on `url`?theme=`theme`. `errors` collects what the page reports while
  * it runs: console errors (with `warnings`, warnings too), page errors and (with `failedRequests`) requests that
  * failed. `context`: more options for its browser context (reducedMotion, deviceScaleFactor); `timeout`: the page's
- * default timeout, set before it loads; `initScripts`: files run in the page before its own scripts; with `ready`,
+ * default timeout for checks (loading the page may take up to 30 s); `initScripts`: files run in the page before its own scripts; with `ready`,
  * waits until the page has posted "ready".
  */
 export async function openHarness(browser, url, { width, height, theme, warnings = false, failedRequests = false, context = {}, timeout, initScripts = [], ready = false }) {
@@ -23,6 +23,8 @@ export async function openHarness(browser, url, { width, height, theme, warnings
   // The page owns its context (as browser.newPage's does): closing it closes both.
   page.on('close', () => { ctx.close().catch(() => { /* the browser closed first: already gone */ }) })
   if (timeout) page.setDefaultTimeout(timeout)
+  // Loading a local file is not what a check measures: on a busy machine it can exceed a check's short timeout.
+  page.setDefaultNavigationTimeout(Math.max(timeout ?? 0, 30000))
   for (const f of initScripts) await page.addInitScript({ path: f })
   const errors = []
   page.on('console', (m) => {
@@ -31,6 +33,6 @@ export async function openHarness(browser, url, { width, height, theme, warnings
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   if (failedRequests) page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`))
   await page.goto(`${url}?theme=${theme}`)
-  if (ready) await page.waitForFunction(() => window.__harness.posted.some((m) => m.type === 'ready'))
+  if (ready) await page.waitForFunction(() => window.__harness.posted.some((m) => m.type === 'ready'), undefined, { timeout: 30000 })
   return { page, errors }
 }

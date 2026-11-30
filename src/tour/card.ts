@@ -105,7 +105,7 @@ export class StepCard implements vscode.Disposable {
         file: t.uri.path,
         line: t.range?.start.line,
         label: t.label,
-        title: t.label?.replace(/^\d+\/\d+ · /, ''),
+        title: t.label?.replace(/^\d+\/\d+ · (From .+? · )?/, ''),
         body: (t.comments[0]?.body as vscode.MarkdownString | undefined)?.value,
         canReply: t.canReply,
         expanded: t.collapsibleState === vscode.CommentThreadCollapsibleState.Expanded,
@@ -186,6 +186,7 @@ export class StepCard implements vscode.Disposable {
       nextIsQuestion: !!lj.check && !!nextStop(lj)?.q,
       ...(notice !== undefined ? { notice } : {}),
       ...(seeAlso ? { seeAlso } : {}),
+      ...(lj.bridge ? { from: lj.bridge.from } : {}),
     }
   }
 
@@ -258,8 +259,8 @@ export class StepCard implements vscode.Disposable {
     if (line === undefined) return
     const { md, present } = this.render(lj, n)
     // The card's first line is "3/14 · <title>": the position once, and the title, since the map may not be in view
-    // from the code. A stale step says so in its text.
-    const label = stepLabel(lj, n)
+    // from the code (a bridge tour's names its controller). A stale step says so in its text.
+    const label = stepLabel(lj, n, lj.bridge?.from)
     if (this.widget.render(uri, line, label, md, () => this.showIfStillOn(lj, n))) present()
   }
 
