@@ -2,7 +2,7 @@
   "name": "code-notes",
   "displayName": "Code Notes",
   "description": "Understand code you did not write: notes your coding agent answers, journeys through how it works, and an understanding check before you merge.",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "publisher": "tomeyer97",
   "license": "MIT",
   "icon": "media/icon.png",

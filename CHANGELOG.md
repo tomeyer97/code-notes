@@ -1,14 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.27.0
+
+### Changed
+
+- **Listen.** The playback speed is remembered, damaged audio is reported in Problems, and only one player plays at a
+  time. A mark's camera move stops when the walk moves on or you seek meanwhile, and the Listen view comes back
+  whenever its page is missing.
+- **The Journeys view.** One row per journey in small repos, plain descriptions and one verb per state; journeys
+  being written are visible while they are written.
+- **The map** opens readable: no overlapping labels, nothing cut off at the edge, no second copy of the code.
+- **The journey walk** keeps 80 columns of code, survives binary files and folder changes, and the panel leaves its
+  list when a journey opens.
+- **Writing journeys with Claude** says when there is nothing to refresh, refuses vague questions, puts Claude's
+  question in front and keeps script errors out of the way. **Ask Claude** is a labelled button, never starts an
+  empty paid run, and Stop keeps what was written and really stops.
+- **The Notes view.** One row shape, sessions read as a severity list, honest counts, and session commands that
+  finish the job and never block.
+- **Threads and anchors.** Stale lines are visible in the editor, a move is shown clearly, applied suggestions are
+  recorded, and links read well aloud.
+- **The understanding check** is hidden on the default branch, runs in the background only where the check is used,
+  no longer shows a false "Reopened", and its warnings are readable. Its CLI skips the default branch, never counts
+  its own files as the change, and `init` works from a copied CLI.
+- **The manifest** says what the extension does: welcome texts, palette entries, menus, keys and settings wording.
 
 ### Fixed
 
+- **Saving a note never loses anyone's words**: agent fields and replies are kept when the file is being written at
+  the same moment, and Undo never overwrites.
+- **Adding a note**: the box keeps the keyboard, file and folder notes ask for their text, the new note stays in view,
+  and a closed box's draft comes back however long the box takes to open.
+- **Notes and journeys** never write a deleted note back and never show an empty list while journeys reload.
+- **Slow machines**: opening journeys, walking steps and switching branches no longer race; the sidebar waits for
+  VS Code to finish a reveal before it redraws.
 - **Docs match the extension.** The GitLab recipe for the understanding check uses the `test` stage, so it also runs
   as a project's only job (GitLab creates no pipeline with only `.post` jobs). Skipping the check is described as it
   works: the label plus an approval by someone else. The README lists the two VS Code defaults the extension changes
   and how to undo them, no longer mentions a gutter `+` or a status bar bell, and ships the docs it links;
   development moved to CONTRIBUTING.md.
+
+### Internal
+
+- The extension is split into layers (core, platform, features) with a layer and cycle check, one format core for
+  journeys, scenes, marks, podcasts and notes (with JSON Schemas), injected services instead of singletons, bundled
+  webviews with typed messages, and one agent runner for notes, journeys and the check. The understanding CLI is
+  TypeScript. The integration suite passes on GitHub's runners; the tests in a real VS Code run nightly and before
+  every release.
 
 ## 0.26.0
 
