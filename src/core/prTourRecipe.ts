@@ -1,0 +1,26 @@
+// The PR tours workflow a repository adds (docs/pr-tours.md): the README shows it, and Code Notes: Add PR Tours to
+// This Repo writes it, pinned to the extension's own version (test/prTourRecipe.test.ts keeps the three the same).
+
+/** Where the workflow goes, relative to the repository. */
+export const PR_TOUR_WORKFLOW = '.github/workflows/pr-tour.yml'
+
+/** The workflow's text, using the action of release `version`. */
+export function prTourWorkflow(version: string): string {
+  return `# Code Notes PR tours: a "Tour this PR in VS Code" comment on every pull request (docs/pr-tours.md).
+# pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API, it never checks
+# out or runs the pull request's code.
+name: PR tour
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: tomeyer97/code-notes/action@v${version}
+`
+}

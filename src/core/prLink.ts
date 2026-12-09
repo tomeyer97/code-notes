@@ -70,6 +70,9 @@ const CHECKS: Record<PrLinkParam, Check> = {
 }
 const REQUIRED: readonly PrLinkParam[] = ['repo', 'pr', 'head']
 
+/** `v` is a value the link's parameter `k` accepts (the comment's CLI leaves out an optional one that isn't). */
+export const validLinkValue = (k: PrLinkParam, v: string): boolean => CHECKS[k](v)
+
 /** The link's query read and checked; parameters it does not know (the redirect page's `url=`) are ignored. */
 export function parsePrLink(query: string): PrLinkResult {
   const p = new URLSearchParams(query)

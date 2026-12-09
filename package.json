@@ -563,6 +563,11 @@
         "category": "Code Notes"
       },
       {
+        "command": "codeNotes.addPrTours",
+        "title": "Add PR Tours to This Repo",
+        "category": "Code Notes"
+      },
+      {
         "command": "codeNotes.journeysHereAll",
         "title": "Show All Journeys in This File",
         "category": "Code Notes"
@@ -1503,6 +1508,10 @@
         },
         {
           "command": "codeNotes.removePrWorktrees",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "codeNotes.addPrTours",
           "when": "workspaceFolderCount > 0"
         },
         {

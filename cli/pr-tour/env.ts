@@ -1,0 +1,89 @@
+// What the comment is about, read from the workflow's environment: the pull_request event file GitHub writes, the
+// repository, the token, the API and web addresses (GitHub Enterprise sets its own) and the action's inputs.
+import fs from 'node:fs'
+import { validRepo } from '../../src/core/prLink'
+
+/** The pull request and where to reach GitHub: everything the comment needs. */
+export interface PrContext {
+  /** `owner/name` of the base repository (where the comment goes). */
+  repo: string
+  pr: number
+  /** The head commit, and the head and base branch names. */
+  head: string
+  headRef: string
+  baseRef: string
+  /** The base branch's commit: its journeys are read there. */
+  baseSha: string
+  /** The pull request author's login. */
+  author: string
+  /** The forge's host name (github.com, or a GitHub Enterprise host), for the link. */
+  host: string
+  /** The REST API's base URL. */
+  api: string
+  token: string
+  /** The repository's journeys folder (codeNotes.journeys.folder). */
+  journeysFolder: string
+}
+
+export type ContextResult = { ok: true; ctx: PrContext } | { ok: false; why: string }
+
+/** codeNotes.journeys.folder's default (package.json): the folder read unless the action's input names another. */
+export const DEFAULT_JOURNEYS_FOLDER = 'journeys'
+/** The variable the action sets from its `journeys-folder` input. */
+export const JOURNEYS_VAR = 'PR_TOUR_JOURNEYS_FOLDER'
+
+const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+/** A folder inside the repository: plain path segments, none of them `.` or `..`. */
+const FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/
+
+/** The context from `env`, or why there is none (one line). */
+export function readContext(env: NodeJS.ProcessEnv): ContextResult {
+  const token = env.GITHUB_TOKEN
+  if (!token) return fail('GITHUB_TOKEN is not set (the action passes its token input)')
+  const repo = env.GITHUB_REPOSITORY ?? ''
+  if (!validRepo(repo)) return fail('GITHUB_REPOSITORY is not set to owner/name')
+  const pr = readEvent(env.GITHUB_EVENT_PATH)
+  if (typeof pr === 'string') return fail(pr)
+  const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, '')
+  if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`)
+  const host = hostOf(env.GITHUB_SERVER_URL)
+  if (!host) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`)
+  return {
+    ok: true,
+    ctx: { repo, ...pr, host, api: (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''), token, journeysFolder: folder },
+  }
+}
+
+type EventPart = Pick<PrContext, 'pr' | 'head' | 'headRef' | 'baseRef' | 'baseSha' | 'author'>
+
+/** The pull request in the event file, or why it can't be read. */
+function readEvent(file: string | undefined): EventPart | string {
+  if (!file) return 'GITHUB_EVENT_PATH is not set: run it in a GitHub workflow'
+  let ev: any
+  try {
+    ev = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (e) {
+    return `can't read the event file: ${(e as Error).message}`
+  }
+  const p = ev?.pull_request
+  if (!p) return 'not a pull request event: run it on pull_request_target (or pull_request)'
+  const part: EventPart = {
+    pr: Number(p.number), head: String(p.head?.sha ?? ''), headRef: String(p.head?.ref ?? ''),
+    baseRef: String(p.base?.ref ?? ''), baseSha: String(p.base?.sha ?? ''), author: String(p.user?.login ?? ''),
+  }
+  if (!Number.isInteger(part.pr) || part.pr < 1) return 'the event has no pull request number'
+  if (!SHA.test(part.head) || !SHA.test(part.baseSha)) return 'the event has no head or base commit'
+  return part
+}
+
+/** The host (and port) of the web address; github.com when unset. */
+function hostOf(server: string | undefined): string | undefined {
+  try {
+    return new URL(server || 'https://github.com').host.toLowerCase()
+  } catch {
+    // Not a URL: the caller says so.
+    return undefined
+  }
+}
+
+const fail = (why: string): ContextResult => ({ ok: false, why })

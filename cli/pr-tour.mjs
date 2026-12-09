@@ -1,0 +1,733 @@
+#!/usr/bin/env node
+// Code Notes PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). One file,
+// Node >= 18, no dependencies; only GitHub API calls (it never checks out or runs the pull request's code).
+//
+// Generated from cli/pr-tour/*.ts by scripts/build/prTour.mjs (npm run build): edit those, not this file.
+
+// cli/pr-tour/index.ts
+import fs2 from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// src/core/prLink.ts
+var DEFAULT_HOST = "github.com";
+var LINK_AUTHORITY = "tomeyer97.code-notes";
+var REDIRECT_PAGE = "https://vscode.dev/redirect";
+var OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+var NAME = /^[A-Za-z0-9._-]{1,100}$/;
+var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
+var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
+var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
+function validRepo(repo) {
+  const [owner, name, ...rest] = repo.split("/");
+  return !rest.length && OWNER.test(owner ?? "") && NAME.test(name ?? "") && !/^\.+$/.test(name);
+}
+function validBranch(b) {
+  return b.length > 0 && b.length <= 255 && !/[\x00-\x20\x7f~^:?*[\\]/.test(b) && !b.startsWith("-") && !b.startsWith("/") && !b.endsWith("/") && !b.endsWith(".") && !b.endsWith(".lock") && !b.includes("..") && !b.includes("//") && !b.includes("@{") && b !== "@" && !b.split("/").some((p) => p.startsWith("."));
+}
+var CHECKS = {
+  repo: validRepo,
+  pr: (v) => PR_NUMBER.test(v),
+  head: (v) => SHA.test(v),
+  branch: validBranch,
+  base: validBranch,
+  author: (v) => LOGIN.test(v),
+  host: (v) => HOST.test(v)
+};
+var validLinkValue = (k, v) => CHECKS[k](v);
+function prLinkQuery(l) {
+  const q = new URLSearchParams();
+  q.set("repo", l.repo);
+  q.set("pr", String(l.pr));
+  q.set("head", l.head);
+  if (l.branch) q.set("branch", l.branch);
+  if (l.base) q.set("base", l.base);
+  if (l.author) q.set("author", l.author);
+  if (l.host !== DEFAULT_HOST) q.set("host", l.host);
+  return q.toString();
+}
+var prLinkUri = (l) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`;
+var prRedirectUrl = (l) => `${REDIRECT_PAGE}?url=${encodeURIComponent(prLinkUri(l))}`;
+
+// cli/pr-tour/api.ts
+var ApiError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+  status;
+};
+var PER_PAGE = 100;
+var MAX_PAGES = 30;
+var TIMEOUT_MS = 3e4;
+function github(api, token) {
+  const send = async (method, path, accept, body) => {
+    let res;
+    try {
+      res = await fetch(`${api}${path}`, {
+        method,
+        body: body === void 0 ? void 0 : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { authorization: `Bearer ${token}`, accept, "content-type": "application/json", "user-agent": "code-notes-pr-tour", "x-github-api-version": "2022-11-28" }
+      });
+    } catch (e) {
+      throw new ApiError(0, `${method} ${path}: ${e.message}`);
+    }
+    if (!res.ok && res.status !== 404) throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    if (res.status === 404 && method !== "GET") throw new ApiError(404, `${method} ${path}: 404`);
+    return res;
+  };
+  const json = async (res) => {
+    const t = await res.text();
+    return t ? JSON.parse(t) : void 0;
+  };
+  const find = async (path) => {
+    const res = await send("GET", path, "application/vnd.github+json");
+    return res.status === 404 ? void 0 : json(res);
+  };
+  return {
+    async call(method, path, body) {
+      const res = await send(method, path, "application/vnd.github+json", body);
+      if (res.status === 404) throw new ApiError(404, `${method} ${path}: 404`);
+      return json(res);
+    },
+    find,
+    async text(path) {
+      const res = await send("GET", path, "application/vnd.github.raw+json");
+      return res.status === 404 ? void 0 : res.text();
+    },
+    async all(path) {
+      const out = [];
+      const sep = path.includes("?") ? "&" : "?";
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const items = await find(`${path}${sep}per_page=${PER_PAGE}&page=${page}`);
+        if (!Array.isArray(items)) break;
+        out.push(...items);
+        if (items.length < PER_PAGE) break;
+      }
+      return out;
+    }
+  };
+}
+var contentsPath = (repo, file, ref) => `/repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`;
+
+// cli/pr-tour/body.ts
+var MARKER = "<!-- code-notes-pr-tour -->";
+var BADGE_TEXT = "Tour this PR in VS Code";
+var NO_TOUR = "No tour yet. Click to write one in VS Code.";
+var badgeUrl = (version) => `https://raw.githubusercontent.com/tomeyer97/code-notes/v${version}/action/tour-badge.svg?sanitize=true`;
+function commentBody(p) {
+  const lines = [`[![${BADGE_TEXT}](${badgeUrl(p.version)})](${prRedirectUrl(p.link)})`, statusLine(p.tour, p.login)];
+  if (p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => `${plain(j.title)} step ${j.step}`).join(" · ")}`);
+  return `${lines.join("\n")}
+
+${MARKER}
+`;
+}
+function statusLine(tour, login) {
+  if (!tour) return NO_TOUR;
+  const parts = [login ? `Tour by @${login}` : "Tour", count(tour.steps, "step")];
+  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}${behindText(tour.behind)}`);
+  return parts.join(" · ");
+}
+function behindText(behind) {
+  if (behind === void 0) return "";
+  return behind === null ? " (an older head)" : ` (${count(behind, "commit")} behind)`;
+}
+var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function plain(title) {
+  const one = title.replace(/\s+/g, " ").trim();
+  const short = one.length > 80 ? `${one.slice(0, 79)}…` : one;
+  return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
+}
+
+// cli/pr-tour/changes.ts
+async function pullChanges(gh, ctx) {
+  const files = await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`);
+  const out = [];
+  for (const f of files) {
+    if (f.status === "added" || typeof f.patch !== "string") continue;
+    const spans = changedLines(f.patch);
+    if (spans.length) out.push({ file: f.previous_filename ?? f.filename, spans });
+  }
+  return out;
+}
+function changedLines(patch) {
+  const lines = /* @__PURE__ */ new Set();
+  let old = 0;
+  for (const l of patch.split("\n")) {
+    const hunk = /^@@ -(\d+)(?:,(\d+))? \+/.exec(l);
+    if (hunk) old = Number(hunk[1]) + (hunk[2] === "0" ? 1 : 0);
+    else if (l.startsWith("-")) lines.add(old++);
+    else if (l.startsWith("+")) lines.add(Math.max(1, old - 1));
+    else if (l.startsWith(" ")) old++;
+  }
+  return toSpans([...lines].sort((a, b) => a - b));
+}
+function toSpans(sorted) {
+  const spans = [];
+  for (const n of sorted) {
+    const last = spans[spans.length - 1];
+    if (last && n <= last.end + 1) last.end = Math.max(last.end, n);
+    else spans.push({ start: n, end: n });
+  }
+  return spans;
+}
+
+// cli/pr-tour/comment.ts
+async function upsertComment(gh, ctx, body) {
+  const issue = `/repos/${ctx.repo}/issues`;
+  const comments = await gh.all(`${issue}/${ctx.pr}/comments`);
+  const mine = comments.find((c) => typeof c?.body === "string" && c.body.includes(MARKER));
+  if (!mine) {
+    await gh.call("POST", `${issue}/${ctx.pr}/comments`, { body });
+    return "created";
+  }
+  if (mine.body === body) return "unchanged";
+  await gh.call("PATCH", `${issue}/comments/${mine.id}`, { body });
+  return "updated";
+}
+
+// cli/pr-tour/env.ts
+import fs from "node:fs";
+var DEFAULT_JOURNEYS_FOLDER = "journeys";
+var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
+var SHA2 = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+var FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/;
+function readContext(env) {
+  const token = env.GITHUB_TOKEN;
+  if (!token) return fail("GITHUB_TOKEN is not set (the action passes its token input)");
+  const repo = env.GITHUB_REPOSITORY ?? "";
+  if (!validRepo(repo)) return fail("GITHUB_REPOSITORY is not set to owner/name");
+  const pr = readEvent(env.GITHUB_EVENT_PATH);
+  if (typeof pr === "string") return fail(pr);
+  const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
+  if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
+  const host = hostOf(env.GITHUB_SERVER_URL);
+  if (!host) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
+  return {
+    ok: true,
+    ctx: { repo, ...pr, host, api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""), token, journeysFolder: folder }
+  };
+}
+function readEvent(file) {
+  if (!file) return "GITHUB_EVENT_PATH is not set: run it in a GitHub workflow";
+  let ev;
+  try {
+    ev = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    return `can't read the event file: ${e.message}`;
+  }
+  const p = ev?.pull_request;
+  if (!p) return "not a pull request event: run it on pull_request_target (or pull_request)";
+  const part = {
+    pr: Number(p.number),
+    head: String(p.head?.sha ?? ""),
+    headRef: String(p.head?.ref ?? ""),
+    baseRef: String(p.base?.ref ?? ""),
+    baseSha: String(p.base?.sha ?? ""),
+    author: String(p.user?.login ?? "")
+  };
+  if (!Number.isInteger(part.pr) || part.pr < 1) return "the event has no pull request number";
+  if (!SHA2.test(part.head) || !SHA2.test(part.baseSha)) return "the event has no head or base commit";
+  return part;
+}
+function hostOf(server) {
+  try {
+    return new URL(server || "https://github.com").host.toLowerCase();
+  } catch {
+    return void 0;
+  }
+}
+var fail = (why) => ({ ok: false, why });
+
+// src/core/anchors/kinds.ts
+var str = (v) => typeof v === "string" ? v : "";
+function readAnchor(v) {
+  if (!v || typeof v !== "object") return void 0;
+  if (v.v === 3) return readCompact(v);
+  return typeof v.text === "string" ? { text: v.text, before: str(v.before), after: str(v.after) } : void 0;
+}
+function readCompact(v) {
+  if (typeof v.head !== "string" || !v.head.trim()) return void 0;
+  const lines = Number.isInteger(v.lines) && v.lines > 0 ? v.lines : v.head.split("\n").length;
+  return {
+    v: 3,
+    head: v.head,
+    tail: str(v.tail) || v.head.split("\n").pop(),
+    lines,
+    hash: str(v.hash),
+    before: str(v.before),
+    after: str(v.after)
+  };
+}
+
+// src/core/format/result.ts
+var accepted = (value) => ({ ok: true, value });
+var refused = (why) => ({ ok: false, why });
+function parseJson(raw) {
+  try {
+    return accepted(JSON.parse(raw));
+  } catch (e) {
+    return refused(`not valid JSON (${e.message})`);
+  }
+}
+
+// src/core/format/read.ts
+var str2 = (v) => typeof v === "string" ? v : "";
+var isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var line = (x) => Number.isInteger(x) && x >= 1 ? x : void 0;
+var opt = (keep, k, v) => keep ? { [k]: v } : {};
+var optTrimmed = (k, v) => opt(str2(v).trim(), k, str2(v).trim());
+
+// src/core/format/versions.ts
+var VERSIONS = {
+  /** A journey (`<slug>.json`): v1 (steps as notes) is refused with a reason; it needs migrating. */
+  journey: 2,
+  /** A podcast (`<slug>.podcast.json`). */
+  podcast: 1,
+  /** A note (`.code-notes/*.json`): a file without `version` is version 1; the extension writes it. */
+  note: 1,
+  /** An understanding check (`understanding/<branch>.json`). */
+  check: 1
+};
+
+// src/core/format/journeyModel.ts
+var KINDS = ["system", "module", "external", "store", "function"];
+var FORMAT_VERSION = VERSIONS.journey;
+var MAX_REFS = 3;
+var MAX_BOXES = 7;
+var MAX_NODE_LABEL = 30;
+var LABEL_PREVIEW = 24;
+var Problems = class {
+  all = [];
+  /** Steps left out: the walk would miss them (a check's tour refuses them). */
+  stepsLeftOut = [];
+  note(text) {
+    this.all.push(text);
+  }
+  leftOut(text) {
+    this.all.push(text);
+    this.stepsLeftOut.push(text);
+  }
+};
+function readNode(n, ids) {
+  if (!n || typeof n.id !== "string" || !n.id) return "a node without an id was left out";
+  if (ids.has(n.id)) return `node "${n.id}" is defined twice (the second one was left out)`;
+  const at = readAt(n.at);
+  return {
+    id: n.id,
+    kind: KINDS.includes(n.kind) ? n.kind : "module",
+    label: str2(n.label) || n.id,
+    summary: str2(n.summary),
+    ...optTrimmed("blurb", n.blurb),
+    ...optTrimmed("path", n.path),
+    ...opt(typeof n.parent === "string" && n.parent, "parent", n.parent),
+    ...opt(n.lane === "main" || n.lane === "side", "lane", n.lane),
+    ...opt(at, "at", at)
+  };
+}
+function readAt(at) {
+  if (!at || typeof at.file !== "string" || !Number.isInteger(at.start)) return void 0;
+  const anchor = readAnchor(at.anchor);
+  return { file: at.file, start: at.start, end: Number.isInteger(at.end) ? at.end : at.start, ...opt(anchor, "anchor", anchor) };
+}
+function dropBadParents(nodes, problems) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const n of nodes) {
+    const seen = /* @__PURE__ */ new Set([n.id]);
+    for (let p = n.parent; p; p = byId.get(p)?.parent) {
+      if (!byId.has(p) || seen.has(p)) {
+        problems.note(`node "${n.id}": parent "${p}" ${byId.has(p) ? "makes a loop" : "doesn't exist"}`);
+        delete n.parent;
+        break;
+      }
+      seen.add(p);
+    }
+  }
+}
+function readEdge(e, nodes) {
+  const label = (id) => {
+    const n = nodes.find((x) => x.id === id);
+    return n ? `"${n.label}"` : `a box that doesn't exist ("${id ?? "?"}")`;
+  };
+  const exists = (id) => nodes.some((n) => n.id === id);
+  if (e && e.from === e.to) return `an arrow from ${label(e.from)} to itself is hidden`;
+  if (!e || !exists(e.from) || !exists(e.to)) return `an arrow from ${label(e?.from)} to ${label(e?.to)} is hidden`;
+  return { from: e.from, to: e.to, label: str2(e.label), ...optTrimmed("detail", e.detail), ...opt(e.async, "async", true) };
+}
+function stepProblem(s, ids) {
+  if (!s) return "is empty";
+  if (!ids.has(s.node)) return `is in an unknown box "${s.node}"`;
+  if (!str2(s.file).trim()) return "has no file";
+  if (!(s.range && line(s.range.start))) return "has no line range";
+  return "";
+}
+function readLinks(v) {
+  if (!Array.isArray(v)) return [];
+  const usable = (l) => l && typeof l.phrase === "string" && l.phrase.trim() && typeof l.file === "string" && Number.isInteger(l.start) && l.start >= 1;
+  return v.filter(usable).map((l) => ({
+    phrase: l.phrase.trim(),
+    file: l.file.trim(),
+    start: l.start,
+    end: Math.max(l.start, Number.isInteger(l.end) ? l.end : l.start),
+    text: typeof l.text === "string" ? l.text : ""
+  }));
+}
+function readValues(v) {
+  if (!Array.isArray(v)) return [];
+  const usable = (x) => x && typeof x.name === "string" && x.name.trim() && typeof x.value === "string" && typeof x.file === "string" && Number.isInteger(x.line) && x.line >= 1;
+  const oneLine = (s) => s.replace(/\s+/g, " ").trim();
+  return v.filter(usable).map((x) => ({
+    name: x.name.trim(),
+    value: oneLine(x.value),
+    file: x.file.trim(),
+    line: x.line,
+    text: typeof x.text === "string" ? x.text : "",
+    ...typeof x.note === "string" && x.note.trim() ? { note: oneLine(x.note) } : {}
+  }));
+}
+var readScene = (v) => isObj(v) && Array.isArray(v.beats) && Array.isArray(v.actors) && v.beats.length ? v : void 0;
+function readStep(s, n, stepIds, problems) {
+  const start = line(s.range.start);
+  const end = Math.max(start, line(s.range.end) ?? start);
+  const refs = (Array.isArray(s.refs) ? s.refs : []).filter((r) => typeof r === "string" && r.trim()).map((r) => r.trim());
+  if (refs.length > MAX_REFS) problems.note(`step ${n}: ${refs.length} references (at most ${MAX_REFS} are shown)`);
+  let id = str2(s.id).trim() || `#${n}`;
+  if (stepIds.has(id)) {
+    problems.note(`step ${n}: id "${id}" is used twice`);
+    id = `#${n}`;
+  }
+  stepIds.add(id);
+  const anchor = readAnchor(s.anchor);
+  const links = readLinks(s.links);
+  const values = readValues(s.values);
+  const scene = readScene(s.scene);
+  return {
+    id,
+    n,
+    title: str2(s.title).trim() || `Step ${n}`,
+    node: s.node,
+    file: str2(s.file).trim(),
+    range: { start, end },
+    ...opt(anchor, "anchor", anchor),
+    lead: str2(s.lead).trim(),
+    ...optTrimmed("details", s.details),
+    refs: refs.slice(0, MAX_REFS),
+    ...opt(links.length, "links", links),
+    ...opt(values.length, "values", values),
+    ...opt(s.marks !== void 0, "marks", s.marks),
+    ...opt(scene, "scene", scene)
+  };
+}
+function readSteps(written, ids, problems) {
+  const usable = written.filter((s, i) => {
+    const why = stepProblem(s, ids);
+    if (why) problems.leftOut(`step ${i + 1}${s?.title ? ` ("${str2(s.title)}")` : ""} ${why}: left out`);
+    return !why;
+  });
+  const stepIds = /* @__PURE__ */ new Set();
+  return usable.map((s, i) => readStep(s, i + 1, stepIds, problems));
+}
+var OLD_FORMAT = "format v";
+function versionProblem(version) {
+  if (version === FORMAT_VERSION) return void 0;
+  if (typeof version === "number" && version > FORMAT_VERSION) {
+    return `format v${version} is newer than this extension reads (v${FORMAT_VERSION})`;
+  }
+  return `${OLD_FORMAT}${version ?? 1} (steps as notes): not read; migrate it to v${FORMAT_VERSION}`;
+}
+function parseJourney(raw, name) {
+  const json = parseJson(raw);
+  if (!json.ok) return json;
+  const r = readJourney(json.value, name);
+  return r.ok ? accepted(r.value.journey) : r;
+}
+function readJourney(v, name) {
+  if (!isObj(v)) return refused("not a JSON object");
+  const why = versionProblem(v.version);
+  if (why) return refused(why);
+  if (!Array.isArray(v.nodes) || !v.nodes.length) return refused('"nodes" must be a non-empty array');
+  if (!Array.isArray(v.steps)) return refused('"steps" must be an array');
+  const problems = new Problems();
+  const nodes = readNodes(v.nodes, problems);
+  const ids = new Set(nodes.map((n) => n.id));
+  const edges = (Array.isArray(v.edges) ? v.edges : []).map((e) => readEdge(e, nodes)).filter(collectProblem(problems));
+  const steps = readSteps(v.steps, ids, problems);
+  const title = str2(v.title) || str2(v.question) || name;
+  const journey = {
+    id: str2(v.id) || name,
+    question: str2(v.question) || title,
+    title,
+    summary: str2(v.summary),
+    ...optTrimmed("model", v.model),
+    ...opt(typeof v.commit === "string" && v.commit, "commit", v.commit),
+    ...opt(typeof v.createdAt === "string", "createdAt", v.createdAt),
+    ...opt(v.start === true, "start", true),
+    nodes,
+    edges,
+    steps,
+    problems: [...problems.all, ...rules(nodes)]
+  };
+  return accepted({ journey, stepsLeftOut: problems.stepsLeftOut });
+}
+var collectProblem = (problems) => (x) => {
+  if (typeof x !== "string") return true;
+  problems.note(x);
+  return false;
+};
+function readNodes(written, problems) {
+  const nodes = [];
+  const ids = /* @__PURE__ */ new Set();
+  for (const x of written) {
+    const n = readNode(x, ids);
+    if (!collectProblem(problems)(n)) continue;
+    ids.add(n.id);
+    nodes.push(n);
+  }
+  dropBadParents(nodes, problems);
+  return nodes;
+}
+function rules(nodes) {
+  const out = [];
+  for (const n of nodes) {
+    if (n.label.length > MAX_NODE_LABEL) out.push(`box "${n.label.slice(0, LABEL_PREVIEW)}…": label longer than ${MAX_NODE_LABEL} characters`);
+  }
+  const count2 = /* @__PURE__ */ new Map();
+  for (const n of nodes) count2.set(n.parent ?? "", (count2.get(n.parent ?? "") ?? 0) + 1);
+  for (const [p, c] of count2) {
+    if (c <= MAX_BOXES) continue;
+    const level = p ? `inside "${nodes.find((n) => n.id === p)?.label ?? p}"` : "the top level";
+    out.push(`${level}: ${c} boxes (at most ${MAX_BOXES} keep the map readable)`);
+  }
+  return out;
+}
+
+// src/core/list/place.ts
+var overlaps = (r, span) => r.start <= span.end && r.end >= span.start;
+function distance(r, span) {
+  if (r.end < span.start) return span.start - r.end;
+  if (r.start > span.end) return r.start - span.end;
+  return 0;
+}
+function stepsIn(it, files, span) {
+  const inFile = it.files.flatMap((f, i) => files.has(f) ? [i] : []);
+  const onSpan = inFile.filter((i) => {
+    const r = it.ranges?.[i];
+    return !!r && !!span && overlaps(r, span);
+  });
+  return { inFile, onSpan };
+}
+var byPlace = (x, y) => y.onSpan - x.onSpan || y.inFile - x.inFile;
+
+// src/core/list/seeAlso.ts
+var FAR = 1e6;
+function seeAlso(items, files, span) {
+  const want = new Set(files);
+  let best;
+  for (const it of items) {
+    if (it.kind !== "journey") continue;
+    const { inFile } = stepsIn(it, want);
+    if (!inFile.length) continue;
+    const dist = (i) => {
+      const r = it.ranges?.[i];
+      return r && span ? distance(r, span) : FAR;
+    };
+    const near = span ? inFile.reduce((a, i) => dist(i) < dist(a) ? i : a) : inFile[0];
+    const place = { onSpan: Number(!!span && dist(near) === 0), inFile: inFile.length };
+    const better = !best || (byPlace(place, best.place) || dist(near) - best.distance) < 0;
+    if (better) best = { key: it.key, step: near + 1, place, distance: dist(near) };
+  }
+  return best && { key: best.key, step: best.step };
+}
+
+// cli/pr-tour/journeys.ts
+var MAX_JOURNEYS = 50;
+var MAX_PICKS = 3;
+async function baseJourneys(gh, ctx) {
+  const list = await gh.find(contentsPath(ctx.repo, ctx.journeysFolder, ctx.baseSha));
+  if (!Array.isArray(list)) return [];
+  const files = list.filter((e) => e?.type === "file" && /\.json$/.test(e.name)).map((e) => String(e.name)).sort().slice(0, MAX_JOURNEYS);
+  const texts = await Promise.all(files.map((n) => gh.text(contentsPath(ctx.repo, `${ctx.journeysFolder}/${n}`, ctx.baseSha))));
+  return files.flatMap((name, i) => {
+    const parsed = texts[i] === void 0 ? void 0 : parseJourney(texts[i], name.replace(/\.json$/, ""));
+    return parsed?.ok ? [journeyItem(name, parsed.value)] : [];
+  });
+}
+function journeyItem(key, j) {
+  return {
+    key,
+    kind: "journey",
+    title: j.title,
+    question: j.question,
+    summary: j.summary,
+    files: j.steps.map((s) => s.file),
+    stepTitles: j.steps.map((s) => s.title),
+    ranges: j.steps.map((s) => s.range),
+    steps: j.steps.length,
+    stale: 0,
+    isNew: false,
+    resume: 0
+  };
+}
+function rankJourneys(items, changes, max = MAX_PICKS) {
+  let left = items.filter((it) => onChanges(it, changes));
+  const picks = [];
+  while (picks.length < max && left.length) {
+    const votes = /* @__PURE__ */ new Map();
+    for (const c of changes) {
+      for (const span of c.spans) {
+        const best = seeAlso(left, [c.file], span);
+        const it = best && left.find((x) => x.key === best.key);
+        if (!best || !it?.ranges || !overlaps(it.ranges[best.step - 1], span)) continue;
+        const v = votes.get(best.key);
+        if (v) v.n++;
+        else votes.set(best.key, { n: 1, step: best.step });
+      }
+    }
+    if (!votes.size) break;
+    const [key, top] = [...votes].reduce((a, b) => b[1].n > a[1].n ? b : a);
+    picks.push({ title: left.find((x) => x.key === key).title, step: top.step });
+    left = left.filter((x) => x.key !== key);
+  }
+  return picks;
+}
+function onChanges(it, changes) {
+  return it.files.some((f, i) => {
+    const r = it.ranges?.[i];
+    return !!r && changes.some((c) => c.file === f && c.spans.some((s) => overlaps(r, s)));
+  });
+}
+
+// cli/understanding/constants.ts
+var DIR = "understanding";
+var REPO_URL = "https://github.com/tomeyer97/code-notes";
+var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
+var CI_URL = `${DOCS_URL}#in-ci`;
+var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
+
+// cli/understanding/checkFile.ts
+function slugOf(branch) {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
+}
+var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
+
+// cli/pr-tour/tour.ts
+var tourFileFor = (branch) => `.code-notes/tours/${slugOf(branch)}.json`;
+var COMMIT = /^[0-9a-f]{7,64}$/;
+async function sharedTour(gh, ctx) {
+  const read = async (file) => parse(await gh.text(contentsPath(ctx.repo, file, ctx.head)));
+  const check = await read(fileFor(ctx.headRef));
+  const found = tourIn(check?.journey, check?.head) ?? tourIn(await read(tourFileFor(ctx.headRef)));
+  if (!found) return void 0;
+  const behind = await behindBy(gh, ctx, found.commit);
+  return behind === void 0 ? found : { ...found, behind };
+}
+function tourIn(tour, fallback) {
+  if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
+  const commit = [tour.commit, fallback].find((c) => typeof c === "string" && COMMIT.test(c));
+  return { steps: tour.steps.length, ...commit ? { commit } : {} };
+}
+async function behindBy(gh, ctx, commit) {
+  if (!commit || ctx.head.startsWith(commit)) return void 0;
+  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
+  return typeof cmp?.ahead_by === "number" && cmp.ahead_by > 0 ? cmp.ahead_by : null;
+}
+function parse(text) {
+  if (text === void 0) return void 0;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return void 0;
+  }
+}
+
+// cli/pr-tour/version.ts
+var VERSION = true ? "0.27.0" : "0.0.0";
+
+// cli/pr-tour/main.ts
+var EXIT = { ok: 0, failed: 2 };
+var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Notes, docs/pr-tours.md)
+
+  comment    create or update the comment (in a GitHub workflow on pull_request_target or pull_request)
+
+Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
+and PR_TOUR_JOURNEYS_FOLDER (default: journeys). Exit 0: done; 2: it couldn't (one line says why).`;
+async function main(argv, env, print) {
+  const [cmd] = argv;
+  if (cmd === "comment") return comment(env, print);
+  print(HELP);
+  return cmd === void 0 || cmd === "help" ? EXIT.ok : EXIT.failed;
+}
+async function comment(env, print) {
+  const r = readContext(env);
+  if (!r.ok) {
+    print(`✗ PR tour: ${r.why}`);
+    return EXIT.failed;
+  }
+  try {
+    const gh = github(r.ctx.api, r.ctx.token);
+    const done = await upsertComment(gh, r.ctx, await bodyFor(gh, r.ctx));
+    print(`PR tour comment ${done} on #${r.ctx.pr}.`);
+    return EXIT.ok;
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${e.message.replace(/\s+/g, " ").trim()}`);
+    return EXIT.failed;
+  }
+}
+async function bodyFor(gh, ctx) {
+  const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)]);
+  return commentBody({
+    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
+    version: VERSION,
+    tour,
+    login: ctx.author,
+    journeys: rankJourneys(journeys, changes)
+  });
+}
+function optionalLinkParts(ctx) {
+  const keep = (k, v) => validLinkValue(k, v) ? { [k]: v } : {};
+  return { ...keep("branch", ctx.headRef), ...keep("base", ctx.baseRef), ...keep("author", ctx.author) };
+}
+
+// cli/pr-tour/index.ts
+function isMain() {
+  if (!process.argv[1]) return false;
+  try {
+    return fs2.realpathSync(process.argv[1]) === fs2.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+if (isMain()) {
+  main(process.argv.slice(2), process.env, (line2) => console.log(line2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (e) => {
+      console.log(`✗ PR tour: ${String(e?.message ?? e).replace(/\s+/g, " ")}`);
+      process.exitCode = 2;
+    }
+  );
+}
+export {
+  BADGE_TEXT,
+  DEFAULT_JOURNEYS_FOLDER,
+  EXIT,
+  JOURNEYS_VAR,
+  MARKER,
+  MAX_PICKS,
+  NO_TOUR,
+  VERSION,
+  badgeUrl,
+  changedLines,
+  commentBody,
+  journeyItem,
+  main,
+  plain,
+  rankJourneys,
+  readContext,
+  statusLine,
+  tourFileFor
+};

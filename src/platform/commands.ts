@@ -90,6 +90,7 @@ export const Cmd = {
   refreshJourney: 'codeNotes.refreshJourney', // Refresh Journey
   journeysHereAll: 'codeNotes.journeysHereAll', // Show All Journeys in This File
   removePrWorktrees: 'codeNotes.removePrWorktrees', // Remove Pull Request Worktrees
+  addPrTours: 'codeNotes.addPrTours', // Add PR Tours to This Repo
 } as const
 
 /**
