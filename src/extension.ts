@@ -11,6 +11,7 @@ import { activateCodeLinks } from './codeLinks'
 import { activateJourneys } from './journeys'
 import { activateNotes, inNotesFolder } from './notes'
 import { activatePodcast } from './podcast'
+import { activatePrs } from './prs'
 import { prefixUsed, startChordKey } from './platform/chordKey'
 import { checkouts } from './platform/checkout'
 import { Cmd } from './platform/commands'
@@ -94,9 +95,10 @@ async function compose(context: vscode.ExtensionContext) {
     podcastStatus: (lj) => tour.api.podcast()?.status(lj),
   })
   later.sidebar.set(sidebar)
+  const prs = activatePrs(context)
   const write = activateWrite(context, {
     journeys: journeys.journeys, mapPanel: journeys.mapPanel, claudeLinks: codeLinks.claudeLinks, tour: tour.api,
-    refreshJourneyList,
+    refreshJourneyList, openPrLink: prs.openLink,
   })
   const podcast = activatePodcast(context, {
     journeys: journeys.journeys, mapPanel: journeys.mapPanel, beats: codeLinks.beats, tour: tour.api, refreshJourneyList,
@@ -136,5 +138,5 @@ async function compose(context: vscode.ExtensionContext) {
   await tour.restore()
   await checkFeature.start().catch((e) => host.log.error(`understanding check: ${e}`))
   write.takeRequests()
-  return { host, journeys, codeLinks, notes, tour, threads, ask, podcast, sidebar, write, check: checkFeature }
+  return { host, journeys, codeLinks, notes, tour, threads, ask, podcast, sidebar, write, prs, check: checkFeature }
 }

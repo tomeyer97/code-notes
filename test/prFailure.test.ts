@@ -1,0 +1,39 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { brokenLinkMessage, failureMessage, failureOfGit, type PrFailureKind } from '../src/core/prFailure'
+
+const L = { pr: 42, repo: 'octo/hello', host: 'github.com' }
+
+test('git\'s error output is read as the failure it points at', () => {
+  const cases: [string, PrFailureKind][] = [
+    ["fatal: couldn't find remote ref pull/42/head", 'prNotFound'],
+    ["fatal: unable to access 'https://github.com/octo/hello/': Could not resolve host: github.com", 'network'],
+    ['ssh: connect to host github.com port 22: Network is unreachable\nfatal: Could not read from remote repository.', 'network'],
+    ['fatal: unable to access: Connection timed out after 300000 milliseconds', 'network'],
+    ['git timed out', 'network'],
+    ["remote: Repository not found.\nfatal: repository 'https://github.com/octo/nope.git/' not found", 'repoNotFound'],
+    ["fatal: 'upstream' does not appear to be a git repository", 'notGitHub'],
+    ['fatal: something else entirely', 'git'],
+  ]
+  for (const [err, kind] of cases) assert.equal(failureOfGit(err), kind, err)
+  assert.equal(failureOfGit('', true), 'gitMissing')
+})
+
+test('each failure is one message: what failed and what to do, no git output', () => {
+  const kinds: PrFailureKind[] = ['gitMissing', 'network', 'prNotFound', 'repoNotFound', 'notGitHub', 'cloneTargetExists', 'worktreeFolderTaken', 'git']
+  const messages = kinds.map((k) => failureMessage(k, L))
+  for (const m of messages) {
+    assert.ok(m.startsWith("Couldn't open pull request #42 of octo/hello: "), m)
+    assert.ok(!/fatal:|remote:|\n/.test(m), m)
+    assert.equal(m.split('. ').length >= 2, true, `what failed, then what to do: ${m}`)
+  }
+  assert.equal(new Set(messages).size, kinds.length, 'each its own words')
+  assert.match(failureMessage('network', L), /github\.com could not be reached.*network/)
+  assert.match(failureMessage('prNotFound', L), /no such pull request/)
+  assert.match(failureMessage('gitMissing', L), /git is not installed/)
+  assert.match(failureMessage('notGitHub', L), /not octo\/hello on github\.com/)
+})
+
+test('a broken link names the parameter', () => {
+  assert.equal(brokenLinkMessage({ param: 'pr', reason: 'invalid' }), 'This pull request link can\'t be opened: its "pr" is invalid. Copy the link again from the pull request.')
+})

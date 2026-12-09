@@ -90,6 +90,10 @@ export const STATE = {
   /** Questions being written: a window reloaded meanwhile says so instead of offering Start again. */
   checkWriting: ws<CheckWriting | undefined>('codeNotes.understanding.writing', undefined),
 
+  // ---------- pull requests ----------
+  /** Clones found for pull request links: host/owner/name (lowercase) -> the clone's folder. */
+  prClones: global<Record<string, string>>('codeNotes.prClones', {}),
+
   // ---------- keys ----------
   /** The chord prefix last used (Ctrl+' or Ctrl+<): the hints name it. */
   chordPrefix: global<string | undefined>('codeNotes.chordPrefix', undefined),

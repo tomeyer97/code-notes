@@ -1,0 +1,84 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as fs from 'fs'
+import * as path from 'path'
+import { inspectClone } from '../src/prs/cloneGit'
+import { cloneKey, findClone, locateRefusal, type CloneSources } from '../src/prs/clones'
+import type { CloneInfo } from '../src/prs/cloneGit'
+import type { PrLink } from '../src/core/prLink'
+import { prepareWorktree } from '../src/prs/worktree'
+import { prRepos } from './helpers/prRepo'
+
+const L: PrLink = { repo: 'octo/hello', pr: 1, head: 'a'.repeat(40), host: 'github.com' }
+const HELLO = (name = 'origin') => ({ name, url: 'git@github.com:Octo/Hello.git' })
+const OTHER = { name: 'origin', url: 'https://github.com/octo/other' }
+
+/** Fake sources: folders and what git says about them, a remembered map, an answer; what happened is recorded. */
+function sources(o: { open?: string[]; clones?: Record<string, CloneInfo>; remembered?: Record<string, string>; answer?: string }) {
+  const remembered = { ...(o.remembered ?? {}) }
+  const calls: string[] = []
+  const src: CloneSources = {
+    openFolders: () => o.open ?? [],
+    inspect: async (d) => o.clones?.[d],
+    remembered: (k) => remembered[k],
+    remember: async (k, d) => { calls.push(`remember ${d}`); remembered[k] = d },
+    ask: async () => { calls.push('ask'); return o.answer },
+  }
+  return { src, calls, remembered }
+}
+
+test('an open folder with the repository as a remote comes first (its clone, its remote)', async () => {
+  const s = sources({
+    open: ['/w/other', '/w/hello/src'],
+    clones: { '/w/other': { root: '/w/other', remotes: [OTHER] }, '/w/hello/src': { root: '/w/hello', remotes: [HELLO('upstream')] }, '/r/hello': { root: '/r/hello', remotes: [HELLO()] } },
+    remembered: { 'github.com/octo/hello': '/r/hello' },
+  })
+  assert.deepEqual(await findClone(L, s.src), { dir: '/w/hello', remote: 'upstream', from: 'open' })
+  assert.deepEqual(s.calls, ['remember /w/hello'], 'never asked; remembered for next time')
+})
+
+test('then the remembered clone, if it is still a clone with that remote', async () => {
+  const ok = sources({ open: ['/w/other'], clones: { '/w/other': { root: '/w/other', remotes: [OTHER] }, '/r/hello': { root: '/r/hello', remotes: [HELLO()] } }, remembered: { 'github.com/octo/hello': '/r/hello' } })
+  assert.deepEqual(await findClone(L, ok.src), { dir: '/r/hello', remote: 'origin', from: 'remembered' })
+  assert.deepEqual(ok.calls, [], 'nothing asked, nothing to remember again')
+
+  const gone = sources({ remembered: { 'github.com/octo/hello': '/r/deleted' }, answer: '/n/hello', clones: { '/n/hello': { root: '/n/hello', remotes: [HELLO()] } } })
+  assert.deepEqual(await findClone(L, gone.src), { dir: '/n/hello', remote: 'origin', from: 'asked' })
+  assert.deepEqual(gone.calls, ['ask', 'remember /n/hello'])
+  assert.equal(gone.remembered['github.com/octo/hello'], '/n/hello', 'the answer is remembered')
+
+  const repointed = sources({ remembered: { 'github.com/octo/hello': '/r/hello' }, clones: { '/r/hello': { root: '/r/hello', remotes: [OTHER] } } })
+  assert.equal(await findClone(L, repointed.src), undefined, 'its remote changed: asked, and the person cancelled')
+  assert.deepEqual(repointed.calls, ['ask'])
+})
+
+test('nothing known: the person is asked; cancelling opens nothing', async () => {
+  const s = sources({ open: [] })
+  assert.equal(await findClone(L, s.src), undefined)
+  assert.deepEqual(s.calls, ['ask'])
+})
+
+test('a located folder without the repository as a remote is refused, saying why', () => {
+  assert.equal(locateRefusal(undefined, L), 'That folder is not a git clone.')
+  assert.equal(locateRefusal({ root: '/x', remotes: [] }, L), 'That clone has no remote for octo/hello on github.com: it has no remote.')
+  assert.match(locateRefusal({ root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!, /its remotes are origin \(https:\/\/gitlab\.com\/octo\/hello\)/)
+  assert.ok(!locateRefusal({ root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!.includes('secret'))
+  assert.equal(locateRefusal({ root: '/x', remotes: [HELLO()] }, L), undefined)
+  assert.equal(cloneKey({ host: 'github.com', repo: 'Octo/Hello' }), 'github.com/octo/hello')
+})
+
+test('git: a clone, a folder in it and its pull request worktree all name the clone and its remotes', async () => {
+  const r = prRepos()
+  try {
+    r.inClone('remote', 'add', 'gh', 'git@github.com:octo/hello.git')
+    const sha = r.pushPr(1, { 'f.js': 'x\n' })
+    const wt = (await prepareWorktree(r.clone, 'origin', { ...L, head: sha }, { askDirty: async () => undefined, log: () => undefined }))!.path
+    for (const dir of [r.clone, path.join(r.clone, '.git', '..'), wt]) {
+      const info = await inspectClone(dir)
+      assert.equal(info?.root, fs.realpathSync(r.clone), dir)
+      assert.deepEqual(info?.remotes.map((x) => x.name).sort(), ['gh', 'origin'])
+    }
+    assert.equal(await inspectClone(r.root), undefined, 'not a clone')
+    assert.equal(await inspectClone(path.join(r.root, 'missing')), undefined)
+  } finally { r.cleanup() }
+})
