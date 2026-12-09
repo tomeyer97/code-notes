@@ -699,6 +699,111 @@ async function firstOpen(b, width, fail) {
   await page.close()
 }
 
+/** The contrast of each element matching `sel` with what is under it, in the page: [{ text, ratio }]. */
+function contrasts(p, sel) {
+  return p.page.evaluate((q) => [...document.querySelectorAll(q)].map((e) => {
+    const { rgba, over, backgroundOf, ratio } = window.__harness.contrast
+    const bg = backgroundOf(e)
+    return { text: e.textContent.trim().slice(0, 40), ratio: ratio(over(rgba(getComputedStyle(e).color), bg), bg) }
+  }), sel)
+}
+
+/** Text that is cut or sticks out sideways: the page wider than the panel, or a line of `sel` wider than its box. */
+function overflowsSideways(p, sel) {
+  return p.page.evaluate((q) => document.documentElement.scrollWidth > window.innerWidth + 1
+    || [...document.querySelectorAll(q)].some((e) => e.scrollWidth > e.clientWidth + 1), sel)
+}
+
+/** A pull request's personal tour of an older head (src/prs/): "Written for … · N commits behind · Refresh" under the
+ *  header, amber like steps out of date, and Add this tour to the pull request (its author's); each posts its message;
+ *  while it is added the link waits; another journey has neither. */
+async function prBar(p) {
+  const behind = 'Written for a1b2c3d · 3 commits behind'
+  await p.open(journey, { prov: PROV, prTour: { behind, share: 'offer' } })
+  const bar = await p.page.evaluate(() => ({
+    kids: [...document.querySelector('header').children].map((c) => c.className || c.tagName).join(),
+    behind: document.querySelector('.prbehind')?.textContent,
+    share: document.querySelector('.prshare')?.textContent,
+    amber: getComputedStyle(document.querySelector('.prbehind')).color,
+    stale: getComputedStyle(document.querySelector('.prov .changed')).color,
+  }))
+  if (bar.kids !== 'link homeb,top,qsub,prov,prbehind,prsharel') p.problem(`the header holds ${bar.kids} (the bar and the share line after the byline)`)
+  if (bar.behind !== `${behind} · Refresh`) p.problem(`the bar says "${bar.behind}"`)
+  if (bar.share !== 'Add this tour to the pull request') p.problem(`the share link says "${bar.share}"`)
+  if (bar.amber !== bar.stale) p.problem(`the bar is ${bar.amber}, not amber like steps out of date (${bar.stale})`)
+  for (const c of await contrasts(p, '.prbehind, .prshare')) if (c.ratio < 3) p.problem(`"${c.text}" contrast ${c.ratio.toFixed(2)}:1 < 3`)
+  if (await overflowsSideways(p, '.prbehind, .prsharel')) p.problem('the bar sticks out sideways')
+  await p.check('pr tour bar', { current: false })
+  await p.shot('pr-bar')
+  await p.clickPosts('.prbehind .prrefresh', { type: FROM.prTour, action: 'refresh' }, 'Refresh')
+  await p.clickPosts('.prshare', { type: FROM.prTour, action: 'share' }, 'Add this tour to the pull request')
+  await p.tour({ prov: PROV, prTour: { share: 'sharing' } })
+  const sharing = await p.page.evaluate(() => ({ bar: !!document.querySelector('.prbehind'), disabled: document.querySelector('.prshare')?.disabled, text: document.querySelector('.prshare')?.textContent }))
+  if (sharing.bar || !sharing.disabled || !/^Adding the tour/.test(sharing.text ?? '')) p.problem(`while it is added ${JSON.stringify(sharing)}`)
+  await p.tour({ prov: PROV })
+  if (await p.page.$('.prbehind, .prsharel')) p.problem('a journey without prTour shows the bar')
+}
+
+/** The changed files the offer lists: 6 names in two folders, 3 more. */
+const OFFER_FILES = { groups: [{ folder: 'src', names: ['refunds/staff.ts', 'refunds/policy.ts', 'api/orders.ts', 'a-long-module-name/with/a/deep/path/file.ts', 'db.ts'] }, { folder: '', names: ['README.md'] }], more: 3, total: 9 }
+const OFFER = { title: '#42 · Refunds by staff, with a reason the shopper sees', sub: 'octo/hello · feat/refunds → main', files: OFFER_FILES, write: true }
+
+/** A pull request without a tour (src/prs/): its title line, the changed files by top folder (6 names, "… 3 more"),
+ *  Write a tour of this PR · about 3 min and Copy the prompt; writing, failed (Try again), copied (the path); without
+ *  Claude Code only Copy the prompt, with one line why; a journey sent next replaces it. */
+async function prOffer(p) {
+  await p.send(p.toMap.prOffer(OFFER))
+  await p.settle()
+  const o = await p.page.evaluate(() => ({
+    title: document.querySelector('.proffer h1.q')?.textContent,
+    sub: document.querySelector('.proffer .qsub')?.textContent,
+    label: document.querySelector('.prlabel')?.textContent,
+    rows: [...document.querySelectorAll('.prfiles li')].map((x) => x.textContent),
+    write: document.querySelector('.prwrite')?.textContent,
+    copy: document.querySelector('.prcopy')?.textContent,
+    map: !!document.querySelector('.gmap'),
+  }))
+  if (o.title !== OFFER.title || o.sub !== OFFER.sub) p.problem(`the offer's title line ${o.title} / ${o.sub}`)
+  if (o.label !== '9 changed files' || o.rows.length !== 3 || o.rows[0] !== `src/ ${OFFER_FILES.groups[0].names.join(', ')}` || o.rows[2] !== '… 3 more') p.problem(`the changed files ${JSON.stringify(o.rows)}`)
+  if (o.write !== 'Write a tour of this PR · about 3 min' || o.copy !== 'Copy the prompt') p.problem(`the offer's buttons "${o.write}" / "${o.copy}"`)
+  if (o.map) p.problem('a map with the offer')
+  for (const c of await contrasts(p, '.proffer h1, .prfiles li, .prwrite, .prcopy')) if (c.ratio < 4.5) p.problem(`offer "${c.text}" contrast ${c.ratio.toFixed(2)}:1 < 4.5`)
+  if (await overflowsSideways(p, '.proffer h1, .prfiles li, .practions')) p.problem('the offer sticks out sideways')
+  const wb = await p.rect('.prwrite'), cb = await p.rect('.prcopy')
+  if (!wb || !cb || wb.r > p.width || cb.r > p.width) p.problem(`the offer's buttons are not in the panel ${JSON.stringify({ wb, cb })}`)
+  await p.shot('pr-offer')
+  await p.clickPosts('.prwrite', { type: FROM.prOffer, action: 'write' }, 'Write a tour of this PR')
+  await p.clickPosts('.prcopy', { type: FROM.prOffer, action: 'copy' }, 'Copy the prompt')
+  // Writing: the button waits; failed: Try again writes again; copied: the path it waits for.
+  await p.send(p.toMap.prOffer({ ...OFFER, state: { kind: 'writing' } }))
+  await p.settle()
+  const writing = await p.page.evaluate(() => ({ text: document.querySelector('.prwrite')?.textContent, disabled: document.querySelector('.prwrite')?.disabled }))
+  if (writing.text !== 'Writing the tour…' || !writing.disabled) p.problem(`while writing ${JSON.stringify(writing)}`)
+  await p.send(p.toMap.prOffer({ ...OFFER, state: { kind: 'failed' } }))
+  await p.settle()
+  const failed = await p.page.evaluate(() => document.querySelector('.prstate.failed')?.textContent)
+  if (failed !== "Couldn't write the tour · Try again") p.problem(`after a failure "${failed}"`)
+  await p.clickPosts('.prstate .prretry', { type: FROM.prOffer, action: 'write' }, 'Try again')
+  const path = '.code-notes/pr-tours/github.com/octo/hello/42.json'
+  await p.send(p.toMap.prOffer({ ...OFFER, state: { kind: 'copied', path } }))
+  await p.settle()
+  const copied = await p.page.evaluate(() => document.querySelector('.prstate.copied')?.textContent)
+  if (copied !== `Copied. The tour opens here once your agent saves ${path}`) p.problem(`after Copy "${copied}"`)
+  if (await overflowsSideways(p, '.prstate')) p.problem('the copied line sticks out sideways')
+  await p.shot('pr-offer-copied')
+  // No Claude Code: only Copy the prompt (the filled button), one line why.
+  const why = "Claude Code isn't installed here: copy the prompt into your own agent."
+  await p.send(p.toMap.prOffer({ ...OFFER, write: false, why }))
+  await p.settle()
+  const noCli = await p.page.evaluate(() => ({ write: !!document.querySelector('.prwrite'), copy: document.querySelector('.prcopy')?.className, why: document.querySelector('.prwhy')?.textContent }))
+  if (noCli.write || !/\bbtn\b/.test(noCli.copy ?? '') || noCli.why !== why) p.problem(`without Claude Code ${JSON.stringify(noCli)}`)
+  for (const c of await contrasts(p, '.prcopy')) if (c.ratio < 4.5) p.problem(`Copy the prompt contrast ${c.ratio.toFixed(2)}:1 < 4.5`)
+  await p.shot('pr-offer-no-cli')
+  // The tour written: the journey replaces the offer.
+  await p.open(journey)
+  if (await p.page.$('.proffer')) p.problem('the offer stays once a journey is sent')
+}
+
 /** The harness links the stylesheets the panel links, in its order (src/journeys/mapPanel.ts html): a sheet added
  *  there and not here would leave the checks looking at another page. */
 function stylesheetsAsInThePanel(fail) {
@@ -716,7 +821,7 @@ function stylesheetsAsInThePanel(fail) {
 const CHECKS = {
   header, mapPlacement, storylineFocus, walking, splitter, dragThenNextStep, clicks, zoom, legend, stepAnimates,
   endAndResume, stepCard, longStoryline, problems, tutorial, handoffRecord, home, finished, anotherOpensAtTop, samples,
-  resize, opensReadable,
+  resize, opensReadable, prBar, prOffer,
 }
 const unknown = ONLY.filter((n) => !Object.hasOwn(CHECKS, n) && n !== 'firstOpen')
 if (unknown.length) { console.error(`no check ${unknown.join(', ')} (checks: ${[...Object.keys(CHECKS), 'firstOpen'].join(', ')})`); process.exit(2) }

@@ -1,6 +1,7 @@
 // The journey panel's messages, both ways: what media/journey-map.js (and the modules it imports: journey-home.js,
 // journey-tutorial.js, journey-scene.js, journey-podcast.js) posts, and what src/journeys/mapPanel.ts sends it.
 // Each feature of the panel registers handlers for its messages (src/journeys/panel/) and gives its part of TourInfo.
+import type { ChangedFiles } from '../core/changedFiles'
 import type { Journey } from '../core/format/journeyModel'
 import type { ListKind, ListModel, ListRow, Sort } from '../core/list/journeyList'
 import type { FromPlayer, ToPlayer } from './podcast'
@@ -40,6 +41,11 @@ export type FromMap =
   | { type: 'question'; id: string }
   | { type: 'checkpoint'; id: string }
   | { type: 'nextStop' }
+
+  // A pull request's tour (src/prs/): its bar's Refresh, Add this tour to the pull request; the offer's buttons (no
+  // journey shown: the panel itself hands them on).
+  | { type: 'prTour'; action: 'refresh' | 'share' }
+  | { type: 'prOffer'; action: 'write' | 'copy' }
 
   // The tutorial.
   | { type: 'tutorial'; action: 'bar' | 'card' | 'skip' | 'done'; card?: number; inside?: boolean; editor?: false | 'card' | 'links' }
@@ -107,6 +113,26 @@ export interface CheckInfo {
   stops?: { id: string; n: number; step: number; text: string; state: string; cur?: boolean }[]
 }
 
+/** A pull request's tour: the bar over a personal tour written for an older head, and Add this tour to the pull
+ *  request (its author only; `sharing` while it is committed and pushed). */
+export interface PrTourInfo {
+  prTour?: { behind?: string; share?: 'offer' | 'sharing' }
+}
+
+/** The pull request's page when it has no tour yet: what changed, and the offer to write one (never written on its
+ *  own). `write`: Claude Code can write it here (else `why`, one line, and only Copy the prompt). */
+export interface PrOffer {
+  /** "#42 · Refunds by staff" (the number alone when the title can't be read). */
+  title: string
+  /** "owner/name · feature-x → main". */
+  sub: string
+  files?: ChangedFiles
+  write: boolean
+  why?: string
+  /** Writing now; the last try failed; the prompt was copied and the panel waits for `path`. */
+  state?: { kind: 'writing' } | { kind: 'failed' } | { kind: 'copied'; path: string }
+}
+
 /** A home row's podcast (journey-home.js marks the row): its length; listening, or where it was paused. */
 export interface RowPodcast { duration: number; playing: boolean; at?: number }
 
@@ -124,7 +150,7 @@ export interface HomeInfo {
 }
 
 /** What the map needs besides the journey: each feature's part. */
-export type TourInfo = WalkInfo & PanelViewInfo & ProblemsInfo & CheckInfo & HomeInfo
+export type TourInfo = WalkInfo & PanelViewInfo & ProblemsInfo & CheckInfo & HomeInfo & PrTourInfo
 
 /** The lines of a beat's code, under its animation's caption. */
 export interface BeatCode { file: string; line: number; from: number; lines: string[] }
@@ -139,6 +165,8 @@ export type ToMap =
   | { type: 'home' }
   /** A journey for the home's preview, and which of its steps are stale since when. */
   | { type: 'preview'; key: string; journey: Journey; stale: { n: number; when: string }[] }
+  /** A pull request without a tour: the offer, in place of a journey. */
+  | { type: 'prOffer'; offer: PrOffer }
   /** The journey's file is gone. */
   | { type: 'deleted'; file: string }
   /** Replay the tutorial. */

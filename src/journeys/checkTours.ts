@@ -1,6 +1,6 @@
 import type * as vscode from 'vscode'
 import { parseJourney } from '../core/format/journeyModel'
-import { LoadedJourney, carryPositions, writtenAt } from './steps'
+import { LoadedJourney, carryPositions, writtenAt, type PrTourOf } from './steps'
 
 // The understanding checks' tours: each check file's `journey`, walked like a journey file but never listed with them.
 // Their own registry, so the journey files' list holds journey files only; their steps are found by the same step
@@ -20,6 +20,9 @@ export const tourKey = (checkFile: vscode.Uri) => `${checkFile.toString()}#tour`
 /** Per branch, so where a tour was left is kept per branch. */
 const tourId = (branch: string) => `check-${branch.replace(/[^\w.-]+/g, '-')}`
 
+/** Two pull request origins are the same (both none counts). */
+const sameOrigin = (a: PrTourOf | undefined, b: PrTourOf | undefined) => JSON.stringify(a) === JSON.stringify(b)
+
 export class CheckTours {
   /** By tourKey: each tour and the text it was made from (the same text again changes nothing). */
   private readonly tours = new Map<string, { lj: LoadedJourney; text: string }>()
@@ -33,9 +36,9 @@ export class CheckTours {
 
   /**
    * The tour of the check in `uri` (its `journey`); undefined removes it. Returns it (unchanged when the same tour is
-   * set again).
+   * set again). `pr`: a pull request's tour (read from `uri`), kept here the same way under its own id.
    */
-  async set(folder: vscode.WorkspaceFolder, uri: vscode.Uri, raw: unknown, branch: string): Promise<LoadedJourney | undefined> {
+  async set(folder: vscode.WorkspaceFolder, uri: vscode.Uri, raw: unknown, branch: string, pr?: { id: string; of: PrTourOf }): Promise<LoadedJourney | undefined> {
     const key = tourKey(uri)
     const prev = this.tours.get(key)
     if (!raw) {
@@ -43,15 +46,15 @@ export class CheckTours {
       return undefined
     }
     const text = JSON.stringify(raw)
-    if (prev && prev.text === text && prev.lj.check?.branch === branch) return prev.lj
+    if (prev && prev.text === text && prev.lj.check?.branch === branch && sameOrigin(prev.lj.pr, pr?.of)) return prev.lj
     const parsed = parseJourney(text, 'tour')
     if (!parsed.ok) {
       this.ports.log.warn(`check tour in ${uri.fsPath}: not shown: ${parsed.why}`)
       this.drop(key)
       return undefined
     }
-    const j = { ...parsed.value, id: tourId(branch) }
-    const lj: LoadedJourney = { key, folder, uri, j, at: writtenAt(j), check: { branch } }
+    const j = { ...parsed.value, id: pr?.id ?? tourId(branch) }
+    const lj: LoadedJourney = { key, folder, uri, j, at: writtenAt(j), check: { branch }, ...(pr ? { pr: pr.of } : {}) }
     if (prev) carryPositions(prev.lj, lj)
     this.tours.set(key, { lj, text })
     await this.ports.locate(lj)

@@ -1,0 +1,75 @@
+// What an agent is told to write a pull request's tour: the check's tour rules (docs/understanding-check.md, "The tour
+// of the change") for a change named by its diff range. Two prompts: one for any agent (copied; it saves the tour
+// where Code Notes looks), one for Claude Code run by the extension (it writes into a staging folder). No vscode here
+// (unit-tested).
+import { skillPreamble } from './agentText'
+import type { PrRef } from './prTour'
+
+/** The change the tour is of. */
+export interface PrChange {
+  ref: PrRef
+  /** The base branch's name, and the commit where the change left it (the diff starts there). */
+  base: string
+  from: string
+  /** How many steps, by the change's size and kind. */
+  steps: [number, number]
+  kind: 'code' | 'docs' | 'removal'
+}
+
+const SKILL = 'code-journey'
+
+/** The diff the tour is about, as a command. */
+export const diffRange = (c: PrChange) => `git diff ${c.from}...${c.ref.head}`
+
+/** The tour's rules, one per line. */
+function rules(c: PrChange): string {
+  const [lo, hi] = c.steps
+  const what = c.kind === 'docs'
+    ? 'on the EXISTING code the edited text describes, never on the text itself'
+    : c.kind === 'removal'
+      ? 'on code that is still there: where the removed code used to be called (or that nothing calls it), and why removing it is safe'
+      : 'through the changed code AND the unchanged code it depends on (the caller, the table, the retry loop), in the order a request or the data flows'
+  return [
+    `- ${lo}-${hi} steps ${what}. No step that only says something stayed the same.`,
+    '- Its title names the change ("Dropping refundReport"), not the area; its question is the one a reviewer would ask.',
+    '- Each step title is one fact on the exact lines; 1-3 links per step; no values, no animations.',
+    `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has ${lo}-${hi}).`,
+  ].join('\n')
+}
+
+/** The change, in one line. */
+const changeLine = (c: PrChange) =>
+  `The change: \`${diffRange(c)}\` in this repository (${c.from.slice(0, 7)} is where it left ${c.base}).`
+
+/** The `pr` field the tour file carries, as JSON. */
+const prField = (ref: PrRef) => JSON.stringify({ pr: ref }).slice(1, -1)
+
+/** For any agent: write the tour with the code-journey skill and save it at `output` (an absolute path). */
+export function copyPrompt(c: PrChange & { output: string }): string {
+  return [
+    `Use the ${SKILL} skill to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
+    changeLine(c),
+    rules(c),
+    `Save the journey file as ${c.output}, with one more top-level field:\n${prField(c.ref)}`,
+    'Code Notes opens the tour as soon as that file is there.',
+  ].join('\n\n')
+}
+
+/** The slug Claude writes the tour under, in the staging folder. */
+export const TOUR_SLUG = 'tour'
+
+/** For Claude Code run by the extension: the skill at `skill`, the tour written into the staging folder `stage`. */
+export function writePrompt(c: PrChange & { skill: string; bundled: boolean; stage: string }): string {
+  return [
+    `${skillPreamble(SKILL, c.skill, c.bundled)} to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
+    changeLine(c),
+    rules(c),
+    [
+      `Write exactly one journey with the skill's journey.py, slug \`${TOUR_SLUG}\`, always with \`--dir ${c.stage}\``,
+      '(a staging folder: Code Notes keeps the tour once it passes its check).',
+      `Run its scripts by their full path (${c.skill}/scripts/…), one command per call: no shell variables, no && or pipes.`,
+      'Do not modify any other file.',
+    ].join(' '),
+    'When done, reply with the step titles, one per line.',
+  ].join('\n\n')
+}

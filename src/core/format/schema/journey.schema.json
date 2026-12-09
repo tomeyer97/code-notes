@@ -18,6 +18,18 @@
       "description": "The journey to start with: marked \"Start here\" in the Journeys list.",
       "type": "boolean"
     },
+    "pr": {
+      "description": "A pull request's tour (docs/pr-tours.md): the pull request it is of and the head commit it was written for. Set on a shared tour (.code-notes/tours/<branch-slug>.json) and on a personal one.",
+      "type": "object",
+      "properties": {
+        "host": { "description": "The forge's host name (github.com).", "type": "string", "minLength": 1 },
+        "repo": { "description": "The repository, owner/name.", "type": "string", "pattern": "^[^/]+/[^/]+$" },
+        "number": { "description": "The pull request's number.", "type": "integer", "minimum": 1 },
+        "head": { "description": "The head commit the tour was written for (a full sha).", "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" }
+      },
+      "required": ["host", "repo", "number", "head"],
+      "additionalProperties": false
+    },
     "nodes": {
       "description": "The map's boxes (systems hold modules, modules hold functions).",
       "type": "array",
