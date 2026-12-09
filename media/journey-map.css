@@ -390,3 +390,25 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .done { margin: 8px 0 12px; padding: 8px 10px; border-radius: 4px; background: var(--accent-bg); }
 .done p { margin: 0 0 4px; }
 .done .dtitle { font-weight: 600; }
+
+/* ---------- a pull request's tour (map/prTour.js) ---------- */
+/* Under the header: written for an older head (amber, like steps out of date) · Refresh; Add this tour to the PR. */
+.prbehind { margin: 4px 0 0; font-size: 0.88em; color: var(--stale); overflow-wrap: anywhere; }
+.prsharel { margin: 4px 0 0; font-size: 0.88em; }
+.prsharel .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+/* No tour yet: the pull request, what changed, the offer. One column, never wider than it reads well. */
+.proffer { max-width: 640px; }
+.proffer header { margin-bottom: 12px; }
+.prfiles { margin: 0 0 14px; }
+.prlabel { margin: 0 0 4px; color: var(--muted); font-size: 0.92em; }
+.prfiles ul { margin: 0; padding: 0; list-style: none; }
+.prfiles li { margin: 2px 0; overflow-wrap: anywhere; line-height: 1.4; }
+.prdir { font-weight: 600; }
+.prmore { color: var(--muted); }
+.practions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.practions .btn { white-space: normal; text-align: left; }
+.practions .btn:disabled { opacity: 0.7; cursor: default; }
+.prwhy { margin: 8px 0 0; color: var(--muted); font-size: 0.92em; }
+.prstate { margin: 10px 0 0; font-size: 0.92em; overflow-wrap: anywhere; }
+.prstate.failed { color: var(--stale); }
+.prstate.failed .link { color: var(--link); }

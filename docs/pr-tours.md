@@ -1,7 +1,7 @@
 # PR tours (design)
 
-Status: the comment (part 1), the link and the worktree (parts 2 and 3, steps 1 to 3) are built. The tour in the new
-window (part 4) is next.
+Status: all four parts are built: the comment (part 1), the link and the worktree (parts 2 and 3) and the tour
+in the new window (part 4).
 
 A button on every pull request: **Tour this PR in VS Code**. One click opens the PR's code in VS Code, checked out
 next to your own work, with a journey of the change open in the panel. If the PR already has a tour, it opens at once;
@@ -130,20 +130,47 @@ says to click again after installing.
 
 ### 4. Where the tour comes from
 
-In order:
+Once the new window has shown everything, the tour of the pull request it was opened for (the pending intent) is
+looked for, first found wins (`src/prs/tourLookup.ts`):
 
-1. **In the PR**: the understanding check file's tour (`understanding/<branch>.json`, `journey`), or a shared tour
-   `.code-notes/tours/<branch-slug>.json` committed on the branch. Opens at once.
-2. **Written here before**: a personal tour in the notes folder, keyed by repo + PR, records its head. Same head →
-   opens; behind → opens with "Written for a1b2c3d, 3 commits behind · Refresh" (refreshJourney).
-3. **None**: the panel shows the PR's title and changed files and **Write a tour of this PR · about 3 min**. It uses the
-   tour writer the check already has (change-sized: 2-10 steps, changed code + the code it depends on). No Claude
-   Code CLI → **Copy the prompt** (for any agent; the code-journey skill + `journey.py` do the rest).
+1. **In the PR**: (a) the understanding check file of the head branch, `understanding/<branch-slug>.json`, its
+   `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch (the slug is the
+   check's file name). Opens at once.
+2. **Written here before**: (c) a personal tour in the notes folder,
+   `<notes folder>/pr-tours/<host>/<owner>/<name>/<number>.json` (git-ignored). Opens at once; when the worktree's
+   HEAD is not the head it records, a bar under the header says "Written for a1b2c3d · 3 commits behind" with
+   **Refresh**: the out-of-date steps are rewritten (Refresh Journey's own run), then the tour records the new head.
+3. **None** (d): the panel shows the pull request's title line (from GitHub's API; the number alone when it can't be
+   read), the changed files by top folder (6 names at most, then "… N more"), **Write a tour of this PR · about 3 min**
+   and **Copy the prompt**. Write runs the journey writer (Claude Code with the code-journey skill) with the check's
+   tour rules: 2-10 steps by the change's size, the changed code and the code it depends on, the change being
+   `git diff <merge base>...<head>` with the base branch fetched in the worktree. It is checked like the check's tour
+   (`journey.py check`, but its own step count) and saved as the personal tour (c); one progress notification; a
+   failure says "Couldn't write the tour · Try again". Without the Claude Code CLI only Copy the prompt is offered,
+   with one line why. Copy the prompt puts a self-contained prompt for any agent on the clipboard (the diff range, the
+   code-journey skill, the exact path of (c) and the `pr` field to add); the panel watches that path and opens the
+   tour when it is there.
+
+A file that is there but can't be walked is passed over (the log says why). Every tour is walked like the check's
+(storyline, map, code links; step 1 or where it was left) and is not listed with the repository's journeys. Its
+format: docs/journey-format.md, "A pull request's tour".
 
 Never written automatically on click: it costs the reader's model time and money, and most clicks are a quick look.
 
-**Share it** (author only, their branch): "Add this tour to the PR" commits it as `.code-notes/tours/<branch-slug>.json`;
-the comment then says "Tour by `@<author>`". A reviewer's tour stays theirs (we never push to someone else's branch).
+**Share it** (author only, their branch): under a personal tour, **Add this tour to the pull request** shows when the
+GitHub account VS Code is signed in with (asked silently, never a prompt) is the link's `author` and the head branch
+is in the clone's repository (the remote has that branch at the pull request's head: a fork's is not there). It
+writes the tour into the check file's `journey` when the branch has a check file without a tour (and the tour fits
+it, as below), else `.code-notes/tours/<branch-slug>.json`; one commit "Add a tour of this change" (only that file),
+then `git push <remote> HEAD:<branch>`. A refused push (the branch moved on, no permission, a protected branch) is
+explained and nothing is forced. A reviewer's tour stays theirs (we never push to someone else's branch). The
+comment (part 1) will then say "Tour by `@<author>`".
+
+**One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
+tour of the same code (its `head`, or a later commit that changed only Code Notes' own files, such as the one that
+added it), the check takes that tour instead of writing another (`src/check/sharedTour.ts`): checked as `tour-finish`
+checks a tour (the step count for the change's size, each question after the first step in its file, the file still
+valid); one that doesn't fit is logged and the tour is written as before.
 
 ## Where it lives
 

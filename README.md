@@ -121,6 +121,14 @@ A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` (o
 pick (one with uncommitted changes only after you confirm). [docs/pr-tours.md](docs/pr-tours.md) describes the whole
 feature.
 
+## Tour a pull request
+
+In the window a link opened, the pull request's tour opens in the journey panel: the understanding check's tour, a
+tour shared on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before (Refresh it when the pull
+request moved on). With none, the panel shows the changed files and offers **Write a tour of this PR · about 3 min**
+(Claude Code) or **Copy the prompt** for any agent; it opens once written. As the author, **Add this tour to the pull
+request** commits it on the branch, so every reviewer gets it at once.
+
 ## Keys
 
 One chord: **Ctrl+'** (or **Ctrl+<** on ISO keyboards), then a letter.

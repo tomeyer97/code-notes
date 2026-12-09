@@ -21,6 +21,7 @@ import { writeFailure, type WriteFailure } from './failures'
 import { costOf } from './log'
 import { checkPhase, checkPrompt, PHASE, tourPrompt } from './prompts'
 import type { BranchStatus } from './types'
+import { tourFromShared } from './sharedTour'
 import { busyLabel } from './viewModel'
 import { QuestionsState, TourStates, type CheckRun, type QuestionsFailure, type TourRun } from './writerState'
 import { fireAndForget } from '../platform/run'
@@ -230,6 +231,7 @@ export class Writer {
   async writeTour(topUp: boolean, o: { session?: string; background?: boolean } = {}): Promise<boolean> {
     const ports = this.ports, check = ports.state.st?.check
     if (!ports.state.repo || !check || this.tours.run) return false
+    if (!check.journey && (await this.useSharedTour(!!o.background))) return true
     if (!this.trusted(o.background, 'write the tour of your change')) return false
     const job = this.tourJob(topUp && (check.journey?.steps.length ?? 0) > 0, o.session)
     if (!job) return false
@@ -247,6 +249,28 @@ export class Writer {
     await ports.refresh()
     if (res.cancelled || paused) return false
     return this.afterTour(res, run, before, !!o.background)
+  }
+
+  /**
+   * One tour per pull request: the branch's shared tour of this code (.code-notes/tours/<branch-slug>.json, added to
+   * the pull request by its author) becomes the check's tour, checked like tour-finish checks one; no second tour is
+   * written. False: there is none, or it doesn't fit (logged), and the tour is written as usual.
+   */
+  private async useSharedTour(bg: boolean): Promise<boolean> {
+    const ports = this.ports, repo = ports.state.repo, abs = ports.state.abs
+    if (!repo || !abs) return false
+    const check = ports.cli.readCheck(abs)
+    const r = await tourFromShared(repo, check, new Date())
+    if (!r) return false
+    if (!r.ok) {
+      ports.log.info(`the shared tour of ${check.branch} is not used: ${r.why}`)
+      return false
+    }
+    ports.cli.writeCheck(abs, ports.cli.stamp(r.check))
+    ports.log.info(`tour of ${check.branch}: the pull request's shared tour (${r.check.journey?.steps.length} steps)`)
+    await ports.refresh()
+    if (!bg && ports.state.st?.state.phase !== 'done') this.offerWalk()
+    return true
   }
 
   /** Claude Code with both skills, for the tour; undefined (logged) without Claude Code or the code-journey skill. */

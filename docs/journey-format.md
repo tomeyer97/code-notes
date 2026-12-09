@@ -143,6 +143,22 @@ same action + question within 30 s is handled once (a link and a request file fo
 opening a journey from the sidebar or the list, walks it at once: step 1, or where it was left. The map has no
 Start/Resume button. A journey with `"start": true` is marked **Start here** in the list.
 
+## A pull request's tour (`pr`)
+
+A tour of a pull request's change ([pr-tours.md](pr-tours.md)) is a journey in this format plus one top-level field,
+the pull request it is of and the head commit it was written for:
+
+```jsonc
+"pr": { "host": "github.com", "repo": "octo/hello", "number": 42, "head": "<the full sha of the head commit>" }
+```
+
+- **Shared**: committed on the pull request's branch as `.code-notes/tours/<branch-slug>.json` (the slug of the
+  understanding check's file name). **Personal**: in your notes folder, `<notes folder>/pr-tours/<host>/<owner>/<name>/<number>.json`,
+  never committed. Both are walked like a check's tour (not listed with the journeys), and both are read with the
+  journey checks: a step the reader would leave out, or no step at all, and the file is passed over; `pr` must have all
+  four fields (`head` a full sha). `journey.py` ignores the field.
+- The check file's `journey` carries no `pr`: the check file already says which change it is.
+
 ## The whole map
 
 The extension draws every node at once, nested by `parent` (systems hold modules, modules hold functions; `external`

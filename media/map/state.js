@@ -27,6 +27,8 @@ export const tourOf = (m, cur) => ({
   stops: m.stops || [],
   /** Who wrote it and when; steps whose code changed since: { text, tip, changed }. */
   prov: m.prov,
+  /** A pull request's tour: written for an older head ({ behind }); Add this tour to the pull request ({ share }). */
+  prTour: m.prTour,
 })
 /** @typedef {ReturnType<typeof tourOf>} Tour */
 
@@ -42,6 +44,9 @@ export function createState(saved = {}) {
       tour: tourOf({}, 0),
       /** The journey's file is gone: its name ('' while it is there). */
       deleted: '',
+      /** @type {import('../../src/protocol/map').PrOffer | undefined} A pull request without a tour: the offer, shown
+       *  in place of a journey. */
+      offer: undefined,
       /** The keys' prefix (Ctrl+' …), as the extension binds them. */
       key: "Ctrl+'",
     },

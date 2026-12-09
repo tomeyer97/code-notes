@@ -13,6 +13,12 @@
   (who, how many steps, for which commit, how far behind), and the repository's journeys that walk the changed code.
   Only GitHub API calls with the workflow's token: no server, no model, safe under `pull_request_target`. **Code
   Notes: Add PR Tours to This Repo** writes the one workflow file.
+- **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
+  understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
+  behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a
+  tour of this PR · about 3 min** or **Copy the prompt** for any agent; nothing is written until you ask. The author
+  can **Add this tour to the pull request** (one commit on its branch), and the understanding check then uses that
+  tour instead of writing a second one.
 
 ## 0.27.0
 

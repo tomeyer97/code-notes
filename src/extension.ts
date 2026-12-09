@@ -20,6 +20,7 @@ import { WorkspaceEvents } from './platform/events'
 import { startHost } from './platform/host'
 import { portsSlot } from './platform/ports'
 import { registerCommands } from './platform/registerCommands'
+import { fireAndForget } from './platform/run'
 import { StateStore } from './platform/state'
 import { activateSidebar, SidebarFeature } from './sidebar'
 import { activateThreads } from './threads'
@@ -95,7 +96,7 @@ async function compose(context: vscode.ExtensionContext) {
     podcastStatus: (lj) => tour.api.podcast()?.status(lj),
   })
   later.sidebar.set(sidebar)
-  const prs = activatePrs(context)
+  const prs = activatePrs(context, { journeys: journeys.journeys, mapPanel: journeys.mapPanel, tour: tour.api })
   const write = activateWrite(context, {
     journeys: journeys.journeys, mapPanel: journeys.mapPanel, claudeLinks: codeLinks.claudeLinks, tour: tour.api,
     refreshJourneyList, openPrLink: prs.openLink,
@@ -138,5 +139,6 @@ async function compose(context: vscode.ExtensionContext) {
   await tour.restore()
   await checkFeature.start().catch((e) => host.log.error(`understanding check: ${e}`))
   write.takeRequests()
+  fireAndForget(prs.showTour(), 'pull request: the tour')
   return { host, journeys, codeLinks, notes, tour, threads, ask, podcast, sidebar, write, prs, check: checkFeature }
 }

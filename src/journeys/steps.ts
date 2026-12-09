@@ -1,6 +1,7 @@
 import type * as vscode from 'vscode'
 import type { Journey, JStep } from '../core/format/journeyModel'
 import type { Loc } from '../core/anchors/anchor'
+import type { PrRef } from '../core/prTour'
 import { AnyAnchor, CompactAnchor, FullAnchor, compactOf, isCompact } from '../core/anchors/compact'
 import { captureAnchor } from '../core/format/noteModel'
 import { stepFinder } from './stepFinder'
@@ -23,7 +24,8 @@ export interface StepAt {
  * A journey file (or a check's tour) as the extension holds it: `folder` and `uri` are where it came from, `at` where
  * each step's code is now. `readError`: the file on disk can't be read now; this is the last good version. `check`:
  * the tour of an understanding check (embedded in the check file `uri`), walked like any journey; the checks' tours
- * are kept apart from the journey files (checkTours.ts) and never listed with them.
+ * are kept apart from the journey files (checkTours.ts) and never listed with them. `pr`: a pull request's tour
+ * (src/prs/), kept and walked like a check's tour: where it came from, and the pull request and head it records.
  */
 export interface LoadedJourney {
   key: string
@@ -33,7 +35,12 @@ export interface LoadedJourney {
   at: StepAt[]
   readError?: string
   check?: { branch: string }
+  pr?: PrTourOf
 }
+
+/** Where a pull request's tour came from (prs/tourLookup.ts): the check file, the shared tour on the branch, or the
+ *  person's own; `ref`: the pull request and the head it was written for (a check file records none). */
+export interface PrTourOf { source: 'check' | 'shared' | 'personal'; ref?: PrRef }
 
 /** What the step logic here needs of a loaded journey: its steps as written and where they are now. */
 export type JourneySteps = Pick<LoadedJourney, 'j' | 'at'>
