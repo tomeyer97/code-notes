@@ -1,0 +1,118 @@
+// The pull request link: vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>&…, built by the PR
+// comment (its CLI) and read by the extension's /pr route. Every value comes from a web page, so each is checked here
+// before anything uses it (a git argument, a folder name). No vscode here: the CLI imports it too.
+// docs/pr-tours.md describes the link.
+
+/** What a pull request link carries. Nothing secret: the extension reads everything else from git. */
+export interface PrLink {
+  /** `owner/name`. */
+  repo: string
+  /** The pull request's number. */
+  pr: number
+  /** The head commit when the link was made (the fetched head may be newer). */
+  head: string
+  /** The head branch's name. */
+  branch?: string
+  /** The base branch's name. */
+  base?: string
+  /** The pull request author's login. */
+  author?: string
+  /** The forge's host name; github.com when the link names none. */
+  host: string
+}
+
+/** The parameters a link may carry, in the order the builder writes them. */
+export const PR_LINK_PARAMS = ['repo', 'pr', 'head', 'branch', 'base', 'author', 'host'] as const
+export type PrLinkParam = (typeof PR_LINK_PARAMS)[number]
+
+/** A link that can't be used: the first parameter that is missing or wrong, and why. */
+export interface PrLinkError { param: PrLinkParam; reason: 'missing' | 'invalid' }
+
+export type PrLinkResult = { ok: true; link: PrLink } | { ok: false; error: PrLinkError }
+
+export const DEFAULT_HOST = 'github.com'
+/** The extension's own URI authority (publisher.name). */
+export const LINK_AUTHORITY = 'tomeyer97.code-notes'
+/** The https page that forwards to a vscode:// link (GitHub keeps only http(s) links in a comment). */
+export const REDIRECT_PAGE = 'https://vscode.dev/redirect'
+
+// What each value may look like. GitHub's own rules, a little wider: a link we can't open is worse than one more
+// character allowed, but nothing here can start an option (`-`) or leave a folder (`..`, `/`).
+const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
+const NAME = /^[A-Za-z0-9._-]{1,100}$/
+const PR_NUMBER = /^[1-9][0-9]{0,8}$/
+const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/
+const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/
+
+/** `owner/name` as GitHub allows it (a name of only dots is no repository). */
+export function validRepo(repo: string): boolean {
+  const [owner, name, ...rest] = repo.split('/')
+  return !rest.length && OWNER.test(owner ?? '') && NAME.test(name ?? '') && !/^\.+$/.test(name)
+}
+
+/** A branch name git would accept (git check-ref-format's rules), never one that reads as an option. */
+export function validBranch(b: string): boolean {
+  return b.length > 0 && b.length <= 255 && !/[\x00-\x20\x7f~^:?*[\\]/.test(b) && !b.startsWith('-')
+    && !b.startsWith('/') && !b.endsWith('/') && !b.endsWith('.') && !b.endsWith('.lock')
+    && !b.includes('..') && !b.includes('//') && !b.includes('@{') && b !== '@' && !b.split('/').some((p) => p.startsWith('.'))
+}
+
+type Check = (v: string) => boolean
+const CHECKS: Record<PrLinkParam, Check> = {
+  repo: validRepo,
+  pr: (v) => PR_NUMBER.test(v),
+  head: (v) => SHA.test(v),
+  branch: validBranch,
+  base: validBranch,
+  author: (v) => LOGIN.test(v),
+  host: (v) => HOST.test(v),
+}
+const REQUIRED: readonly PrLinkParam[] = ['repo', 'pr', 'head']
+
+/** The link's query read and checked; parameters it does not know (the redirect page's `url=`) are ignored. */
+export function parsePrLink(query: string): PrLinkResult {
+  const p = new URLSearchParams(query)
+  const got: Partial<Record<PrLinkParam, string>> = {}
+  for (const k of PR_LINK_PARAMS) {
+    const raw = p.get(k)
+    // An empty optional value is the same as none (a comment written without a branch name).
+    if (raw === null || (raw === '' && !REQUIRED.includes(k))) continue
+    const v = k === 'host' ? raw.toLowerCase() : raw
+    if (!CHECKS[k](v)) return { ok: false, error: { param: k, reason: raw === '' ? 'missing' : 'invalid' } }
+    got[k] = v
+  }
+  const missing = REQUIRED.find((k) => got[k] === undefined)
+  if (missing) return { ok: false, error: { param: missing, reason: 'missing' } }
+  return {
+    ok: true,
+    link: {
+      repo: got.repo!, pr: Number(got.pr), head: got.head!, host: got.host ?? DEFAULT_HOST,
+      ...(got.branch ? { branch: got.branch } : {}),
+      ...(got.base ? { base: got.base } : {}),
+      ...(got.author ? { author: got.author } : {}),
+    },
+  }
+}
+
+/** The link's query (the default host left out). */
+export function prLinkQuery(l: PrLink): string {
+  const q = new URLSearchParams()
+  q.set('repo', l.repo)
+  q.set('pr', String(l.pr))
+  q.set('head', l.head)
+  if (l.branch) q.set('branch', l.branch)
+  if (l.base) q.set('base', l.base)
+  if (l.author) q.set('author', l.author)
+  if (l.host !== DEFAULT_HOST) q.set('host', l.host)
+  return q.toString()
+}
+
+/** vscode://tomeyer97.code-notes/pr?…: the link the extension handles. */
+export const prLinkUri = (l: PrLink) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`
+
+/** The https link a PR comment carries: the redirect page, which forwards to prLinkUri. */
+export const prRedirectUrl = (l: PrLink) => `${REDIRECT_PAGE}?url=${encodeURIComponent(prLinkUri(l))}`
+
+/** "#42 of owner/name": how messages name the pull request. */
+export const prName = (l: Pick<PrLink, 'pr' | 'repo'>) => `#${l.pr} of ${l.repo}`

@@ -15,6 +15,8 @@ export interface WritePorts {
   tour: Pick<TourApi, 'touring' | 'tourJourney' | 'walkJourney'>
   /** The Journeys view drawn again (a journey being written, refreshed or done). */
   refreshJourneyList(): void
+  /** A /pr link's query: the pull request opened in its worktree's window (prs/). */
+  openPrLink(query: string): Promise<void>
 }
 
 const slot = portsSlot<WritePorts>('writing journeys')
@@ -27,3 +29,4 @@ export const mapPanel = () => slot.get().mapPanel
 export const claudeLinks = () => slot.get().claudeLinks
 export const tour = () => slot.get().tour
 export const refreshJourneyList = () => slot.get().refreshJourneyList()
+export const openPrLink = (query: string) => slot.get().openPrLink(query)

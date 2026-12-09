@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
+  window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
+  (`<clone>.worktrees/pr-<n>`) and opens that in a new window. Your own checkout is never touched. **Code Notes:
+  Remove Pull Request Worktrees** cleans them up.
+
 ## 0.27.0
 
 ### Changed
