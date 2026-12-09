@@ -174,6 +174,10 @@ is placed after the step that shows its answer (`step` on the question), so the 
   ("Couldn't write the tour · Try again"; the log has a short reason, never Claude's reply). The tour reads the code
   checked out: switching branch while it is written stops it, and once the branch is back it is written again (in the
   questions' session), with nothing written to the other branch.
+- **A tour the pull request has already.** When the branch has a shared tour of the same code
+  (`.code-notes/tours/<branch-slug>.json`, added by its author from a pull request tour), the check takes it as its
+  tour instead of writing one, checked as `tour-finish` checks one (each question after the first step in its file);
+  one that doesn't fit is logged and the tour is written as above. docs/pr-tours.md, "One tour per pull request".
 - **Walking it.** Check my understanding (or **Walk the tour · 9 steps** in the Check view) opens the tour in the journey
   panel like any journey (storyline, map, code links), where it was left. The questions are rows of the storyline after
   their step ("? Why does …", ✓ when passed). Next past a step with an open question opens that question (the card's

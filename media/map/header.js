@@ -4,6 +4,7 @@
 import { el, button } from '../common.js'
 import { chapterAt } from './episode.js'
 import { tutorialTarget } from './context.js'
+import { prTourLines } from './prTour.js'
 
 /** @param {import('./context.js').PanelContext} ctx */
 export function makeHeader(ctx) {
@@ -55,6 +56,7 @@ export function makeHeader(ctx) {
     else {
       const by = byline()
       if (by) h.append(by)
+      h.append(...prTourLines(state.walk.tour.prTour, post))
       if (state.walk.tour.problems.length) h.append(problemLine())
     }
     return h

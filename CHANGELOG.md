@@ -8,6 +8,12 @@
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/pr-<n>`) and opens that in a new window. Your own checkout is never touched. **Code Notes:
   Remove Pull Request Worktrees** cleans them up.
+- **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
+  understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
+  behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a
+  tour of this PR · about 3 min** or **Copy the prompt** for any agent; nothing is written until you ask. The author
+  can **Add this tour to the pull request** (one commit on its branch), and the understanding check then uses that
+  tour instead of writing a second one.
 
 ## 0.27.0
 

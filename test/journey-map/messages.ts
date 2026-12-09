@@ -1,7 +1,7 @@
 // The journey panel's messages as the panel test (shoot.mjs, plain JS) writes them, typed against the protocol
 // (src/protocol/map.ts): compiled to out/test/journey-map/messages.js by `npm run build`. A message renamed or a field
 // changed there fails the build here, not a check at run time.
-import type { FromMap, ToMap, TourInfo } from '../../src/protocol/map'
+import type { FromMap, PrOffer, ToMap, TourInfo } from '../../src/protocol/map'
 import type { Journey } from '../../src/core/format/journeyModel'
 
 /** What every "journey" and "tour" message carries when a check says nothing else: not walking, no tutorial. */
@@ -24,6 +24,7 @@ export function toMap(home: Pick<TourInfo, 'list' | 'home'> = {}) {
     tour: (info: Partial<TourInfo> = {}): ToMap => ({ type: 'tour', ...tour(info) }),
     home: (): ToMap => ({ type: 'home' }),
     deleted: (file: string): ToMap => ({ type: 'deleted', file }),
+    prOffer: (offer: PrOffer): ToMap => ({ type: 'prOffer', offer }),
   }
 }
 
@@ -33,7 +34,7 @@ const fromNames: { [T in FromMap['type']]: T } = {
   ready: 'ready', rendered: 'rendered', story: 'story', view: 'view', error: 'error', closed: 'closed',
   step: 'step', end: 'end', finish: 'finish', openPath: 'openPath', openFile: 'openFile', ref: 'ref',
   details: 'details', beat: 'beat', ask: 'ask', restore: 'restore', authors: 'authors',
-  question: 'question', checkpoint: 'checkpoint', nextStop: 'nextStop', tutorial: 'tutorial',
+  question: 'question', checkpoint: 'checkpoint', nextStop: 'nextStop', prTour: 'prTour', prOffer: 'prOffer', tutorial: 'tutorial',
   home: 'home', walk: 'walk', list: 'list', preview: 'preview', refresh: 'refresh', hereAll: 'hereAll',
   legend: 'legend', panelWidth: 'panelWidth', mapWidth: 'mapWidth',
   podcastTime: 'podcastTime', podcastState: 'podcastState', podcastError: 'podcastError', podcastMeta: 'podcastMeta',

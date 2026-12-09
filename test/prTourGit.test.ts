@@ -1,0 +1,62 @@
+// What the pull request's tour reads from git (src/prs/tourGit.ts), against temporary repositories: the head, how far
+// a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { branchIsHere, commitsBehind, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
+import { prRepos } from './helpers/prRepo'
+
+test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(3, { 'feature.js': 'one\n' })
+    const second = r.pushPr(3, { 'feature.js': 'two\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
+    r.inClone('checkout', '-q', '--detach', second)
+    assert.equal(await headOf(r.clone), second)
+    assert.equal(await commitsBehind(r.clone, first, second), 1)
+    assert.equal(await commitsBehind(r.clone, second, second), 0)
+    assert.equal(await commitsBehind(r.clone, 'c'.repeat(40), second), undefined, 'a head this clone has never seen')
+  } finally { r.cleanup() }
+})
+
+test('the remote that is the repository on its host (origin first)', async () => {
+  const r = prRepos()
+  try {
+    r.inClone('remote', 'add', 'gh', 'git@github.com:Octo/Hello.git')
+    assert.equal(await remoteOf(r.clone, 'github.com', 'octo/hello'), 'gh')
+    assert.equal(await remoteOf(r.clone, 'github.com', 'octo/other'), undefined)
+  } finally { r.cleanup() }
+})
+
+test('the change: from where it left the base branch (fetched) to HEAD, its files and size', async () => {
+  const r = prRepos()
+  try {
+    const head = r.pushPr(4, { 'src/refund.js': 'a\nb\nc\n', 'docs/refunds.md': 'x\n' })
+    // main moves on after the pull request was opened: not part of its change.
+    r.upstream.commit('later on main', { 'later.js': 'z\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/4/head')
+    r.inClone('checkout', '-q', '--detach', head)
+    const d = await prDiff(r.clone, 'origin', 'main')
+    assert.ok(d)
+    assert.equal(d.base, 'main')
+    assert.equal(d.from, r.inClone('rev-parse', `${head}~1`), 'the merge base')
+    assert.deepEqual(d.files.sort(), ['docs/refunds.md', 'src/refund.js'])
+    assert.deepEqual([d.added, d.removed, d.docsOnly], [4, 0, false])
+    const noBase = await prDiff(r.clone, 'origin')
+    assert.equal(noBase?.base, 'main', 'the remote\'s default branch when the link names none')
+    assert.equal(await prDiff(r.clone, 'origin', 'no-such-branch'), undefined)
+  } finally { r.cleanup() }
+})
+
+test('the head branch is here when the remote has it at the pull request\'s head (a fork\'s is not)', async () => {
+  const r = prRepos()
+  try {
+    r.upstream.git('checkout', '-q', '-b', 'feat/refunds')
+    r.upstream.commit('refunds', { 'refund.js': 'r\n' })
+    const sha = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('checkout', '-q', 'main')
+    assert.equal(await branchIsHere(r.clone, 'origin', 'feat/refunds', [sha]), true)
+    assert.equal(await branchIsHere(r.clone, 'origin', 'feat/refunds', ['d'.repeat(40)]), false, 'a branch of that name at another commit')
+    assert.equal(await branchIsHere(r.clone, 'origin', 'patch-1', [sha]), false, 'a fork\'s branch')
+  } finally { r.cleanup() }
+})
