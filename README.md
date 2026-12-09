@@ -71,6 +71,40 @@ the answers. The answers are saved in `understanding/<branch>.json`; a CI job on
 checks that file on the merge request. How to use it, its settings and the CI recipes:
 [docs/understanding-check.md](docs/understanding-check.md).
 
+## PR tours
+
+A comment on every pull request with a **Tour this PR in VS Code** badge. One click opens the pull request in VS Code,
+in a worktree next to your own checkout (below). The comment also says whether the pull request has a tour yet
+(who wrote it, how many steps, for which commit) and lists the repository's journeys that walk the changed code.
+
+Setup is one file in the repository: **Code Notes: Add PR Tours to This Repo** writes it (pinned to this version) and
+opens it; commit it, and every new pull request gets the badge. Or copy it,
+`.github/workflows/pr-tour.yml`:
+
+```yaml
+# Code Notes PR tours: a "Tour this PR in VS Code" comment on every pull request (docs/pr-tours.md).
+# pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API, it never checks
+# out or runs the pull request's code.
+name: PR tour
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: tomeyer97/code-notes/action@v0.27.0
+```
+
+No server, no model and no secret: it uses the workflow's own token and posts as `github-actions` (pass a GitHub
+App's token as the action's `token` input to post as that App; `journeys-folder` names a journeys folder other than
+`journeys`). It only reads GitHub's API, never the pull request's code. Each reviewer needs Code Notes installed for
+the badge to open VS Code. [docs/pr-tours.md](docs/pr-tours.md) describes the whole feature.
+
 ## Open a pull request from a link
 
 A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` (or its https form,

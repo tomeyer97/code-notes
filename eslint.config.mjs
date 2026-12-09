@@ -26,7 +26,7 @@ const OPEN_DOCUMENT = {
 }
 
 export default tseslint.config(
-  { ignores: ['out/**', 'node_modules/**', '.vscode-test/**', 'examples/**', 'skills/**', 'cli/understanding.mjs'] },
+  { ignores: ['out/**', 'node_modules/**', '.vscode-test/**', 'examples/**', 'skills/**', 'cli/understanding.mjs', 'cli/pr-tour.mjs'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -8,6 +8,11 @@
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/pr-<n>`) and opens that in a new window. Your own checkout is never touched. **Code Notes:
   Remove Pull Request Worktrees** cleans them up.
+- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment on every pull
+  request: a **Tour this PR in VS Code** badge that opens it from that link, whether the pull request has a tour yet
+  (who, how many steps, for which commit, how far behind), and the repository's journeys that walk the changed code.
+  Only GitHub API calls with the workflow's token: no server, no model, safe under `pull_request_target`. **Code
+  Notes: Add PR Tours to This Repo** writes the one workflow file.
 
 ## 0.27.0
 

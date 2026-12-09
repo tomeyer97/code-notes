@@ -37,6 +37,7 @@ What is pinned:
 | `test/golden-check.test.ts` | `check-model/` | TODO comments |
 | `test/golden-check-view.test.ts` | `check-model/` | The Check view's names and the requests its page may send, text at code links, its thread texts |
 | `test/cli/golden-understanding.test.mjs` | `check/` | The understanding check end to end on the refunds change of `test/fixtures/grader-cases`: the skill's script output and the check file it writes, every CLI command's output and `status --json`, the Check view (`checkView`, what the view is sent) at each stage, each question's thread, grading replies (and refused ones), the CI job and its merge request comment, broken check files and what `validate` says, drift / conflicts / the default branch, and the CLI's pure helpers |
+| `test/cli/golden-pr-tour.test.mjs` | `pr-tour/` | The PR tour comment as `pr-tour comment` posts it to a fake GitHub API: no tour, a tour of the head (from the check file), a tour some commits behind, one whose commit is gone, with and without the journeys on the changed lines |
 
 Not pinned (not pure enough): the messages built inside vscode-dependent classes — the journey panel's `tour` /
 `journey` message (`mapState`, `TourInfo`), the step card (`tour/card.ts`), the podcast player's messages

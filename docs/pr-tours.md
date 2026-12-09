@@ -1,7 +1,7 @@
 # PR tours (design)
 
-Status: the link and the worktree (parts 2 and 3, steps 1 to 3) are built. The comment (part 1) and the tour in the
-new window (part 4) are next.
+Status: the comment (part 1), the link and the worktree (parts 2 and 3, steps 1 to 3) are built. The tour in the new
+window (part 4) is next.
 
 A button on every pull request: **Tour this PR in VS Code**. One click opens the PR's code in VS Code, checked out
 next to your own work, with a journey of the change open in the panel. If the PR already has a tour, it opens at once;
@@ -27,25 +27,61 @@ PR page                         browser                      VS Code (any window
 
 ### 1. The comment (a GitHub Action, no server)
 
-**Setup, per repository:** one workflow file, `.github/workflows/pr-tour.yml` (about 10 lines). The command
-**Code Notes: Add PR tours to this repo** writes it (from the README's recipe, pinned to the extension's own version
-tag) and opens it; the person commits it. Nothing else: no account, no secret (it uses the workflow's
-`GITHUB_TOKEN`), no server. Each reviewer installs the extension once. Many repositories: an organisation can run
-the same workflow everywhere with GitHub's organisation rulesets; a hosted GitHub App is a later option (below).
+**Setup, per repository:** one workflow file, `.github/workflows/pr-tour.yml`. The command
+**Code Notes: Add PR Tours to This Repo** writes it (pinned to the extension's own version tag) in the workspace folder
+and opens it; the person commits it. A file already there is opened, never overwritten. Nothing else: no account, no
+secret (it uses the workflow's `GITHUB_TOKEN`), no server. Each reviewer installs the extension once. Many
+repositories: an organisation can run the same workflow everywhere with GitHub's organisation rulesets; a hosted
+GitHub App is a later option (below).
 
+```yaml
+# Code Notes PR tours: a "Tour this PR in VS Code" comment on every pull request (docs/pr-tours.md).
+# pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API, it never checks
+# out or runs the pull request's code.
+name: PR tour
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: tomeyer97/code-notes/action@v0.27.0
+```
 
-A workflow on `pull_request` runs a small Node script (shipped like `cli/understanding.mjs`) that keeps ONE comment on
-the PR up to date (found again by a marker, as the understanding check does):
+The action (`action/action.yml`, a composite action) runs `cli/pr-tour.mjs comment` of the same tag with the runner's
+Node. Inputs: `token` (default the workflow's token, posting as `github-actions`; a GitHub App's token, e.g. from
+`actions/create-github-app-token`, posts as that App) and `journeys-folder` (default `journeys`, the default of
+`codeNotes.journeys.folder`). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one file with no dependencies
+(Node 18 or later), like `cli/understanding.mjs`, and committed.
 
-> 🧭 **[Tour this PR in VS Code](https://…redirect…)** · Tour ready · 7 steps (for `a1b2c3d`)
-> Journeys that walk this code: [Placing an order](…) step 3 · [Refunds](…) step 1
+It keeps ONE comment on the pull request up to date, found again by the marker `<!-- code-notes-pr-tour -->`:
 
-- No model call, no secret beyond `GITHUB_TOKEN`. It reads the diff and the repo's committed journeys (which steps sit
-  on changed lines: the existing "See also" ranking).
-- Posts as `github-actions[bot]`. For a named bot (`code-notes[bot]`) the repo owner adds a GitHub App and passes its
-  token (`actions/create-github-app-token`); still no hosting.
-- Fork PRs: `pull_request` from a fork gets a read-only token, so the comment needs `pull_request_target` (safe here:
-  the script never checks out or runs the PR's code).
+```markdown
+[![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/v<version>/action/tour-badge.svg?sanitize=true)](https://vscode.dev/redirect?url=…)
+Tour by @<author> · 7 steps · for a1b2c3d (2 commits behind)
+Journeys that walk this code: Placing an order step 3 · Refunds step 1
+```
+
+1. **The badge** (`action/tour-badge.svg`, by the release tag's raw URL) links to the redirect URL of the link (part
+   2) with the repository, the pull request, its head commit, branch, base, author and host.
+2. **The tour's status**: "Tour by @<author> · N steps · for <short sha>" when the head has a shared tour (the
+   understanding check file's `journey`, else `.code-notes/tours/<branch-slug>.json`), with "(N commits behind)"
+   when it was written for an older head (the compare API counts them). The author is the pull request's: only the
+   author commits a tour to the branch. Else "No tour yet. Click to write one in VS Code."
+3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch whose steps sit on
+   the changed lines (the base side of each file's patch: removed lines, and the line above added ones), each with
+   the step to start at. Ranked by the "See also" rule (`src/core/list/seeAlso.ts`): every changed stretch of lines
+   asks which journey shows it best; the journey best for the most stretches comes first.
+
+Only GitHub API calls (the pull request's files, the contents API at the head and base commits, the comments): no
+model call, and it never checks out, builds or runs the pull request's code. That makes `pull_request_target` safe,
+which fork pull requests need (`pull_request` from a fork gets a read-only token). A failed API call leaves the
+comment as it was and fails the job (exit 2) with one line saying which call.
 
 ### 2. The link (GitHub won't render `vscode://`)
 
@@ -113,7 +149,7 @@ the comment then says "Tour by `@<author>`". A reviewer's tour stays theirs (we 
 
 In this repo, not a new one:
 
-- `action/action.yml` + `cli/pr-tour.mjs`: used as `uses: tomeyer97/code-notes/action@v0.28.0`.
+- `action/action.yml` + `cli/pr-tour.mjs`: used as `uses: tomeyer97/code-notes/action@v<version>` (the release tag).
 - The link format, the tour format and the extension route ship together, tagged together; a separate repo would
   need its own version matrix against the extension.
 - Cost: a subfolder action can't be listed on the GitHub Marketplace (that needs `action.yml` at a repo root). If we
