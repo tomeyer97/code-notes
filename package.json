@@ -55,6 +55,7 @@
     "docs/journey-format.md",
     "docs/podcast-format.md",
     "docs/understanding-check.md",
+    "docs/pr-tours.md",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -555,6 +556,11 @@
         "title": "Refresh Journey",
         "category": "Code Notes",
         "icon": "$(sync)"
+      },
+      {
+        "command": "codeNotes.removePrWorktrees",
+        "title": "Remove Pull Request Worktrees",
+        "category": "Code Notes"
       },
       {
         "command": "codeNotes.journeysHereAll",
@@ -1494,6 +1500,10 @@
         {
           "command": "codeNotes.refreshJourney",
           "when": "codeNotes.hasJourneys"
+        },
+        {
+          "command": "codeNotes.removePrWorktrees",
+          "when": "workspaceFolderCount > 0"
         },
         {
           "command": "codeNotes.playPodcast",

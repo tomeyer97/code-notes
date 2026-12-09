@@ -71,6 +71,22 @@ the answers. The answers are saved in `understanding/<branch>.json`; a CI job on
 checks that file on the merge request. How to use it, its settings and the CI recipes:
 [docs/understanding-check.md](docs/understanding-check.md).
 
+## Open a pull request from a link
+
+A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` (or its https form,
+`https://vscode.dev/redirect?url=<that link, encoded>`, which GitHub keeps clickable) opens the pull request in VS Code:
+
+1. Code Notes finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
+   earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).
+2. It fetches the pull request (`git fetch <remote> pull/<n>/head`) into a worktree next to the clone,
+   `<clone>.worktrees/pr-<n>`, detached. Your own checkout (its branch, files and index) is never touched. Opening it
+   again moves the worktree to the latest commit; if you edited it, you choose **Open as Is** or **Discard My Edits**.
+3. The worktree opens in a new window (or the window that has it already comes to the front).
+
+**Code Notes: Remove Pull Request Worktrees** lists the open clone's pull request worktrees and removes the ones you
+pick (one with uncommitted changes only after you confirm). [docs/pr-tours.md](docs/pr-tours.md) describes the whole
+feature.
+
 ## Keys
 
 One chord: **Ctrl+'** (or **Ctrl+<** on ISO keyboards), then a letter.

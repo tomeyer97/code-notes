@@ -28,7 +28,7 @@ const KEY_STRINGS = {
   ],
   global: [
     'codeNotes.chordPrefix', 'codeNotes.journeyOpened', 'codeNotes.listenHintShown', 'codeNotes.mapWidth', 'codeNotes.panelShare',
-    'codeNotes.podcastMuted', 'codeNotes.podcastRate', 'codeNotes.tutorialSeen',
+    'codeNotes.podcastMuted', 'codeNotes.podcastRate', 'codeNotes.prClones', 'codeNotes.tutorialSeen',
   ],
 }
 

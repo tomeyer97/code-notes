@@ -6,6 +6,7 @@
 // 64 MiB, no timeout, run on a worker thread with READ_ONLY_GIT; `gitRun` for commit and push, 60 s). The CLI is plain
 // JavaScript today; once it is TypeScript it can use these limits too.
 import { execFile } from 'child_process'
+import { existsSync } from 'fs'
 
 /**
  * The environment of the extension's git commands: no optional lock (a `git status` then never rewrites the index, so
@@ -63,4 +64,35 @@ export function statusPaths(out: string): string[] {
 export function statusBranch(out: string): string | undefined {
   for (const r of out.split('\0')) if (r.startsWith('# branch.head ')) return r.slice('# branch.head '.length)
   return undefined
+}
+
+/** A git command's whole outcome, for the callers that say why it failed. */
+export interface GitResult {
+  ok: boolean
+  /** Its output, trimmed. */
+  out: string
+  /** Its error output, trimmed (git's progress lines included). */
+  err: string
+  /** git itself could not be started (not installed, not on the PATH). */
+  spawnFailed: boolean
+}
+
+/** Network calls (fetch, clone) and checkouts of a whole tree: minutes, not seconds. */
+export const NETWORK_GIT = { timeoutMs: 10 * 60_000, maxBuffer: 8 << 20 } as const satisfies GitLimits
+
+/**
+ * git's outcome, never a rejection. Unlike gitRaw it may ask nothing: no terminal prompt for credentials (a link
+ * clicked in a browser must not hang on a password nobody sees). With READ_ONLY_GIT; `limits` over DEFAULT_GIT.
+ */
+export function gitTry(cwd: string, args: string[], limits: GitLimits = {}): Promise<GitResult> {
+  return new Promise((resolve) => {
+    const env = { ...process.env, ...READ_ONLY_GIT, GIT_TERMINAL_PROMPT: '0' }
+    const max = limits.maxBuffer ? { maxBuffer: limits.maxBuffer } : {}
+    execFile('git', args, { cwd, env, timeout: limits.timeoutMs ?? DEFAULT_GIT.timeoutMs, ...max }, (err, out, errOut) => {
+      // ENOENT is also a missing working folder: only with the folder there is it git that is missing.
+      const spawnFailed = (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' && existsSync(cwd)
+      const why = err?.killed ? 'git timed out' : err && !spawnFailed ? err.message : ''
+      resolve({ ok: !err, out: String(out).trim(), err: String(errOut).trim() || why, spawnFailed })
+    })
+  })
 }
