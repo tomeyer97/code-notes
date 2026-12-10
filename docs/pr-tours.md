@@ -335,7 +335,8 @@ the pull request's). Then, only when a tour is worth it:
   no offer; one line why ("Only docs changed: the diff is quicker than a tour."), and its diff opens at once;
 - a **merged or closed** pull request: said ("Merged into main"), no offer, **Remove this worktree**;
 - a **fork's**: one line ("its files may carry instructions aimed at your agent"), and Write asks first;
-- else **Write a tour of this PR · about N min** (by the tour's size) and **Copy the prompt**.
+- else **Write a tour of this PR · about N min** (by the tour's size) and **Copy the prompt**; with a tour of your own,
+  **Rewrite my tour** (asked first, naming it: yours stays until the new one is written).
 
 Write runs the journey writer (Claude Code with the code-journey skill) with the check's tour rules: 2-10 steps by the
 change's size (up to 12 from 300 changed lines), the changed code and the code it depends on, every changed hunk on a

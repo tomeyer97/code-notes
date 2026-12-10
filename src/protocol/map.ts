@@ -184,6 +184,9 @@ export interface PrOffer {
   write: 'main' | 'link' | 'none'
   /** "about 3 min". */
   estimate?: string
+  /** The person has a tour of their own: Write reads "Rewrite my tour" (asked first; theirs stays until the new one is
+   *  written). */
+  rewrite?: boolean
   copy: boolean
   /** Remove this worktree (a closed or merged pull request). */
   remove?: boolean

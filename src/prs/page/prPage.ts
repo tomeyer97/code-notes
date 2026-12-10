@@ -16,7 +16,8 @@ import { githubSignedIn, signInToGitHub } from '../github'
 import { pageOf } from './pageModel'
 import type { PrContext } from '../tour/prContext'
 import { headOf } from '../tour/tourGit'
-import type { FoundTour, PassedOver } from '../tour/tourLookup'
+import { stepCount, type FoundTour, type PassedOver } from '../tour/tourLookup'
+import { plural } from '../../core/text'
 import { tourShape, UNKNOWN_CHANGE_STEPS } from '../tour/tourShape'
 import { depsMissing } from '../open/prepareWorktree'
 import { writePrTour } from './writePrTour'
@@ -44,7 +45,7 @@ export class PrPage {
     const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: UNKNOWN_CHANGE_STEPS }
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
     this.built = o
-    const [cli, info] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref)])
+    const [cli, info, own] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref), this.ctx.personal()])
     const signIn = !info && intent.host === DEFAULT_HOST && !(await githubSignedIn())
     this.offer = pageOf({
       n: this.prNumber,
@@ -63,6 +64,7 @@ export class PrPage {
       back: o.back,
       signIn,
       noDeps: depsMissing(wt),
+      own: !!own,
     })
     return this.offer
   }
@@ -124,9 +126,23 @@ export class PrPage {
     return a === yes
   }
 
+  /** With a tour of the person's own: asked first, naming it ("Rewrite my tour"); theirs stays until the new one is
+   *  written and passes its check (writePrTour saves only then). */
+  private async rewriteOk(): Promise<boolean> {
+    const own = await this.ctx.personal()
+    if (!own) return true
+    const yes = 'Rewrite'
+    const title = typeof own.tour.title === 'string' ? `"${own.tour.title}" ` : ''
+    const a = await vscode.window.showInformationMessage(`Rewrite your tour of #${this.prNumber}?`, {
+      modal: true, detail: `Your tour ${title}(${plural(stepCount(own), 'step')}) stays until the new one is written.`,
+    }, yes)
+    return a === yes
+  }
+
   /** Write a tour of this PR: Claude Code writes it (one notification), and it opens. A failure, or a tour written
    *  that can't be walked, offers Try again, as many times as the person asks. */
   async write(): Promise<void> {
+    if (this.offer?.state?.kind === 'writing' || !(await this.rewriteOk())) return
     for (;;) {
       const failed = await this.writeOnce()
       if (failed === undefined || !(await this.tryAgain(failed))) return
