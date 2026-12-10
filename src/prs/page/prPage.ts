@@ -6,7 +6,7 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { DEFAULT_HOST } from '../../core/prLink'
-import { copyPrompt, type PrChange } from '../../core/prTourPrompt'
+import { copyPrompt, SKILL, type PrChange } from '../../core/prTourPrompt'
 import type { PrOffer } from '../../protocol/map'
 import { agentRunner } from '../../platform/agent/runner'
 import { showError } from '../../platform/run'
@@ -180,7 +180,7 @@ export class PrPage {
   /** The code-journey skill's folder to name in a copied prompt: the one Claude Code would use, else the extension's. */
   skillFolder(): string {
     const folder = this.ctx.folder
-    return (folder && journeySkill(folder)) ?? path.join(this.ctx.ports.skills, 'code-journey')
+    return (folder && journeySkill(folder)) ?? path.join(this.ctx.ports.skills, SKILL)
   }
 
   /** Copy the prompt: for any agent, naming the change, the skill by its path and where to save the tour: that file,

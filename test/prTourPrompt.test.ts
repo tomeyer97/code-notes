@@ -3,7 +3,7 @@
 // (src/prs/page/stagedTour.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyPrompt, diffRange, writePrompt, type PrChange } from '../src/core/prTourPrompt'
+import { copyPrompt, diffRange, promptMode, writePrompt, type PrChange } from '../src/core/prTourPrompt'
 import { tourShape } from '../src/prs/tour/tourShape'
 import { stepCountProblem, tourCheckProblems } from '../src/prs/page/stagedTour'
 import { HEAD, REF } from './helpers/prTours'
@@ -78,6 +78,9 @@ test('add steps for the new changes: the tour it starts from, the new commits on
   assert.ok(p.includes(`git diff ${OLD}..${HEAD} -- . `), 'only the new commits')
   assert.ok(p.includes('Start from the tour in /wt/.code-notes/tours/x.json'))
   assert.match(p, /4-7 steps in all/)
+  assert.match(p, /No step on the files the diff leaves out/, 'the rules both modes share, in the same words')
+  assert.match(p, /except its step count \(6-14 is for a journey of the repository; this tour has 4-7\)/)
+  assert.deepEqual([promptMode(c).title(7), promptMode(change).title(7)], ['Adding steps to the tour of #7', 'Writing the tour of #7'])
   // The result is the person's: their copy of the author's tour, keeping which tour it is of and who shared it.
   const target = addStepsTarget(shown, { personalFile: '/s/7.json', copyFile: '/s/7.author.json' })
   assert.equal(target.file, '/s/7.author.json')

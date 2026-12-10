@@ -4,7 +4,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
-import { copyPrompt, TOUR_SLUG, writePrompt, type PrChange } from '../../core/prTourPrompt'
+import { copyPrompt, promptMode, TOUR_SLUG, writePrompt, type PrChange } from '../../core/prTourPrompt'
 import { withPr } from '../../core/prTour'
 import { log } from '../../platform/host'
 import { journeyJob, journeyPy, prepareJourneyRun, reportNotReady, runJourneySkill, type JourneyRunReady } from '../../write/claudeRun'
@@ -29,11 +29,10 @@ export async function writePrTour(
   }
   const n = change.ref.number
   const job = journeyJob(ready, 'write', `Tour of pull request #${n}`)
-  const doing = change.since ? 'adding steps for the new changes to its tour' : 'writing its tour'
-  log().info(`pull request #${n}: Claude (${job.model}) is ${doing} (${change.steps.join('-')} steps)`)
+  const mode = promptMode(change)
+  log().info(`pull request #${n}: Claude (${job.model}) is ${mode.doing} (${change.steps.join('-')} steps)`)
   const prompt = writePrompt({ ...change, skill: ready.skill, bundled: ready.bundled, stage: ready.staging.stage })
-  const title = change.since ? `Adding steps to the tour of #${n}` : `Writing the tour of #${n}`
-  const res = await runJourneySkill(job, title, ready, { prompt })
+  const res = await runJourneySkill(job, mode.title(n), ready, { prompt })
   try {
     if (res.cancelled) return { kind: 'cancelled' }
     if (res.error) return { kind: 'failed', why: res.error.split('\n')[0].slice(0, 160) }
