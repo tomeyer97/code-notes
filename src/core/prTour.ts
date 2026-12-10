@@ -45,15 +45,17 @@ export function readPrTour(v: unknown): PrTourRead {
   return typeof pr === 'string' ? { ok: false, kind: 'broken', why: pr } : { ok: true, tour: v as Record<string, unknown>, pr }
 }
 
-/** Why a tour can't be walked, and of which kind: `newer` (a later format: a newer Code Journeys reads it), `broken`. */
-export interface TourProblem { kind: 'newer' | 'broken'; why: string }
+/** Why a tour can't be walked, and of which kind: `newer` (a later format, `version`: a newer Code Journeys reads it),
+ *  `broken`. */
+export interface TourProblem { kind: 'newer' | 'broken'; why: string; version?: number }
 
 /** Why `v` is no tour to walk (a journey the reader refuses, steps it leaves out, no steps), else undefined. */
 export function tourProblem(v: unknown): TourProblem | undefined {
   const read = readJourney(v, 'tour')
   if (!read.ok) {
     const version = (v as { version?: unknown } | null)?.version
-    return { kind: typeof version === 'number' && version > FORMAT_VERSION ? 'newer' : 'broken', why: read.why }
+    const newer = typeof version === 'number' && version > FORMAT_VERSION
+    return newer ? { kind: 'newer', why: read.why, version } : { kind: 'broken', why: read.why }
   }
   if (read.value.stepsLeftOut.length) return { kind: 'broken', why: read.value.stepsLeftOut[0] }
   return read.value.journey.steps.length ? undefined : { kind: 'broken', why: 'the tour has no steps' }
@@ -62,20 +64,17 @@ export function tourProblem(v: unknown): TourProblem | undefined {
 /** tourProblem's words only. */
 export const journeyProblem = (v: unknown): string | undefined => tourProblem(v)?.why
 
-/** How a tour stands against the worktree's head: N commits behind, or its commit rewritten (a force-push). */
-export interface TourBehind { count: number; rewritten: boolean }
+/** How a tour stands against the head: N commits behind; its commit rewritten (a force-push: no count means
+ *  anything); or `unknown` (behind, but how far can't be told: GitHub can't compare). The PR panel's and the PR
+ *  comment's words for it are behindText's. */
+export interface TourBehind { count: number; rewritten: boolean; unknown?: boolean }
 
-/** "3 commits behind", "rewritten (force-push)", '' when current. */
+/** "3 commits behind", "written before a force-push", "written for an earlier commit"; '' when current. */
 export function behindText(b: TourBehind | undefined): string {
   if (!b) return ''
-  if (b.rewritten) return 'rewritten (force-push)'
+  if (b.rewritten) return 'written before a force-push'
+  if (b.unknown) return 'written for an earlier commit'
   return b.count ? `${b.count} commit${b.count === 1 ? '' : 's'} behind` : ''
-}
-
-/** "Written for a1b2c3d · 3 commits behind", or "Written for a1b2c3d, which was rewritten (force-push)". */
-export function behindLine(head: string, b: TourBehind): string {
-  const written = writtenLine(shortSha(head))
-  return b.rewritten ? `${written}, which was rewritten (force-push)` : `${written} · ${behindText(b)}`
 }
 
 /** "Written with Claude for a1b2c3d": either part left out when unknown. */
@@ -102,7 +101,7 @@ export interface TourBylineFacts {
 
 /** The tour's byline: whose it is, written with what, for which commit, and how it stands.
  *  Personal: "Written with Claude for a1b2c3d · 3 commits behind". Shared: "Shared by Ann · written with Claude · for
- *  a1b2c3d · rewritten (force-push)". */
+ *  a1b2c3d · written before a force-push". */
 export function tourByline(o: TourBylineFacts): string {
   const agent = agentOf(o.model)
   const sha = o.head ? shortSha(o.head) : ''
@@ -129,10 +128,13 @@ export function canShareTour(o: { login?: string; author?: string; sameRepo: boo
 /** How long writing a tour of `hi` steps takes, about ("about 3 min"; measured: 3 steps ~1 min, 10 steps ~2.5 min). */
 export const writeEstimate = (hi: number) => `about ${Math.max(1, Math.ceil(0.5 + hi * 0.2))} min`
 
-/** Who shared a tour (`pr.sharedBy`: written when it is added to the pull request), if it says. */
+/** Who shared a tour (`pr.sharedBy`: written when it is added to the pull request), if it says: on one line, without
+ *  `@` (named, never mentioned in the PR comment), at most 100 characters. The panel and the comment both read it here. */
 export function sharedByOf(tour: unknown): string | undefined {
   const by = ((tour as { pr?: { sharedBy?: unknown } } | null)?.pr)?.sharedBy
-  return typeof by === 'string' && by.trim() ? by.trim().slice(0, 100) : undefined
+  if (typeof by !== 'string') return undefined
+  const name = by.replace(/@/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)
+  return name || undefined
 }
 
 /** The tour as it is shared or saved: `pr` set to `ref` (any `pr` it had replaced; who shared it kept). */

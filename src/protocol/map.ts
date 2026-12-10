@@ -128,7 +128,7 @@ export interface PrTourInfo {
     /** Whose it is, written with what, for which commit (core/prTour.ts tourByline): "Shared by Ann · written with
      *  Claude · for a1b2c3d". Its actions follow it on the same line. */
     by: string
-    /** How far behind the worktree it is ("1 commit behind", "rewritten (force-push)"): amber, after `by`. */
+    /** How far behind the worktree it is ("1 commit behind", "written before a force-push"): amber, after `by`. */
     behind?: string
     /** What the tour misses can be shown (`missed`: the diff from its commit to the head). */
     missed?: boolean

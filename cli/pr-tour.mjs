@@ -136,367 +136,6 @@ function github(api, token) {
 }
 var contentsPath = (repo, file, ref) => `/repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`;
 
-// src/core/format/versions.ts
-var VERSIONS = {
-  /** A journey (`<slug>.json`): v1 (steps as notes) is refused with a reason; it needs migrating. */
-  journey: 2,
-  /** A podcast (`<slug>.podcast.json`). */
-  podcast: 1,
-  /** A note (`.code-notes/*.json`): a file without `version` is version 1; the extension writes it. */
-  note: 1,
-  /** An understanding check (`understanding/<branch>.json`). */
-  check: 1
-};
-
-// src/core/json/spans.ts
-function lineCol(raw, offset) {
-  let line2 = 0, last = -1;
-  for (let k = 0; k < offset && k < raw.length; k++) if (raw[k] === "\n") {
-    line2++;
-    last = k;
-  }
-  return { line: line2, col: offset - last - 1 };
-}
-
-// src/core/json/parseError.ts
-var POSITION = /\bposition (\d+)/;
-var LINE_COL = /\bline (\d+) column (\d+)/;
-function jsonErrorPlace(message) {
-  const pos = POSITION.exec(message);
-  const lc = LINE_COL.exec(message);
-  return {
-    ...pos ? { offset: Number(pos[1]) } : {},
-    ...lc ? { line: Number(lc[1]), col: Number(lc[2]) } : {}
-  };
-}
-function jsonErrorLineCol(message, text) {
-  const at = jsonErrorPlace(message);
-  if (at.line !== void 0 && at.col !== void 0) return { line: at.line, col: at.col };
-  if (at.offset === void 0 || typeof text !== "string") return void 0;
-  const { line: line2, col } = lineCol(text, Math.min(at.offset, text.length));
-  return { line: line2 + 1, col: col + 1 };
-}
-var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
-
-// src/core/ownFiles.ts
-var CHECK_DIR = "understanding";
-var NOTES_DIR = ".code-notes";
-var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
-var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
-var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
-var OWN_FILES = [".gitattributes", ".ignore"];
-var OWN_CLI_NAME = "understanding.mjs";
-function isOwnFile(file) {
-  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
-}
-var OWN_EXCLUDES = [
-  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
-  `:(exclude,glob)**/${OWN_CLI_NAME}`
-];
-
-// cli/understanding/changeFiles.ts
-var own = isOwnFile;
-
-// cli/understanding/constants.ts
-var DIR = CHECK_DIR;
-var REPO_URL = "https://github.com/tomeyer97/code-notes";
-var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
-var CI_URL = `${DOCS_URL}#in-ci`;
-var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
-
-// cli/understanding/checkFile.ts
-function slugOf(branch) {
-  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
-}
-var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
-
-// cli/pr-tour/tour.ts
-var tourFileFor = (branch) => `.code-notes/tours/${slugOf(branch)}.json`;
-var isProblem = (t) => !!t && "problem" in t;
-async function sharedTour(gh, ctx) {
-  const read = async (file) => readJson(await gh.text(contentsPath(ctx.repo, file, ctx.head)));
-  const inCheckFile = async () => {
-    const file = fileFor(ctx.headRef);
-    const check = await read(file);
-    const tour = check.ok ? tourIn(check.value?.journey, file, check.value?.head) : void 0;
-    return tour && { tour, file };
-  };
-  const inTourFile = async () => {
-    const file = tourFileFor(ctx.headRef);
-    const t = await read(file);
-    if (t.ok) return { tour: tourIn(t.value, file) ?? { problem: "unreadable", file }, file };
-    if (t.missing) return void 0;
-    return { tour: { problem: "unreadable", file, line: t.line }, file };
-  };
-  const found = await inCheckFile() ?? await inTourFile();
-  if (!found || isProblem(found.tour)) return found?.tour;
-  const by = found.tour.by ?? (ctx.author || void 0);
-  const behind = await behindBy(gh, ctx, found.tour.commit);
-  return { ...found.tour, ...by ? { by } : {}, ...behind === void 0 ? {} : { behind } };
-}
-function tourIn(tour, file, fallback) {
-  const version = tour?.version;
-  if (typeof version === "number" && version > VERSIONS.journey) return { problem: "newer", file, version };
-  if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
-  const commit = [tour.commit, fallback].find((c) => typeof c === "string" && isCommitOrShortSha(c));
-  const by = sharedBy(tour.pr?.sharedBy);
-  return { steps: tour.steps.length, ...commit ? { commit } : {}, ...by ? { by } : {} };
-}
-function sharedBy(v) {
-  if (typeof v !== "string") return void 0;
-  const name = v.replace(/@/g, "").replace(/\s+/g, " ").trim();
-  return name ? name : void 0;
-}
-var MAX_COMMITS_READ = 20;
-async function behindBy(gh, ctx, commit) {
-  if (!commit || ctx.head.startsWith(commit)) return void 0;
-  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
-  if (!cmp) return "unknown";
-  if (cmp.status === "diverged" || cmp.status === "behind") return "rewritten";
-  const ahead = cmp.ahead_by;
-  if (typeof ahead !== "number" || ahead < 1) return void 0;
-  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f) => own(String(f?.filename)))) return void 0;
-  const commits = Array.isArray(cmp.commits) ? cmp.commits : [];
-  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return ahead;
-  let n = 0;
-  for (const c of commits) {
-    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files;
-    if (!Array.isArray(files) || !files.length || files.some((f) => !own(String(f?.filename)))) n++;
-  }
-  return n || void 0;
-}
-function readJson(text) {
-  if (text === void 0) return { ok: false, missing: true };
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch (e) {
-    const line2 = jsonErrorLine(text, e);
-    return { ok: false, missing: false, ...line2 ? { line: line2 } : {} };
-  }
-}
-
-// cli/pr-tour/body.ts
-var MARKER = "<!-- code-notes-pr-tour -->";
-var BADGE_TEXT = "Tour this PR in VS Code";
-var OPEN_TEXT = "Open in VS Code";
-var NO_TOUR = "Opens this PR in VS Code · no tour yet";
-var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
-function commentBody(p) {
-  const lines = p.small ? smallLines(p) : tourLines(p);
-  return `${lines.join("\n")}
-
-${MARKER}
-`;
-}
-function smallLines(p) {
-  const open = `[${OPEN_TEXT}](${prOpenUrl(p.link, p.openPage)})`;
-  return [[open, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")];
-}
-function tourLines(p) {
-  const badge = `[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${prOpenUrl(p.link, p.openPage)})`;
-  return [badge, statusLine(p.tour), ...p.journeys.length ? [journeysLine(p)] : []];
-}
-var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`;
-function statusLine(tour) {
-  if (!tour) return NO_TOUR;
-  if (isProblem(tour)) return problemLine(tour);
-  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ""}`, count(tour.steps, "step")];
-  const behind = behindText(tour.behind);
-  if (behind) parts.push(behind);
-  return parts.join(" · ");
-}
-function behindText(behind) {
-  if (behind === void 0) return void 0;
-  if (behind === "rewritten") return "written before a force-push";
-  if (behind === "unknown") return "written for an earlier commit";
-  return `${count(behind, "commit")} behind`;
-}
-function problemLine(t) {
-  if (t.problem === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
-  return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
-}
-var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-function journeyLink(p, j) {
-  const file = j.file.split("/").map(encodeURIComponent).join("/");
-  const lines = j.range.end > j.range.start ? `L${j.range.start}-L${j.range.end}` : `L${j.range.start}`;
-  return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`;
-}
-function plain(title, max = 80) {
-  const one = title.replace(/\s+/g, " ").trim();
-  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one;
-  return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
-}
-
-// src/core/prDiffMap.ts
-var HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
-function hunkOf(m) {
-  const count2 = (c) => c === void 0 ? 1 : +c;
-  return { oldStart: +m[1], oldCount: count2(m[2]), newStart: +m[3], newCount: count2(m[4]) };
-}
-function hunksOf(patch) {
-  const out = [];
-  for (const line2 of patch.split("\n")) {
-    const m = HUNK.exec(line2);
-    if (m) out.push({ ...hunkOf(m), lines: [] });
-    else out.at(-1)?.lines.push(line2);
-  }
-  return out;
-}
-
-// src/core/prSize.ts
-var TINY_CODE_LINES = 20;
-var DOC_EXT = /\.(md|mdx|markdown|txt|rst|adoc)$/i;
-var DOC_NAME = /(^|\/)(LICENSE|LICENCE|NOTICE|AUTHORS|CODEOWNERS|CHANGELOG)(\.[^/]*)?$/i;
-var DOC_DIR = /^(docs?|documentation)\//i;
-var isDocFile = (path) => DOC_EXT.test(path) || DOC_NAME.test(path) || DOC_DIR.test(path);
-function changeSize(files) {
-  const code = files.filter((f) => !isDocFile(f.path));
-  const codeLines = code.reduce((n, f) => n + f.added + f.removed, 0);
-  const docsOnly = files.length > 0 && code.length === 0;
-  return { codeLines, docsOnly, small: docsOnly || codeLines < TINY_CODE_LINES };
-}
-
-// cli/pr-tour/changes.ts
-async function pullChanges(gh, ctx) {
-  return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`));
-}
-function changesOf(all) {
-  const pull = all.filter((f) => !own(f.filename));
-  const files = [];
-  for (const f of pull) {
-    if (f.status === "added" || typeof f.patch !== "string") continue;
-    const weights = changedWeights(f.patch);
-    if (!weights.size) continue;
-    files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights });
-  }
-  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
-  const size = changeSize(sizes);
-  const total = sizes.reduce((n, f) => n + f.added + f.removed, 0);
-  return { files, total, size };
-}
-function changedWeights(patch) {
-  const weights = /* @__PURE__ */ new Map();
-  const add = (line2) => weights.set(line2, (weights.get(line2) ?? 0) + 1);
-  for (const hunk of hunksOf(patch)) {
-    let old = hunk.oldStart + (hunk.oldCount === 0 ? 1 : 0);
-    for (const line2 of hunk.lines) {
-      if (line2.startsWith("-")) add(old++);
-      else if (line2.startsWith("+")) add(Math.max(1, old - 1));
-      else if (line2.startsWith(" ")) old++;
-    }
-  }
-  return weights;
-}
-var sortedLines = (weights) => [...weights.keys()].sort((a, b) => a - b);
-function toRanges(sorted) {
-  const ranges = [];
-  for (const n of sorted) {
-    const last = ranges.at(-1);
-    if (last && n <= last.end + 1) last.end = Math.max(last.end, n);
-    else ranges.push({ start: n, end: n });
-  }
-  return ranges;
-}
-
-// cli/pr-tour/comment.ts
-async function upsertComment(gh, ctx, body) {
-  const issue = `/repos/${ctx.repo}/issues`;
-  const comments = await gh.all(`${issue}/${ctx.pr}/comments`);
-  const mine = comments.find((c) => typeof c?.body === "string" && c.body.includes(MARKER));
-  if (!mine) {
-    await gh.call("POST", `${issue}/${ctx.pr}/comments`, { body });
-    return "created";
-  }
-  if (mine.body === body) return "unchanged";
-  await gh.call("PATCH", `${issue}/comments/${mine.id}`, { body });
-  return "updated";
-}
-
-// cli/pr-tour/env.ts
-import fs from "node:fs";
-
-// src/core/prTourRecipe.ts
-var releaseTag = (version) => `v${version}`;
-
-// cli/pr-tour/env.ts
-var DEFAULT_JOURNEYS_FOLDER = "journeys";
-var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
-var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
-var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
-var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
-function isFolderInside(folder) {
-  return folder.split("/").every((part) => /^[\w.-]+$/.test(part) && part !== "." && part !== "..");
-}
-function readContext(env, version) {
-  const token = env.GITHUB_TOKEN;
-  if (!token) return fail("GITHUB_TOKEN is not set (the action passes its token input)");
-  const repo = env.GITHUB_REPOSITORY ?? "";
-  if (!validRepo(repo)) return fail("GITHUB_REPOSITORY is not set to owner/name");
-  const ev = readEvent(env.GITHUB_EVENT_PATH);
-  if (typeof ev === "string") return fail(ev);
-  const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
-  if (!isFolderInside(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
-  const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE;
-  const openPage = validOpenPage(page);
-  if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`);
-  const web = webOf(env.GITHUB_SERVER_URL);
-  if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
-  const base = {
-    repo,
-    host: web.host,
-    web: web.origin,
-    api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
-    token,
-    journeysFolder: folder,
-    actionRef: actionRef(env, version),
-    openPage
-  };
-  return "branch" in ev ? { kind: "push", branch: ev.branch, base } : contextFromPull(base, ev.pull);
-}
-function contextFromPull(base, pull) {
-  const part = pullPart(pull);
-  return typeof part === "string" ? fail(part) : { kind: "pr", ctx: { ...base, ...part } };
-}
-function actionRef(env, version) {
-  const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || "").replace(/^refs\/(?:heads|tags)\//, "");
-  return REF.test(ref) ? ref : releaseTag(version);
-}
-function readEvent(file) {
-  if (!file) return "GITHUB_EVENT_PATH is not set: run it in a GitHub workflow";
-  let ev;
-  try {
-    ev = JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch (e) {
-    return `can't read the event file: ${e.message}`;
-  }
-  if (ev?.pull_request) return { pull: ev.pull_request };
-  const ref = typeof ev?.ref === "string" ? ev.ref : "";
-  if (ref.startsWith("refs/heads/") && ref.length > "refs/heads/".length) return { branch: ref.slice("refs/heads/".length) };
-  return "not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push";
-}
-function pullPart(p) {
-  const part = {
-    pr: Number(p?.number),
-    head: String(p?.head?.sha ?? ""),
-    headRef: String(p?.head?.ref ?? ""),
-    baseRef: String(p?.base?.ref ?? ""),
-    baseSha: String(p?.base?.sha ?? ""),
-    author: String(p?.user?.login ?? "")
-  };
-  if (!Number.isInteger(part.pr) || part.pr < 1) return "the event has no pull request number";
-  if (!isCommitSha(part.head) || !isCommitSha(part.baseSha)) return "the event has no head or base commit";
-  return part;
-}
-function webOf(server) {
-  try {
-    const u = new URL(server || "https://github.com");
-    return { host: u.host.toLowerCase(), origin: u.origin };
-  } catch {
-    return void 0;
-  }
-}
-var fail = (why) => ({ kind: "error", why });
-
 // src/core/anchors/kinds.ts
 var str = (v) => typeof v === "string" ? v : "";
 function readAnchor(v) {
@@ -535,6 +174,18 @@ var isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var line = (x) => Number.isInteger(x) && x >= 1 ? x : void 0;
 var opt = (keep, k, v) => keep ? { [k]: v } : {};
 var optTrimmed = (k, v) => opt(str2(v).trim(), k, str2(v).trim());
+
+// src/core/format/versions.ts
+var VERSIONS = {
+  /** A journey (`<slug>.json`): v1 (steps as notes) is refused with a reason; it needs migrating. */
+  journey: 2,
+  /** A podcast (`<slug>.podcast.json`). */
+  podcast: 1,
+  /** A note (`.code-notes/*.json`): a file without `version` is version 1; the extension writes it. */
+  note: 1,
+  /** An understanding check (`understanding/<branch>.json`). */
+  check: 1
+};
 
 // src/core/format/journeyModel.ts
 var KINDS = ["system", "module", "external", "store", "function"];
@@ -746,6 +397,397 @@ function rules(nodes) {
   }
   return out;
 }
+
+// src/core/ownFiles.ts
+var CHECK_DIR = "understanding";
+var NOTES_DIR = ".code-notes";
+var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
+var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
+var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
+var OWN_FILES = [".gitattributes", ".ignore"];
+var OWN_CLI_NAME = "understanding.mjs";
+function slugOf(branch) {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
+}
+var checkFileOf = (branch) => `${CHECK_DIR}/${slugOf(branch)}.json`;
+var sharedTourOf = (branch) => `${SHARED_TOURS_DIR}/${slugOf(branch)}.json`;
+function isOwnFile(file) {
+  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
+}
+var OWN_EXCLUDES = [
+  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
+  `:(exclude,glob)**/${OWN_CLI_NAME}`
+];
+
+// src/core/prTour.ts
+function readPrRef(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return '"pr" must be { "host", "repo", "number", "head" }';
+  const p = v;
+  if (typeof p.host !== "string" || !validLinkValue("host", p.host)) return '"pr.host" must be a host name (github.com)';
+  if (typeof p.repo !== "string" || !validRepo(p.repo)) return '"pr.repo" must be owner/name';
+  if (!Number.isInteger(p.number) || p.number < 1) return `"pr.number" must be the pull request's number`;
+  if (typeof p.head !== "string" || !isCommitSha(p.head)) return '"pr.head" must be a full commit sha';
+  return { host: p.host, repo: p.repo, number: p.number, head: p.head };
+}
+function readPrTour(v) {
+  const problem = tourProblem(v);
+  if (problem) return { ok: false, ...problem };
+  const pr = readPrRef(v.pr);
+  return typeof pr === "string" ? { ok: false, kind: "broken", why: pr } : { ok: true, tour: v, pr };
+}
+function tourProblem(v) {
+  const read = readJourney(v, "tour");
+  if (!read.ok) {
+    const version = v?.version;
+    const newer = typeof version === "number" && version > FORMAT_VERSION;
+    return newer ? { kind: "newer", why: read.why, version } : { kind: "broken", why: read.why };
+  }
+  if (read.value.stepsLeftOut.length) return { kind: "broken", why: read.value.stepsLeftOut[0] };
+  return read.value.journey.steps.length ? void 0 : { kind: "broken", why: "the tour has no steps" };
+}
+function behindText(b) {
+  if (!b) return "";
+  if (b.rewritten) return "written before a force-push";
+  if (b.unknown) return "written for an earlier commit";
+  return b.count ? `${b.count} commit${b.count === 1 ? "" : "s"} behind` : "";
+}
+function sharedByOf(tour) {
+  const by = tour?.pr?.sharedBy;
+  if (typeof by !== "string") return void 0;
+  const name = by.replace(/@/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+  return name || void 0;
+}
+
+// src/core/json/spans.ts
+function lineCol(raw, offset) {
+  let line2 = 0, last = -1;
+  for (let k = 0; k < offset && k < raw.length; k++) if (raw[k] === "\n") {
+    line2++;
+    last = k;
+  }
+  return { line: line2, col: offset - last - 1 };
+}
+
+// src/core/json/parseError.ts
+var POSITION = /\bposition (\d+)/;
+var LINE_COL = /\bline (\d+) column (\d+)/;
+function jsonErrorPlace(message) {
+  const pos = POSITION.exec(message);
+  const lc = LINE_COL.exec(message);
+  return {
+    ...pos ? { offset: Number(pos[1]) } : {},
+    ...lc ? { line: Number(lc[1]), col: Number(lc[2]) } : {}
+  };
+}
+function jsonErrorLineCol(message, text) {
+  const at = jsonErrorPlace(message);
+  if (at.line !== void 0 && at.col !== void 0) return { line: at.line, col: at.col };
+  if (at.offset === void 0 || typeof text !== "string") return void 0;
+  const { line: line2, col } = lineCol(text, Math.min(at.offset, text.length));
+  return { line: line2 + 1, col: col + 1 };
+}
+var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
+function readJsonText(text) {
+  try {
+    return { ok: true, json: JSON.parse(text) };
+  } catch (e) {
+    const line2 = jsonErrorLine(text, e);
+    return { ok: false, why: line2 ? `not valid JSON (line ${line2})` : "not valid JSON", ...line2 ? { line: line2 } : {}, error: e };
+  }
+}
+
+// src/core/prTourLookup.ts
+var passedOver = (source, file, p, line2) => ({ source, file, why: p.why, kind: p.kind, ...line2 ? { line: line2 } : {}, ...p.version ? { version: p.version } : {} });
+function checkFileTour(text, file) {
+  const r = readJsonText(text);
+  if (!r.ok) return passedOver("check", file, { kind: "broken", why: r.why }, r.line);
+  const check = r.json;
+  const journey = check?.journey;
+  if (journey === void 0 || journey === null) return void 0;
+  const p = tourProblem(journey);
+  if (p) return passedOver("check", file, p);
+  const commit = typeof check?.head === "string" && isCommitOrShortSha(check.head) ? check.head : void 0;
+  return { source: "check", file, tour: journey, ...commit ? { commit } : {} };
+}
+function prTourFile(text, file, source, of) {
+  const r = readJsonText(text);
+  if (!r.ok) return passedOver(source, file, { kind: "broken", why: r.why }, r.line);
+  const t = readPrTour(r.json);
+  if (!t.ok) return passedOver(source, file, t);
+  if (t.pr.repo.toLowerCase() !== of.repo.toLowerCase() || t.pr.number !== of.number) {
+    return { source, file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: "other" };
+  }
+  const sharedBy = sharedByOf(t.tour);
+  return { source, file, tour: t.tour, pr: t.pr, ...sharedBy ? { sharedBy } : {} };
+}
+var BRANCH_PLACES = [
+  { file: checkFileOf, seen: (text, file) => checkFileTour(text, file) },
+  { file: sharedTourOf, seen: (text, file, of) => prTourFile(text, file, "shared", of) }
+];
+async function branchTours(read, branch, of) {
+  const out = { all: [], passedOver: [] };
+  for (const place of BRANCH_PLACES) add(out, await seenAt(read, place.file(branch), (text, file) => place.seen(text, file, of)));
+  return out;
+}
+async function seenAt(read, file, seen) {
+  const text = await read(file);
+  return text === void 0 ? void 0 : seen(text, file);
+}
+function add(t, seen) {
+  if (!seen) return;
+  if ("tour" in seen) t.all.push(seen);
+  else t.passedOver.push(seen);
+}
+var writtenFor = (t) => t.pr?.head ?? t.commit;
+var stepCount = (t) => Array.isArray(t.tour.steps) ? t.tour.steps.length : 0;
+
+// cli/pr-tour/tour.ts
+var isProblem = (t) => !!t && "why" in t;
+async function sharedTour(gh, ctx) {
+  const read = (file) => gh.text(contentsPath(ctx.repo, file, ctx.head));
+  const tours = await branchTours(read, ctx.headRef, { repo: ctx.repo, number: ctx.pr });
+  const found = tours.all[0];
+  if (!found) return tours.passedOver.find((p) => p.kind !== "other");
+  const by = found.sharedBy ?? (ctx.author || void 0);
+  const behind = await behindBy(gh, ctx, writtenFor(found));
+  return { steps: stepCount(found), ...by ? { by } : {}, ...behind ? { behind } : {} };
+}
+var MAX_COMMITS_READ = 20;
+var commitsBehind = (count2) => ({ count: count2, rewritten: false });
+async function behindBy(gh, ctx, commit) {
+  if (!commit || ctx.head.startsWith(commit)) return void 0;
+  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
+  if (!cmp) return { count: 0, rewritten: false, unknown: true };
+  if (cmp.status === "diverged" || cmp.status === "behind") return { count: 0, rewritten: true };
+  const ahead = cmp.ahead_by;
+  if (typeof ahead !== "number" || ahead < 1) return void 0;
+  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f) => isOwnFile(String(f?.filename)))) return void 0;
+  const commits = Array.isArray(cmp.commits) ? cmp.commits : [];
+  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return commitsBehind(ahead);
+  let n = 0;
+  for (const c of commits) {
+    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files;
+    if (!Array.isArray(files) || !files.length || files.some((f) => !isOwnFile(String(f?.filename)))) n++;
+  }
+  return n ? commitsBehind(n) : void 0;
+}
+
+// cli/pr-tour/body.ts
+var MARKER = "<!-- code-notes-pr-tour -->";
+var BADGE_TEXT = "Tour this PR in VS Code";
+var OPEN_TEXT = "Open in VS Code";
+var NO_TOUR = "Opens this PR in VS Code · no tour yet";
+var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
+function commentBody(p) {
+  const lines = p.small ? smallLines(p) : tourLines(p);
+  return `${lines.join("\n")}
+
+${MARKER}
+`;
+}
+function smallLines(p) {
+  const open = `[${OPEN_TEXT}](${prOpenUrl(p.link, p.openPage)})`;
+  return [[open, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")];
+}
+function tourLines(p) {
+  const badge = `[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${prOpenUrl(p.link, p.openPage)})`;
+  return [badge, statusLine(p.tour), ...p.journeys.length ? [journeysLine(p)] : []];
+}
+var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`;
+function statusLine(tour) {
+  if (!tour) return NO_TOUR;
+  if (isProblem(tour)) return problemLine(tour);
+  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ""}`, count(tour.steps, "step"), behindText(tour.behind)];
+  return parts.filter(Boolean).join(" · ");
+}
+function problemLine(t) {
+  if (t.kind === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
+  return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
+}
+var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+function journeyLink(p, j) {
+  const file = j.file.split("/").map(encodeURIComponent).join("/");
+  const lines = j.range.end > j.range.start ? `L${j.range.start}-L${j.range.end}` : `L${j.range.start}`;
+  return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`;
+}
+function plain(title, max = 80) {
+  const one = title.replace(/\s+/g, " ").trim();
+  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one;
+  return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
+}
+
+// src/core/prDiffMap.ts
+var HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+function hunkOf(m) {
+  const count2 = (c) => c === void 0 ? 1 : +c;
+  return { oldStart: +m[1], oldCount: count2(m[2]), newStart: +m[3], newCount: count2(m[4]) };
+}
+function hunksOf(patch) {
+  const out = [];
+  for (const line2 of patch.split("\n")) {
+    const m = HUNK.exec(line2);
+    if (m) out.push({ ...hunkOf(m), lines: [] });
+    else out.at(-1)?.lines.push(line2);
+  }
+  return out;
+}
+
+// src/core/prSize.ts
+var TINY_CODE_LINES = 20;
+var DOC_EXT = /\.(md|mdx|markdown|txt|rst|adoc)$/i;
+var DOC_NAME = /(^|\/)(LICENSE|LICENCE|NOTICE|AUTHORS|CODEOWNERS|CHANGELOG)(\.[^/]*)?$/i;
+var DOC_DIR = /^(docs?|documentation)\//i;
+var isDocFile = (path) => DOC_EXT.test(path) || DOC_NAME.test(path) || DOC_DIR.test(path);
+function changeSize(files) {
+  const code = files.filter((f) => !isDocFile(f.path));
+  const codeLines = code.reduce((n, f) => n + f.added + f.removed, 0);
+  const docsOnly = files.length > 0 && code.length === 0;
+  return { codeLines, docsOnly, small: docsOnly || codeLines < TINY_CODE_LINES };
+}
+
+// cli/understanding/changeFiles.ts
+var own = isOwnFile;
+
+// cli/pr-tour/changes.ts
+async function pullChanges(gh, ctx) {
+  return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`));
+}
+function changesOf(all) {
+  const pull = all.filter((f) => !own(f.filename));
+  const files = [];
+  for (const f of pull) {
+    if (f.status === "added" || typeof f.patch !== "string") continue;
+    const weights = changedWeights(f.patch);
+    if (!weights.size) continue;
+    files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights });
+  }
+  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
+  const size = changeSize(sizes);
+  const total = sizes.reduce((n, f) => n + f.added + f.removed, 0);
+  return { files, total, size };
+}
+function changedWeights(patch) {
+  const weights = /* @__PURE__ */ new Map();
+  const add2 = (line2) => weights.set(line2, (weights.get(line2) ?? 0) + 1);
+  for (const hunk of hunksOf(patch)) {
+    let old = hunk.oldStart + (hunk.oldCount === 0 ? 1 : 0);
+    for (const line2 of hunk.lines) {
+      if (line2.startsWith("-")) add2(old++);
+      else if (line2.startsWith("+")) add2(Math.max(1, old - 1));
+      else if (line2.startsWith(" ")) old++;
+    }
+  }
+  return weights;
+}
+var sortedLines = (weights) => [...weights.keys()].sort((a, b) => a - b);
+function toRanges(sorted) {
+  const ranges = [];
+  for (const n of sorted) {
+    const last = ranges.at(-1);
+    if (last && n <= last.end + 1) last.end = Math.max(last.end, n);
+    else ranges.push({ start: n, end: n });
+  }
+  return ranges;
+}
+
+// cli/pr-tour/comment.ts
+async function upsertComment(gh, ctx, body) {
+  const issue = `/repos/${ctx.repo}/issues`;
+  const comments = await gh.all(`${issue}/${ctx.pr}/comments`);
+  const mine = comments.find((c) => typeof c?.body === "string" && c.body.includes(MARKER));
+  if (!mine) {
+    await gh.call("POST", `${issue}/${ctx.pr}/comments`, { body });
+    return "created";
+  }
+  if (mine.body === body) return "unchanged";
+  await gh.call("PATCH", `${issue}/comments/${mine.id}`, { body });
+  return "updated";
+}
+
+// cli/pr-tour/env.ts
+import fs from "node:fs";
+
+// src/core/prTourRecipe.ts
+var releaseTag = (version) => `v${version}`;
+
+// cli/pr-tour/env.ts
+var DEFAULT_JOURNEYS_FOLDER = "journeys";
+var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
+var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
+var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
+var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
+function isFolderInside(folder) {
+  return folder.split("/").every((part) => /^[\w.-]+$/.test(part) && part !== "." && part !== "..");
+}
+function readContext(env, version) {
+  const token = env.GITHUB_TOKEN;
+  if (!token) return fail("GITHUB_TOKEN is not set (the action passes its token input)");
+  const repo = env.GITHUB_REPOSITORY ?? "";
+  if (!validRepo(repo)) return fail("GITHUB_REPOSITORY is not set to owner/name");
+  const ev = readEvent(env.GITHUB_EVENT_PATH);
+  if (typeof ev === "string") return fail(ev);
+  const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
+  if (!isFolderInside(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
+  const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE;
+  const openPage = validOpenPage(page);
+  if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`);
+  const web = webOf(env.GITHUB_SERVER_URL);
+  if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
+  const base = {
+    repo,
+    host: web.host,
+    web: web.origin,
+    api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
+    token,
+    journeysFolder: folder,
+    actionRef: actionRef(env, version),
+    openPage
+  };
+  return "branch" in ev ? { kind: "push", branch: ev.branch, base } : contextFromPull(base, ev.pull);
+}
+function contextFromPull(base, pull) {
+  const part = pullPart(pull);
+  return typeof part === "string" ? fail(part) : { kind: "pr", ctx: { ...base, ...part } };
+}
+function actionRef(env, version) {
+  const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || "").replace(/^refs\/(?:heads|tags)\//, "");
+  return REF.test(ref) ? ref : releaseTag(version);
+}
+function readEvent(file) {
+  if (!file) return "GITHUB_EVENT_PATH is not set: run it in a GitHub workflow";
+  let ev;
+  try {
+    ev = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    return `can't read the event file: ${e.message}`;
+  }
+  if (ev?.pull_request) return { pull: ev.pull_request };
+  const ref = typeof ev?.ref === "string" ? ev.ref : "";
+  if (ref.startsWith("refs/heads/") && ref.length > "refs/heads/".length) return { branch: ref.slice("refs/heads/".length) };
+  return "not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push";
+}
+function pullPart(p) {
+  const part = {
+    pr: Number(p?.number),
+    head: String(p?.head?.sha ?? ""),
+    headRef: String(p?.head?.ref ?? ""),
+    baseRef: String(p?.base?.ref ?? ""),
+    baseSha: String(p?.base?.sha ?? ""),
+    author: String(p?.user?.login ?? "")
+  };
+  if (!Number.isInteger(part.pr) || part.pr < 1) return "the event has no pull request number";
+  if (!isCommitSha(part.head) || !isCommitSha(part.baseSha)) return "the event has no head or base commit";
+  return part;
+}
+function webOf(server) {
+  try {
+    const u = new URL(server || "https://github.com");
+    return { host: u.host.toLowerCase(), origin: u.origin };
+  } catch {
+    return void 0;
+  }
+}
+var fail = (why) => ({ kind: "error", why });
 
 // cli/pr-tour/journeys.ts
 var MAX_JOURNEYS = 50;

@@ -24,6 +24,10 @@ var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
 var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
 var OWN_FILES = [".gitattributes", ".ignore"];
 var OWN_CLI_NAME = "understanding.mjs";
+function slugOf(branch) {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
+}
+var checkFileOf = (branch) => `${CHECK_DIR}/${slugOf(branch)}.json`;
 function isOwnFile(file) {
   return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
 }
@@ -580,10 +584,7 @@ function nearestChanged(diff, file, line3) {
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path3 from "node:path";
-function slugOf(branch) {
-  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
-}
-var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
+var fileFor = checkFileOf;
 var cachedFor = (branch) => `${CACHE}/${slugOf(branch)}.json`;
 function conflictSides(text) {
   const lines = String(text).split("\n");

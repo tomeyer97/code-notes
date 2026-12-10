@@ -24,6 +24,16 @@ export const OWN_CLI_NAME = 'understanding.mjs'
 /** The folders a pull request's tour is kept in: a push that changes one brings the PR comment up to date. */
 export const TOUR_FOLDERS = [SHARED_TOURS_DIR, CHECK_DIR] as const
 
+/** A branch's name as a file name, the one rule for every per-branch file: `feat/discount-codes` -> `feat-discount-codes`. */
+export function slugOf(branch: string): string {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'branch'
+}
+
+/** A branch's check file, relative to the repository. */
+export const checkFileOf = (branch: string): string => `${CHECK_DIR}/${slugOf(branch)}.json`
+/** A branch's shared tour, relative to the repository. */
+export const sharedTourOf = (branch: string): string => `${SHARED_TOURS_DIR}/${slugOf(branch)}.json`
+
 /** Whether `file` (relative to the repository, `/`-separated) is one of Code Journeys' own. */
 export function isOwnFile(file: string): boolean {
   return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`))

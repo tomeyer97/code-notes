@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import { createRequire } from 'node:module'
 import { BASE, fakePrApi, HEAD, OLD, prEnv, prTourCli, runComment } from './helpers/prTour.mjs'
-import { JOURNEYS, PR_FILES, SMALL_FILES, tour } from './helpers/prTourRepo.mjs'
+import { JOURNEYS, PR_FILES, sharedTour, SMALL_FILES, tour } from './helpers/prTourRepo.mjs'
 
 const require = createRequire(import.meta.url)
 const { expectGolden } = require('../../out/test/golden.js')
@@ -28,8 +28,8 @@ test('golden: the PR tour comment', async () => {
   expectGolden('pr-tour', 'no-tour-with-journeys', await commentFor())
   const check = { version: 1, branch: 'feat/refunds', head: HEAD, questions: [], journey: tour(6) }
   expectGolden('pr-tour', 'check-file-tour', await commentFor({ 'understanding/feat-refunds.json': JSON.stringify(check) }))
-  expectGolden('pr-tour', 'tour-older-commit', await commentFor(tourFile({ ...tour(4, OLD), pr: { sharedBy: 'Bob Martins' } }), { ahead: { [OLD]: 3 } }))
+  expectGolden('pr-tour', 'tour-older-commit', await commentFor(tourFile(sharedTour(4, OLD, { sharedBy: 'Bob Martins' })), { ahead: { [OLD]: 3 } }))
   expectGolden('pr-tour', 'tour-unreadable', await commentFor({ '.code-notes/tours/feat-refunds.json': '{\n  "steps": [],\n}' }))
   expectGolden('pr-tour', 'small-no-tour', await commentFor({}, { prFiles: SMALL_FILES }))
-  expectGolden('pr-tour', 'small-with-tour', await commentFor(tourFile(tour(2, HEAD)), { prFiles: SMALL_FILES }))
+  expectGolden('pr-tour', 'small-with-tour', await commentFor(tourFile(sharedTour(2, HEAD)), { prFiles: SMALL_FILES }))
 })

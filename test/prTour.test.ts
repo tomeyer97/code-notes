@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
-import { agentOf, behindLine, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
+import { agentOf, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
 import { checkSchema, type SchemaFiles } from '../src/core/format/schemaCheck'
 import { HEAD, REF, tourOn } from './helpers/prTours'
 
@@ -54,10 +54,11 @@ test('where tours are: shared on the branch by its slug; personal in the notes f
   assert.equal(personalTourPath('notes', { ...REF, host: 'git.example.com:8443' }), 'notes/pr-tours/git.example.com_8443/octo/hello/7.json')
 })
 
-test('behind: "Written for <short sha> · N commits behind", or rewritten by a force-push', () => {
-  assert.equal(behindLine(HEAD, { count: 3, rewritten: false }), 'Written for aaaaaaa · 3 commits behind')
-  assert.equal(behindLine('1234567890abcdef', { count: 1, rewritten: false }), 'Written for 1234567 · 1 commit behind')
-  assert.equal(behindLine(HEAD, { count: 0, rewritten: true }), 'Written for aaaaaaa, which was rewritten (force-push)')
+test('behind, one wording for the panel and the PR comment: N commits, before a force-push, or "earlier"', () => {
+  assert.equal(behindText({ count: 3, rewritten: false }), '3 commits behind')
+  assert.equal(behindText({ count: 1, rewritten: false }), '1 commit behind')
+  assert.equal(behindText({ count: 0, rewritten: true }), 'written before a force-push')
+  assert.equal(behindText({ count: 0, rewritten: false, unknown: true }), 'written for an earlier commit')
   assert.equal(behindText({ count: 0, rewritten: false }), '', 'current: nothing to say')
 })
 
@@ -69,7 +70,7 @@ test('byline: plain words, never a model code name; personal "Written with Claud
   assert.equal(tourByline({ source: 'personal', model: 'sonnet', head: HEAD }), 'Written with Claude for aaaaaaa')
   assert.equal(tourByline({ source: 'personal', head: HEAD, behind: { count: 2, rewritten: false } }), 'Written for aaaaaaa · 2 commits behind')
   assert.equal(tourByline({ source: 'shared', by: 'Ann', model: 'opus', head: HEAD, behind: { count: 0, rewritten: true } }),
-    'Shared by Ann · written with Claude · for aaaaaaa · rewritten (force-push)')
+    'Shared by Ann · written with Claude · for aaaaaaa · written before a force-push')
   assert.equal(tourByline({ source: 'check' }), 'Shared on the pull request')
 })
 
@@ -96,6 +97,9 @@ test('withPr replaces any pr the tour had', () => {
 test('sharedBy: read from the tour\'s pr, kept when the pr is set again', () => {
   const ref = { host: 'github.com', repo: 'octo/hello', number: 7, head: 'a'.repeat(40) }
   assert.equal(sharedByOf({ pr: { ...ref, sharedBy: ' ann ' } }), 'ann')
+  assert.equal(sharedByOf({ pr: { sharedBy: '  Bob\n Martins ' } }), 'Bob Martins', 'on one line')
+  assert.equal(sharedByOf({ pr: { sharedBy: '@bob' } }), 'bob', 'named, never mentioned')
+  for (const bad of [undefined, '', '  ', '@', 42, { name: 'x' }]) assert.equal(sharedByOf({ pr: { sharedBy: bad } }), undefined)
   assert.equal(sharedByOf({ pr: ref }), undefined)
   assert.deepEqual(withPr({ pr: { ...ref, sharedBy: 'ann' } }, { ...ref, head: 'b'.repeat(40) }).pr, { ...ref, head: 'b'.repeat(40), sharedBy: 'ann' })
 })

@@ -114,8 +114,8 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    to 20), "written before a force-push" (its commit is not in the head's history), or "written for an earlier
    commit" (GitHub can't compare). Current: nothing more. No bare commit hash. The job doesn't run on every push (When
    it runs), so the count is as of the tour's last change; VS Code shows the live state. A tour file that is there but
-   can't be used says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it
-   needs a newer Code Journeys". Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
+   can't be used (checked as VS Code checks it) says so: "The tour in `<file>` (line N) can't be read: fix or delete
+   it", or "… is format vN: it needs a newer Code Journeys"; another pull request's tour is no tour. Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
    tour.
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
@@ -272,7 +272,8 @@ In VS Code the pull request's thing is a **tour** wherever the reviewer meets it
 the panel's words); "journey" stays for the repository's saved walkthroughs.
 
 Once the new window has shown everything, the tours of the pull request it was opened for are looked for
-(`src/prs/tourLookup.ts`); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
+(`src/prs/tourLookup.ts`; (a) and (b), and how a tour file is checked, are `src/core/prTourLookup.ts`'s, which the
+PR comment's Action reads too, so the comment and the panel never disagree about a tour); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
 
 1. **In the PR**: (a) the understanding check file of the head branch, `understanding/<branch-slug>.json`, its
    `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch, **when its
@@ -288,11 +289,11 @@ and in the sidebar: "Author's tour needs a newer Code Journeys · Update"), a fi
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
-rewritten (force-push)" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
+written before a force-push" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
 it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
 one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
-history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one is copied
+history it says "written before a force-push", not a count (the PR comment's words too: `behindText`). Its links: **Refresh** (any tour; a shared one is copied
 first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
 author's tour until the author shares a newer one), **Write my own** (a shared one, while you have no tour of your
 own), the other tour. The status item says "3/7 · behind" too (the panel is often closed): both read the one

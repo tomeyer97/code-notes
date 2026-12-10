@@ -39,5 +39,10 @@ export const SMALL_FILES = [{ filename: 'README.md', status: 'modified', additio
 
 /** A tour of `steps` steps, written for `commit` (none: it doesn't say). */
 export function tour(steps, commit) {
-  return { version: 2, title: 'Refunds, end to end', ...(commit ? { commit } : {}), nodes: [{ id: 'a', label: 'API' }], steps: Array.from({ length: steps }, (_, i) => ({ title: `Step ${i + 1}`, file: 'api/orders.js', range: { start: 1, end: 2 } })) }
+  return { version: 2, title: 'Refunds, end to end', ...(commit ? { commit } : {}), nodes: [{ id: 'a', label: 'API' }], steps: Array.from({ length: steps }, (_, i) => ({ title: `Step ${i + 1}`, node: 'a', file: 'api/orders.js', range: { start: 1, end: 2 } })) }
+}
+
+/** A shared tour of pull request 5 of o/shop (its `pr`), `steps` steps written for `head`; `pr` adds to its pr field. */
+export function sharedTour(steps, head, pr = {}) {
+  return { ...tour(steps), pr: { host: 'github.com', repo: 'o/shop', number: 5, head, ...pr } }
 }
