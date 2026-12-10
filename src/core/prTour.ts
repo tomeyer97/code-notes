@@ -2,13 +2,13 @@
 // plus `"pr": {host, repo, number, head}`, the pull request and the commit it was written for. Where such a tour is
 // kept, how it is read and checked, and the few words and rules about it. No vscode here (unit-tested).
 import { FORMAT_VERSION, readJourney } from './format/journeyModel'
+import { SHARED_TOURS_DIR } from './ownFiles'
 import { isCommitSha, shortSha, validLinkValue, validRepo } from './prLink'
 
 /** The pull request a tour is of, and the head commit it was written for. */
 export interface PrRef { host: string; repo: string; number: number; head: string }
 
-/** Shared tours, committed on the pull request's branch: `<this>/<branch-slug>.json` (docs/journey-format.md). */
-export const SHARED_TOURS_DIR = '.code-notes/tours'
+export { SHARED_TOURS_DIR }
 /** Personal tours, inside the notes folder (never committed: the folder has its own .gitignore). */
 export const PERSONAL_TOURS_DIR = 'pr-tours'
 

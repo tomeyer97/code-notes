@@ -1,5 +1,5 @@
 // Which changed files count: never the check's own files, nor an `exempt` glob; documentation files.
-import { DIR, SKILL_DIR } from './constants'
+import { isOwnFile } from '../../src/core/ownFiles'
 
 /** A glob as a RegExp: `**` any path, `*` and `?` within a name; a pattern without "/" matches the name in any folder. */
 export function globRe(glob: string): RegExp {
@@ -18,10 +18,10 @@ export function globRe(glob: string): RegExp {
 export const isDoc = (file: string): boolean => /\.(md|mdx|markdown|rst|adoc|txt)$/i.test(file) || /(^|\/)docs?\//i.test(file)
 
 /**
- * Files that never count: the check itself, Code Journeys' notes, what `init` writes for them (its lines, the skill) and
- * a committed copy of this CLI (tools/understanding.mjs: the docs suggest one for CI).
+ * Files that never count: Code Journeys' own (src/core/ownFiles.ts): the check itself, the notes, what `init` writes for
+ * them (its lines, the skill) and a committed copy of this CLI.
  */
-export const own = (file: string): boolean => file.startsWith(`${DIR}/`) || file.startsWith('.code-notes/') || file === '.gitattributes' || file === '.ignore' || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file)
+export const own = isOwnFile
 /** Whether a changed file counts: not the check itself, not one of the config's `exempt` globs (none by default). */
 export function counted(file: string, exempt: string[] = []): boolean {
   return !own(file) && !exempt.some((g) => globRe(g).test(file))

@@ -178,16 +178,31 @@ function jsonErrorLineCol(message, text) {
 }
 var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
 
+// src/core/ownFiles.ts
+var CHECK_DIR = "understanding";
+var NOTES_DIR = ".code-notes";
+var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
+var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
+var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
+var OWN_FILES = [".gitattributes", ".ignore"];
+var OWN_CLI_NAME = "understanding.mjs";
+function isOwnFile(file) {
+  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
+}
+var OWN_EXCLUDES = [
+  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
+  `:(exclude,glob)**/${OWN_CLI_NAME}`
+];
+
+// cli/understanding/changeFiles.ts
+var own = isOwnFile;
+
 // cli/understanding/constants.ts
-var DIR = "understanding";
+var DIR = CHECK_DIR;
 var REPO_URL = "https://github.com/tomeyer97/code-notes";
 var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
 var CI_URL = `${DOCS_URL}#in-ci`;
 var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
-var SKILL_DIR = ".claude/skills/understanding-check";
-
-// cli/understanding/changeFiles.ts
-var own = (file) => file.startsWith(`${DIR}/`) || file.startsWith(".code-notes/") || file === ".gitattributes" || file === ".ignore" || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file);
 
 // cli/understanding/checkFile.ts
 function slugOf(branch) {
@@ -399,6 +414,11 @@ async function upsertComment(gh, ctx, body) {
 
 // cli/pr-tour/env.ts
 import fs from "node:fs";
+
+// src/core/prTourRecipe.ts
+var releaseTag = (version) => `v${version}`;
+
+// cli/pr-tour/env.ts
 var DEFAULT_JOURNEYS_FOLDER = "journeys";
 var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
 var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
@@ -439,7 +459,7 @@ function contextFromPull(base, pull) {
 }
 function actionRef(env, version) {
   const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || "").replace(/^refs\/(?:heads|tags)\//, "");
-  return REF.test(ref) ? ref : `v${version}`;
+  return REF.test(ref) ? ref : releaseTag(version);
 }
 function readEvent(file) {
   if (!file) return "GITHUB_EVENT_PATH is not set: run it in a GitHub workflow";

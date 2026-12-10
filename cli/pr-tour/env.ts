@@ -4,6 +4,7 @@
 // the open one of the pushed branch, which the caller looks up (main.ts, pullOfPush) and passes to contextFromPull.
 import fs from 'node:fs'
 import { isCommitSha, OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
+import { releaseTag } from '../../src/core/prTourRecipe'
 
 /** The pull request and where to reach GitHub: everything the comment needs. */
 export interface PrContext {
@@ -99,7 +100,7 @@ export function contextFromPull(base: ContextBase, pull: unknown): Resolved {
  */
 export function actionRef(env: NodeJS.ProcessEnv, version: string): string {
   const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || '').replace(/^refs\/(?:heads|tags)\//, '')
-  return REF.test(ref) ? ref : `v${version}`
+  return REF.test(ref) ? ref : releaseTag(version)
 }
 
 /** The event file's pull request, or the branch a push went to, or why neither can be read. */

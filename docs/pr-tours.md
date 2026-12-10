@@ -331,7 +331,8 @@ Write runs the journey writer (Claude Code with the code-journey skill) with the
 change's size (up to 12 from 300 changed lines), the changed code and the code it depends on, every changed hunk on a
 step (a tour never skips part of the change; edited docs get a step too; a change too big for its steps names the
 files no step shows in the last step's "Not covered: …" line), the change being
-`git diff <merge base>...<head> -- . ':(exclude).code-notes'` (no step on a shared tour) with the base branch fetched in
+`git diff <merge base>...<head> -- . ':(exclude)understanding' ':(exclude).code-notes' …` (Code Journeys' own files left
+out, as the comment leaves them out: `src/core/ownFiles.ts`; no step on a shared tour) with the base branch fetched in
 the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
 the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for

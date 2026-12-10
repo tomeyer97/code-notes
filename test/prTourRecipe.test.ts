@@ -7,6 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
 import { ACTION, LINK_AUTHORITY, OPEN_PAGE, REPO } from '../src/core/prLink'
+import { isOwnFile, TOUR_FOLDERS } from '../src/core/ownFiles'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
 
 const ROOT = path.join(__dirname, '../..')
@@ -100,4 +101,10 @@ test('the files `action@v<version>` needs are committed at this version: action.
   }
   assert.match(prTourWorkflow(version), new RegExp(`action@v${version.replace(/\./g, '\\.')}\n`))
   assert.ok(read('CONTRIBUTING.md').includes('action/action.yml'), 'CONTRIBUTING.md says what a release tag must hold')
+})
+
+test('the workflow\'s push paths are the folders a tour is kept in, and those are Code Journeys\' own files', () => {
+  const paths = /^ {4}paths: \[(.*)\]$/m.exec(prTourWorkflow(version))?.[1]
+  assert.equal(paths, TOUR_FOLDERS.map((d) => `'${d}/**'`).join(', '))
+  for (const d of TOUR_FOLDERS) assert.ok(isOwnFile(`${d}/x.json`), d)
 })
