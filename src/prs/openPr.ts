@@ -10,12 +10,11 @@ import { brokenLinkMessage, failureMessage, prLabel, PrFailure } from '../core/p
 import { DEFAULT_HOST, parsePrLink, type PrLink } from '../core/prLink'
 import { folderName } from '../notes/notesFolder'
 import { log, stored } from '../platform/host'
-import { gitOut } from '../platform/git'
 import { fireAndForget, showError } from '../platform/run'
 import { STATE } from '../platform/state'
 import { worktreeName } from '../platform/prWorktreeFolder'
 import { askForClone } from './askClone'
-import { inspectClone } from './cloneGit'
+import { checkedOut, inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
 import { isOpenHere, openFolders } from './openFolders'
@@ -124,7 +123,7 @@ async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<
  *  instead of a review worktree (a detached copy, where a fix would land on no branch). True: done (opened there, or
  *  cancelled); false: on to the review worktree. */
 async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
-  if (!l.branch || (await gitOut(clone, ['branch', '--show-current'])) !== l.branch) return false
+  if (!l.branch || !(await checkedOut(clone, l.branch))) return false
   const there = 'Open There', review = 'Review Worktree'
   const a = await vscode.window.showInformationMessage(`Your clone has ${l.branch} checked out.`, {
     modal: true, detail: `Open pull request #${l.pr} there, on your branch, or in a review worktree (a separate copy at its head)?`,

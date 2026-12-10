@@ -1,9 +1,9 @@
 // What an agent is told to write a pull request's tour (src/core/prTourPrompt.ts), the step range by the change's size
-// (src/prs/tourGit.ts tourShape: the check's tourSize), and how the tour Claude wrote is judged (src/prs/stagedTour.ts).
+// (src/prs/tourShape.ts: the check's tourSize), and how the tour Claude wrote is judged (src/prs/stagedTour.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { copyPrompt, diffRange, writePrompt, type PrChange } from '../src/core/prTourPrompt'
-import { tourShape } from '../src/prs/tourGit'
+import { tourShape } from '../src/prs/tourShape'
 import { stepCountProblem, tourCheckProblems } from '../src/prs/stagedTour'
 import { HEAD, REF } from './helpers/prTours'
 

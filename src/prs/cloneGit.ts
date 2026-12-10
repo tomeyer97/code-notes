@@ -1,9 +1,9 @@
 // What git says about a folder that may be a clone: the clone's own folder (a linked worktree's main one) and its
-// remotes. No vscode here (unit-tested on temporary repositories).
+// remotes, and whether it has a branch checked out. No vscode here (unit-tested on temporary repositories).
 import * as fs from 'fs'
 import * as path from 'path'
 import { parseRemotes, type Remote } from '../core/gitRemote'
-import { gitTry, QUICK_GIT } from '../platform/git'
+import { gitOut, gitTry, QUICK_GIT } from '../platform/git'
 
 /** A clone as git sees it: its main working folder and its remotes. */
 export interface CloneInfo { root: string; remotes: Remote[] }
@@ -21,4 +21,10 @@ export async function inspectClone(dir: string): Promise<CloneInfo | undefined> 
   if (!common.ok || path.basename(common.out) !== '.git') return undefined
   const remotes = await gitTry(dir, ['remote', '-v'], QUICK_GIT)
   return { root: realPath(path.dirname(common.out)), remotes: remotes.ok ? parseRemotes(remotes.out) : [] }
+}
+
+/** The folder `dir` has `branch` checked out (and, when `head` is given, at that commit). */
+export async function checkedOut(dir: string, branch: string, head?: string): Promise<boolean> {
+  const [b, h] = await Promise.all([gitOut(dir, ['branch', '--show-current']), head === undefined ? undefined : gitOut(dir, ['rev-parse', 'HEAD'])])
+  return b === branch && (head === undefined || h === head)
 }

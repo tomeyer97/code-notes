@@ -2,9 +2,7 @@
 // the repository, and the change (the base branch fetched, where the change left it, its files and size). No vscode
 // here (unit-tested against temporary repositories).
 import { isDoc, own } from '../../cli/understanding/changeFiles'
-import { changeKind, tourSize } from '../../cli/understanding/size'
 import { parseRemotes, remoteFor } from '../core/gitRemote'
-import type { PrChange } from '../core/prTourPrompt'
 import type { ChangedFile } from '../core/prSize'
 import { parseHunks, type Hunk } from '../core/prDiffMap'
 import { gitOut, gitTry, NETWORK_GIT } from '../platform/git'
@@ -92,17 +90,11 @@ export function parseNumstat(out: string): ChangedFile[] {
   })
 }
 
-/** From this many changed lines a pull request's tour may take up to BIG_STEPS steps (still every file in a step, or
- *  named in the last step's "Not covered" line). */
-export const BIG_CHANGE_LINES = 300
-const BIG_STEPS = 12
-
-/** The tour's kind and step range for the change (the check's tourSize): 2-3 small, up to 6-10 large, 6-12 big. */
-export function tourShape(d: Pick<PrDiff, 'added' | 'removed' | 'docsOnly'>): Pick<PrChange, 'kind' | 'steps'> {
-  const kind = changeKind(d)
-  const lines = d.added + d.removed
-  const [lo, hi] = tourSize(kind, lines)
-  return { kind, steps: [lo, kind === 'code' && lines >= BIG_CHANGE_LINES ? BIG_STEPS : hi] }
+/** The commit of the first ref `git ls-remote <args>` lists (a remote's name or a URL, then the refs); undefined when
+ *  it lists none or git fails. */
+export async function lsRemoteSha(cwd: string, args: string[]): Promise<string | undefined> {
+  const r = await gitTry(cwd, ['ls-remote', ...args], NETWORK_GIT)
+  return (r.ok && r.out.split(/\s+/)[0]) || undefined
 }
 
 /**
@@ -110,8 +102,7 @@ export function tourShape(d: Pick<PrDiff, 'added' | 'removed' | 'docsOnly'>): Pi
  * request's head). A fork's branch is not there, or a branch of the same name is at another commit.
  */
 export async function branchIsHere(wt: string, remote: string, branch: string, heads: string[]): Promise<boolean> {
-  const r = await gitTry(wt, ['ls-remote', '--heads', remote, `refs/heads/${branch}`], NETWORK_GIT)
-  const sha = r.ok ? r.out.split(/\s+/)[0] : ''
+  const sha = await lsRemoteSha(wt, ['--heads', remote, `refs/heads/${branch}`])
   return !!sha && heads.includes(sha)
 }
 

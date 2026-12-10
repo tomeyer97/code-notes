@@ -26,7 +26,7 @@ import { openExtensionPage, PrPage, type PageResult } from './prPage'
 import { openChanges } from './diffView'
 import { notInTourLine, refreshed, uncoveredBy } from './refreshTour'
 import { mayShare, shareFlow } from './shareFlow'
-import { otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
+import { otherLabel, sinceWritten, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { diffHunks, headOf } from './tourGit'
 import { otherTour, passedOverLine, tourHash, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
 
@@ -127,10 +127,10 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   /** Steps whose lines new commits rewrote go where git says those lines went (not blank: "can't find these lines"). */
   private async reanchor(lj: LoadedJourney, found: FoundTour, head?: string): Promise<void> {
-    const written = found.pr?.head
+    const since = sinceWritten(found, head)
     const lost = lj.at.flatMap((a, i) => (a.stale ? [i + 1] : []))
-    if (!written || !head || written === head || !lost.length) return
-    const hunks = await diffHunks(this.worktree, written, head)
+    if (!since || !lost.length) return
+    const hunks = await diffHunks(this.worktree, since.from, since.to)
     for (const n of lost) {
       const hs = hunks?.get(fileOf(lj, n))
       if (!hs?.length) continue
@@ -190,9 +190,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   /** What the tour shown doesn't cover: the change from the commit it was written for to the worktree's head. */
   private async showMissed(): Promise<void> {
-    const written = this.shown?.pr?.head
-    const head = await headOf(this.worktree)
-    if (written && head && written !== head) await openChanges(this.worktree, written, head, this.ctx.prNumber)
+    const since = sinceWritten(this.shown, await headOf(this.worktree))
+    if (since) await openChanges(this.worktree, since.from, since.to, this.ctx.prNumber)
   }
 
   /** The changed files the tour leaves out, in one diff editor (from the merge base, or after a Refresh from the commit

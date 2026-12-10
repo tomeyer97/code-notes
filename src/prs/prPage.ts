@@ -16,8 +16,9 @@ import { githubSignedIn, signInToGitHub } from './github'
 import { pageOf } from './pageModel'
 import type { PrContext } from './prContext'
 import { removeThisWorktree } from './removeCommand'
-import { headOf, tourShape } from './tourGit'
+import { headOf } from './tourGit'
 import type { FoundTour, PassedOver } from './tourLookup'
+import { tourShape, UNKNOWN_CHANGE_STEPS } from './tourShape'
 import { writePrTour } from './writePrTour'
 
 /** A project's manifest and the folder its dependencies install into: the worktree has the one, not the other. */
@@ -25,9 +26,6 @@ const DEPS: [manifest: string, installed: string][] = [['package.json', 'node_mo
 
 /** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
 const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
-
-/** The tour's step range when git can't read the change (no base branch): a code change of any size. */
-const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
 
 /** What a page action leads to: a tour written (undefined: it can't be found to walk), the copied prompt's file to
  *  watch for the tour an agent writes, or back to the tour that was shown. */

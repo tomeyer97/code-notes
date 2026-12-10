@@ -8,12 +8,12 @@ import * as vscode from 'vscode'
 import { remoteRepo, type RemoteRepo } from '../core/gitRemote'
 import { failureMessage } from '../core/prFailure'
 import { DEFAULT_HOST, isCommitSha, prLinkQuery } from '../core/prLink'
-import { gitTry, NETWORK_GIT } from '../platform/git'
 import { inspectClone } from './cloneGit'
 import { openFolders } from './openFolders'
 import { showPrFailure } from './openPr'
 import { readPrInput, type PrAsked } from './openPrInput'
 import type { AskGitHub } from './prRecords'
+import { lsRemoteSha } from './tourGit'
 
 /** The open folder's repository (its origin first) and its clone, when it is one. */
 async function repoHere(): Promise<(RemoteRepo & { dir: string; remote: string }) | undefined> {
@@ -33,9 +33,8 @@ async function repoHere(): Promise<(RemoteRepo & { dir: string; remote: string }
 async function headFromGit(p: PrAsked, here: Awaited<ReturnType<typeof repoHere>>): Promise<string | undefined> {
   const same = here && here.host === p.host && here.repo.toLowerCase() === p.repo.toLowerCase()
   const [cwd, from] = same ? [here.dir, here.remote] : [path.resolve('/'), `https://${p.host}/${p.repo}.git`]
-  const r = await gitTry(cwd, ['ls-remote', from, `refs/pull/${p.pr}/head`], NETWORK_GIT)
-  const sha = r.ok ? r.out.split(/\s+/)[0] : ''
-  return isCommitSha(sha) ? sha : undefined
+  const sha = await lsRemoteSha(cwd, [from, `refs/pull/${p.pr}/head`])
+  return sha && isCommitSha(sha) ? sha : undefined
 }
 
 /** The command: asked, looked up, opened (`open`: the /pr link's query, as a link would hand it over). */

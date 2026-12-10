@@ -2,10 +2,11 @@
 // a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
+import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, lsRemoteSha, prDiff, remoteOf } from '../src/prs/tourGit'
+import { checkedOut } from '../src/prs/cloneGit'
 import { prRepos } from './helpers/prRepo'
 import { REF } from './helpers/prTours'
-import { standing } from '../src/prs/tourBar'
+import { sinceWritten, standing } from '../src/prs/tourBar'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -124,4 +125,37 @@ test('who shared a tour: the tour\'s own sharedBy, else who added the file (neve
     assert.match((await standing(r.clone, found)).by, new RegExp(`^Shared by ${adder}`))
     assert.match((await standing(r.clone, { ...found, sharedBy: 'ann' })).by, /^Shared by ann/)
   } finally { r.cleanup() }
+})
+
+test('lsRemoteSha: the commit of the first ref listed; none listed or no such remote: undefined', async () => {
+  const r = prRepos()
+  try {
+    const sha = r.pushPr(7, { 'a.js': 'a\n' })
+    assert.equal(await lsRemoteSha(r.clone, ['origin', 'refs/pull/7/head']), sha)
+    assert.equal(await lsRemoteSha(r.clone, ['origin', 'refs/pull/8/head']), undefined)
+    assert.equal(await lsRemoteSha(r.clone, ['no-such-remote', 'refs/pull/7/head']), undefined)
+  } finally { r.cleanup() }
+})
+
+test('checkedOut: the branch the folder has, and at which commit when asked', async () => {
+  const r = prRepos()
+  try {
+    r.inClone('checkout', '-q', '-b', 'feat/x')
+    const head = r.inClone('rev-parse', 'HEAD')
+    assert.equal(await checkedOut(r.clone, 'feat/x'), true)
+    assert.equal(await checkedOut(r.clone, 'feat/x', head), true)
+    assert.equal(await checkedOut(r.clone, 'feat/x', 'd'.repeat(40)), false, 'another commit')
+    assert.equal(await checkedOut(r.clone, 'main'), false)
+    r.inClone('checkout', '-q', '--detach')
+    assert.equal(await checkedOut(r.clone, 'feat/x'), false, 'detached')
+  } finally { r.cleanup() }
+})
+
+test('sinceWritten: from the commit the tour was written for to the head, only when the head moved on', () => {
+  const pr = { ...REF, head: 'a'.repeat(40) }
+  assert.deepEqual(sinceWritten({ pr }, 'b'.repeat(40)), { from: 'a'.repeat(40), to: 'b'.repeat(40) })
+  assert.equal(sinceWritten({ pr }, 'a'.repeat(40)), undefined)
+  assert.equal(sinceWritten({ pr }, undefined), undefined)
+  assert.equal(sinceWritten({}, 'b'.repeat(40)), undefined)
+  assert.equal(sinceWritten(undefined, 'b'.repeat(40)), undefined)
 })

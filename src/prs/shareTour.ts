@@ -15,6 +15,7 @@ import { SHARED_TOURS_DIR, sharedTourPath, withPr, type PrRef } from '../core/pr
 import { plural } from '../core/text'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { adoptTour } from '../check/sharedTour'
+import { checkedOut } from './cloneGit'
 
 export const SHARE_COMMIT = 'Add a tour of this change'
 /** The .gitattributes line that marks shared tours generated: collapsed in GitHub's diff, left out of language stats. */
@@ -130,8 +131,7 @@ export async function ownCheckout(wt: string, branch: string, head: string): Pro
   if (!common.ok || path.basename(common.out) !== '.git') return undefined
   const clone = path.dirname(common.out)
   if (path.resolve(clone) === path.resolve(wt)) return undefined
-  const [b, h] = await Promise.all([gitTry(clone, ['branch', '--show-current']), gitTry(clone, ['rev-parse', 'HEAD'])])
-  return b.ok && h.ok && b.out === branch && h.out === head ? clone : undefined
+  return (await checkedOut(clone, branch, head)) ? clone : undefined
 }
 
 /**
