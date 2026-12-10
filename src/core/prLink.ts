@@ -169,5 +169,19 @@ export function validOpenPage(url: string): string | undefined {
   return u.href
 }
 
-/** "#42 of owner/name": how messages name the pull request. */
-export const prName = (l: Pick<PrLink, 'pr' | 'repo'>) => `#${l.pr} of ${l.repo}`
+/** Whether a pull request's host is named wherever the pull request is: any host but github.com. A security rule: a
+ *  look-alike repository on a stranger's server must never read like the person's own. repoLabel, prLabel and the
+ *  open page's back link name it through this. */
+export const namesHost = (l: Pick<PrLink, 'host'>) => l.host !== DEFAULT_HOST
+
+/** "owner/name", or "git.example.com/owner/name" (namesHost). */
+export const repoLabel = (l: Pick<PrLink, 'repo' | 'host'>) => (namesHost(l) ? `${l.host}/${l.repo}` : l.repo)
+
+/** "#42 of owner/name", "#42 of git.example.com/owner/name": how messages and the open page name the pull request. */
+export const prLabel = (l: Pick<PrLink, 'pr' | 'repo' | 'host'>) => `#${l.pr} of ${repoLabel(l)}`
+
+/** The pull request's page on its forge. */
+export const prWebUrl = (l: Pick<PrLink, 'pr' | 'repo' | 'host'>) => `https://${l.host}/${l.repo}/pull/${l.pr}`
+
+/** Why a link can't be opened, as a clause: `its "pr" is invalid`. The extension's message and the open page's. */
+export const brokenLinkReason = (e: PrLinkError) => `its "${e.param}" is ${e.reason}`

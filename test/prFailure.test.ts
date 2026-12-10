@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { brokenLinkMessage, failureMessage, failureOfGit, prLabel, type PrFailureKind } from '../src/core/prFailure'
+import { brokenLinkReason, namesHost, prWebUrl, repoLabel } from '../src/core/prLink'
 
 const L = { pr: 42, repo: 'octo/hello', host: 'github.com' }
 
@@ -44,4 +45,13 @@ test('a host other than github.com is named wherever the pull request is (a look
   const other = { ...L, host: 'example.com' }
   assert.equal(prLabel(other), `#${L.pr} of example.com/${L.repo}`)
   assert.ok(failureMessage('network', other).startsWith(`Couldn't open pull request #${L.pr} of example.com/${L.repo}`))
+})
+
+test('one rule names the host (any but github.com): the label, the repository, a broken link\'s reason', () => {
+  const gh = { pr: 4, repo: 'o/n', host: 'github.com' }, other = { ...gh, host: 'git.example.com' }
+  assert.deepEqual([namesHost(gh), namesHost(other)], [false, true])
+  assert.deepEqual([repoLabel(gh), repoLabel(other)], ['o/n', 'git.example.com/o/n'])
+  assert.equal(failureMessage('prNotFound', other), 'Pull request #4 not found in git.example.com/o/n, or no access.')
+  assert.equal(prWebUrl(other), 'https://git.example.com/o/n/pull/4')
+  assert.equal(brokenLinkReason({ param: 'head', reason: 'missing' }), 'its "head" is missing')
 })

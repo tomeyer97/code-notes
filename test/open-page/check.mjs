@@ -15,7 +15,7 @@ import { launchChromium } from '../harness/page.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const require = createRequire(import.meta.url)
-const { parsePrLink, prLinkUri, prName } = require(path.join(ROOT, 'out/src/core/prLink.js'))
+const { parsePrLink, prLabel, prLinkUri } = require(path.join(ROOT, 'out/src/core/prLink.js'))
 const { PARITY_CASES } = require(path.join(ROOT, 'out/test/prLinkCases.js'))
 const OUT = process.argv[2] ? path.resolve(process.argv[2]) : ''
 if (OUT) fs.mkdirSync(OUT, { recursive: true })
@@ -77,7 +77,6 @@ const visible = (page, sel) => page.locator(sel).isVisible()
 
 /** The pull request's page, and how the page names it, for a link. */
 const prUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`
-const nameOf = (l) => `${prName(l)}${l.host === 'github.com' ? '' : ` from ${l.host}`}`
 const backText = (l) => `‹ Back to pull request #${l.pr}${l.host === 'github.com' ? '' : ` on ${l.host}`}`
 
 /** The links back to the pull request (top, and the line for a phone or no VS Code): there and right. */
@@ -99,8 +98,8 @@ async function goodLink(browser, base, width, scheme) {
     await page.waitForTimeout(300)
     if (JSON.stringify(opened) !== JSON.stringify([prLinkUri(want.link)])) fail(`${name}: opened ${JSON.stringify(opened)}, not exactly the link`)
     const title = await page.locator('h1').textContent()
-    if (title !== `Opening pull request ${nameOf(want.link)} in VS Code…`) fail(`${name}: heading "${title}"`)
-    if (!title.includes(' from git.example.com ')) fail(`${name}: the host is not named: "${title}"`)
+    if (title !== `Opening pull request ${prLabel(want.link)} in VS Code…`) fail(`${name}: heading "${title}"`)
+    if (!title.includes(' of git.example.com/')) fail(`${name}: the host is not named: "${title}"`)
     await checkBack(page, want.link, name)
     if (await visible(page, '#help')) fail(`${name}: the help shows before VS Code had its 2 s`)
     if (OUT) await page.screenshot({ path: path.join(OUT, `opening-${name}.png`), fullPage: true })
@@ -141,7 +140,7 @@ async function opened(browser, base) {
     await page.evaluate(() => window.dispatchEvent(new Event('blur')))
     await page.waitForTimeout(2300)
     const title = await page.locator('h1').textContent()
-    if (title !== `Opened pull request ${prName(l)} in VS Code`) fail(`opened: heading "${title}"`)
+    if (title !== `Opened pull request ${prLabel(l)} in VS Code`) fail(`opened: heading "${title}"`)
     await checkBack(page, l, 'opened')
     if (!(await visible(page, '#done')) || !(await page.locator('#done').textContent()).includes('You can close this tab.')) fail('opened: no "You can close this tab."')
     if (await visible(page, '#help')) fail('opened: the help shows although VS Code took the focus')
@@ -167,7 +166,7 @@ async function parity(browser, base) {
       } else {
         if (opened.length) fail(`"${q}": a bad link opened ${JSON.stringify(opened)}`)
         const why = await page.locator('#why').textContent()
-        if (!(await visible(page, '#why')) || why !== `Its "${want.error.param}" value is ${want.error.reason}. Use the link in the pull request again.`) fail(`"${q}": why "${why}"`)
+        if (!(await visible(page, '#why')) || why !== `Its "${want.error.param}" is ${want.error.reason}. Use the link in the pull request again.`) fail(`"${q}": why "${why}"`)
         if ((await page.locator('h1').textContent()) !== 'This link can\'t be opened') fail(`"${q}": heading`)
         if ((await visible(page, '#back')) || (await visible(page, '#elsewhere'))) fail(`"${q}": a bad link links back`)
       }

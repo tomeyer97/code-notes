@@ -151,8 +151,8 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   value: "This link can't be opened" and which value, no navigation.
 - **What the reader sees**: "‹ Back to pull request #N" (a link to the pull request, built from the checked values),
   then "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once. A host other than
-  github.com is named ("… from example.com", "‹ Back to pull request #N on example.com"), as VS Code's own question
-  names it. 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
+  github.com is named ("… #N of example.com/owner/name …", "‹ Back to pull request #N on example.com"), as the
+  extension's own messages name it (`src/core/prLink.ts` `namesHost`). 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
   pull request #N of owner/name in VS Code · You can close this tab." with a quiet **Didn't open?**; if it still has the
   focus (nothing took it), or gets it back without having lost it (a background tab), **Nothing happened?**: install
   Code Journeys or update it to 0.28 or later (older versions ignore the link; Marketplace, Open VSX), **Try again**,

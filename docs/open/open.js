@@ -61,45 +61,42 @@
   }
   var prLinkUri = (l) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`;
   var parsePrFragment = (hash) => parsePrLink(hash.replace(/^#/, ""));
-  var prName = (l) => `#${l.pr} of ${l.repo}`;
+  var namesHost = (l) => l.host !== DEFAULT_HOST;
+  var repoLabel = (l) => namesHost(l) ? `${l.host}/${l.repo}` : l.repo;
+  var prLabel = (l) => `#${l.pr} of ${repoLabel(l)}`;
+  var prWebUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`;
+  var brokenLinkReason = (e) => `its "${e.param}" is ${e.reason}`;
 
   // web/open/page.ts
   var HELP_AFTER_MS = 2e3;
   var el = (id) => document.getElementById(id);
   function broken(e) {
+    const why = brokenLinkReason(e);
     document.title = "Broken link · Code Journeys";
     el("title").textContent = "This link can't be opened";
-    el("why").textContent = `Its "${e.param}" value is ${e.reason}. Use the link in the pull request again.`;
+    el("why").textContent = `${why[0].toUpperCase()}${why.slice(1)}. Use the link in the pull request again.`;
     el("why").hidden = false;
   }
-  var prUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`;
   function linkBack(l) {
     const back = el("back");
-    back.href = prUrl(l);
-    back.textContent = `‹ Back to pull request #${l.pr}${l.host === DEFAULT_HOST ? "" : ` on ${l.host}`}`;
+    back.href = prWebUrl(l);
+    back.textContent = `‹ Back to pull request #${l.pr}${namesHost(l) ? ` on ${l.host}` : ""}`;
     back.hidden = false;
-    el("github").href = prUrl(l);
+    el("github").href = prWebUrl(l);
     el("elsewhere").hidden = false;
   }
-  function open() {
-    const r = parsePrFragment(location.hash);
-    if (!r.ok) return broken(r.error);
-    const l = r.link;
-    const target = prLinkUri(l);
-    const name = `${prName(l)}${l.host === DEFAULT_HOST ? "" : ` from ${l.host}`}`;
-    el("title").textContent = `Opening pull request ${name} in VS Code…`;
-    linkBack(l);
-    const go = () => {
-      location.href = target;
-    };
-    const showHelp = () => {
-      el("done").hidden = true;
-      el("help").hidden = false;
-    };
-    const showDone = () => {
-      el("title").textContent = `Opened pull request ${name} in VS Code`;
-      el("done").hidden = false;
-    };
+  function opening(l) {
+    el("title").textContent = `Opening pull request ${prLabel(l)} in VS Code…`;
+  }
+  function done(l) {
+    el("title").textContent = `Opened pull request ${prLabel(l)} in VS Code`;
+    el("done").hidden = false;
+  }
+  function help() {
+    el("done").hidden = true;
+    el("help").hidden = false;
+  }
+  function watchFocus(decide) {
     let left = false;
     window.addEventListener("blur", () => {
       left = true;
@@ -107,14 +104,24 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) left = true;
     });
-    el("again").addEventListener("click", go);
-    el("notopened").addEventListener("click", showHelp);
-    go();
     setTimeout(() => {
-      if (left) return showDone();
-      if (document.hasFocus()) return showHelp();
-      window.addEventListener("focus", () => left ? showDone() : showHelp(), { once: true });
+      if (left || document.hasFocus()) return decide(left);
+      window.addEventListener("focus", () => decide(left), { once: true });
     }, HELP_AFTER_MS);
+  }
+  function open() {
+    const r = parsePrFragment(location.hash);
+    if (!r.ok) return broken(r.error);
+    const l = r.link;
+    const go = () => {
+      location.href = prLinkUri(l);
+    };
+    opening(l);
+    linkBack(l);
+    el("again").addEventListener("click", go);
+    el("notopened").addEventListener("click", help);
+    go();
+    watchFocus((left) => left ? done(l) : help());
   }
   open();
   window.addEventListener("hashchange", () => location.reload());
