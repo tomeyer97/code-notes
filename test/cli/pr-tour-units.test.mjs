@@ -63,12 +63,12 @@ test('rankJourneys: a journey on a few incidental lines of a bigger change is no
   assert.deepEqual(cli.rankJourneys([item('j', [['s.js', 1, 1]]), item('k', [['s.js', 2, 99]])], big).map((p) => p.title), ['j'])
 })
 
-test('statusLine: who committed it (never an @-mention), how many steps, which commit, how far behind', () => {
+test('statusLine: who committed it (never an @-mention), how many steps, which commit; never how far behind', () => {
   const head = 'a1b2c3d4e5'
   assert.equal(cli.statusLine(undefined), cli.NO_TOUR)
   assert.equal(cli.NO_TOUR, 'Opens this PR in VS Code · no tour yet')
   assert.equal(cli.statusLine({ steps: 7, commit: head, by: 'ada' }), 'Tour by `ada` · 7 steps · for a1b2c3d')
-  assert.equal(cli.statusLine({ steps: 1, commit: head, behind: 3, by: 'ada' }), 'Tour by `ada` · 1 step · for a1b2c3d (3 commits behind)')
+  assert.equal(cli.statusLine({ steps: 1, commit: head, by: 'ada' }), 'Tour by `ada` · 1 step · for a1b2c3d')
   assert.equal(cli.statusLine({ steps: 2 }), 'Tour · 2 steps')
   assert.equal(cli.statusLine({ steps: 2, by: 'x`y' }), 'Tour by the author · 2 steps')
   assert.equal(cli.statusLine({ problem: 'unreadable', file: 't.json', line: 4 }), 'The tour in `t.json` (line 4) can\'t be read: fix or delete it')

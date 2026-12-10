@@ -6,7 +6,7 @@ import { checkRunText, commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
 import { upsertCheckRun } from './checkRun'
 import { upsertComment } from './comment'
-import { readContext, type PrContext } from './env'
+import { readContext, type PrContext, type Resolved } from './env'
 import { baseJourneys, rankJourneys } from './journeys'
 import { sharedTour } from './tour'
 import { VERSION } from './version'
@@ -18,7 +18,7 @@ const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment 
 docs/pr-tours.md)
 
   comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
-             or pull_request)
+             or pull_request; on push, for the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
 PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
@@ -33,7 +33,27 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line:
 }
 
 async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
-  const r = readContext(env, VERSION)
+  const read = readContext(env, VERSION)
+  let r: Resolved
+  if (read.ok === 'push') {
+    const push = read
+    // A push that changed a shared tour: the comment of the branch's open pull request, if it has one.
+    let pull: unknown
+    try {
+      pull = await pullOfPush(github(push.api, push.token), env.GITHUB_REPOSITORY ?? '', push.branch)
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
+      return EXIT.failed
+    }
+    if (!pull) {
+      print(`PR tour: no open pull request from ${push.branch}; nothing to update.`)
+      return EXIT.ok
+    }
+    r = push.complete(pull)
+  } else {
+    r = read
+  }
   if (!r.ok) {
     print(`✗ PR tour: ${r.why}`)
     return EXIT.failed
@@ -58,6 +78,13 @@ async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): P
     print(`::warning::PR tour: no check run (${why}); the comment is up to date.`)
   }
   return EXIT.ok
+}
+
+/** The open pull request whose head is `branch` of `repo` itself (a fork's branch is not pushed here), if any. */
+async function pullOfPush(gh: Github, repo: string, branch: string): Promise<unknown> {
+  const owner = repo.split('/')[0]
+  const pulls = await gh.find(`/repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=10`)
+  return Array.isArray(pulls) ? pulls.find((p: any) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo) : undefined
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()

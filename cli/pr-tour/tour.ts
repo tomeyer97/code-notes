@@ -1,10 +1,10 @@
 // The pull request's shared tour, as the extension looks it up (docs/pr-tours.md, Decision 4): the understanding check
 // file's `journey` first, then `.code-notes/tours/<branch-slug>.json`, both read at the head commit through the
-// contents API (nothing is checked out). How many steps, who committed it, the commit it was written for, how far
-// behind the head (commits that change only Code Notes' own files, such as the one that added the tour, don't count).
+// contents API (nothing is checked out). How many steps, who committed it, the commit it was written for. Not how far
+// behind the head it is: the workflow runs when the tour changes, not on every push, so a count would go stale (VS
+// Code shows the tour's freshness when it opens).
 // A tour file that is there but can't be read, or is in a newer format, is said so: it is not "no tour".
 import { VERSIONS } from '../../src/core/format/versions'
-import { own } from '../understanding/changeFiles'
 import { fileFor, slugOf } from '../understanding/checkFile'
 import { contentsPath, type Github } from './api'
 import type { PrContext } from './env'
@@ -18,8 +18,6 @@ export interface SharedTour {
   by?: string
   /** The commit it was written for, when it says. */
   commit?: string
-  /** Commits on the head since `commit`; null: an older head that can't be counted (a force push dropped it). */
-  behind?: number | null
 }
 
 /** A tour file that is there but not usable: unreadable (where, when known), or a newer format than this release's. */
@@ -45,8 +43,8 @@ export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour 
     found = t.ok ? tourIn(t.value, file) ?? { problem: 'unreadable', file } : t.missing ? undefined : { problem: 'unreadable', file, line: t.line }
   }
   if (!found || isProblem(found)) return found
-  const [by, behind] = await Promise.all([committer(gh, ctx, file), behindBy(gh, ctx, found.commit)])
-  return { ...found, ...(by ? { by } : {}), ...(behind === undefined ? {} : { behind }) }
+  const by = await committer(gh, ctx, file)
+  return { ...found, ...(by ? { by } : {}) }
 }
 
 /** A tour object's steps and commit (`fallback`: the check file's head, which its tour was written with). */
@@ -62,30 +60,6 @@ async function committer(gh: Github, ctx: PrContext, file: string): Promise<stri
   const list = await gh.find(`/repos/${ctx.repo}/commits?sha=${ctx.head}&path=${encodeURIComponent(file)}&per_page=1`)
   const login = Array.isArray(list) ? list[0]?.author?.login : undefined
   return typeof login === 'string' && login ? login : undefined
-}
-
-/** At most this many commits are looked at one by one; a tour further behind counts every commit. */
-export const MAX_COMMITS_READ = 20
-
-/**
- * How many commits the head is past `commit` that change more than Code Notes' own files (the tour, the check file):
- * undefined when none do (or it is the head, or unknown), null when uncountable (a force push dropped `commit`).
- */
-async function behindBy(gh: Github, ctx: PrContext, commit: string | undefined): Promise<number | null | undefined> {
-  if (!commit || ctx.head.startsWith(commit)) return undefined
-  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`)
-  const ahead = cmp?.ahead_by
-  if (typeof ahead !== 'number' || ahead < 1) return null
-  // The whole range changes only own files (the compare lists at most 300): nothing a tour walks moved.
-  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f: any) => own(String(f?.filename)))) return undefined
-  const commits: any[] = Array.isArray(cmp.commits) ? cmp.commits : []
-  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return ahead
-  let n = 0
-  for (const c of commits) {
-    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files
-    if (!Array.isArray(files) || !files.length || files.some((f: any) => !own(String(f?.filename)))) n++
-  }
-  return n || undefined
 }
 
 type Json = { ok: true; value: any } | { ok: false; missing: boolean; line?: number }

@@ -80,17 +80,21 @@ that walk the changed code. A small change (docs only, or under 20 code lines) g
 
 Setup: **Code Notes: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
 a `.gitattributes` line that collapses shared tours in Files changed. Merge both into the default branch: GitHub runs
-this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs on
-their next push. Or copy it:
+this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs when
+reopened or when their tour changes. Or copy it:
 
 ```yaml
 # Code Notes PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
-# (docs/pr-tours.md). pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API,
-# it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
+# (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
+# shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
+# GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
 name: PR tour
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    types: [opened, reopened, ready_for_review]
+  push:
+    branches-ignore: [main, master]
+    paths: ['.code-notes/tours/**', 'understanding/**']
 permissions:
   pull-requests: write
   checks: write
@@ -103,7 +107,7 @@ jobs:
       - uses: tomeyer97/code-notes/action@v0.27.0
 ```
 
-> **Roll out.** Cost: a few seconds of Actions per push; no model, no server, no secret. A tour is written only when a
+> **Roll out.** Cost: one short job per pull request, plus one when the tour changes; no model, no server, no secret. A tour is written only when a
 > reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code Notes; writing a tour needs
 > an agent CLI, sharing one VS Code's GitHub sign-in. Many repositories: an organisation ruleset that requires this
 > workflow. `pull_request_target` is safe here: the action never checks out or runs the pull request's code.

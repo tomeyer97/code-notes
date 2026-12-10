@@ -1,5 +1,7 @@
-// What the comment is about, read from the workflow's environment: the pull_request event file GitHub writes, the
-// repository, the token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs.
+// What the comment is about, read from the workflow's environment: the event file GitHub writes, the repository, the
+// token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs. The event is a
+// pull request's (opened, reopened, ready for review), or a push that changed a shared tour: then the pull request is
+// the open one of the pushed branch, which the caller looks up (pullOfPush) and passes to `complete`.
 import fs from 'node:fs'
 import { OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
 
@@ -31,7 +33,12 @@ export interface PrContext {
   openPage: string
 }
 
-export type ContextResult = { ok: true; ctx: PrContext } | { ok: false; why: string }
+/** The context, or why there is none. */
+export type Resolved = { ok: true; ctx: PrContext } | { ok: false; why: string }
+export type ContextResult =
+  | Resolved
+  /** A push to `branch`: `complete` takes its open pull request (as the pulls API answers it). */
+  | { ok: 'push'; branch: string; api: string; token: string; complete(pull: unknown): Resolved }
 
 /** codeNotes.journeys.folder's default (package.json): the folder read unless the action's input names another. */
 export const DEFAULT_JOURNEYS_FOLDER = 'journeys'
@@ -54,8 +61,8 @@ export function readContext(env: NodeJS.ProcessEnv, version: string): ContextRes
   if (!token) return fail('GITHUB_TOKEN is not set (the action passes its token input)')
   const repo = env.GITHUB_REPOSITORY ?? ''
   if (!validRepo(repo)) return fail('GITHUB_REPOSITORY is not set to owner/name')
-  const pr = readEvent(env.GITHUB_EVENT_PATH)
-  if (typeof pr === 'string') return fail(pr)
+  const ev = readEvent(env.GITHUB_EVENT_PATH)
+  if (typeof ev === 'string') return fail(ev)
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, '')
   if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`)
   const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE
@@ -63,13 +70,16 @@ export function readContext(env: NodeJS.ProcessEnv, version: string): ContextRes
   if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`)
   const web = webOf(env.GITHUB_SERVER_URL)
   if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`)
-  return {
-    ok: true,
-    ctx: {
-      repo, ...pr, host: web.host, web: web.origin, api: (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''), token,
-      journeysFolder: folder, actionRef: actionRef(env, version), openPage,
-    },
+  const api = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, '')
+  const withPull = (pull: unknown): Resolved => {
+    const pr = pullPart(pull)
+    if (typeof pr === 'string') return fail(pr)
+    return {
+      ok: true,
+      ctx: { repo, ...pr, host: web.host, web: web.origin, api, token, journeysFolder: folder, actionRef: actionRef(env, version), openPage },
+    }
   }
+  return 'branch' in ev ? { ok: 'push', branch: ev.branch, api, token, complete: withPull } : withPull(ev.pull)
 }
 
 /**
@@ -83,8 +93,8 @@ export function actionRef(env: NodeJS.ProcessEnv, version: string): string {
 
 type EventPart = Pick<PrContext, 'pr' | 'head' | 'headRef' | 'baseRef' | 'baseSha' | 'author'>
 
-/** The pull request in the event file, or why it can't be read. */
-function readEvent(file: string | undefined): EventPart | string {
+/** The event file's pull request, or the branch a push went to, or why neither can be read. */
+function readEvent(file: string | undefined): { pull: unknown } | { branch: string } | string {
   if (!file) return 'GITHUB_EVENT_PATH is not set: run it in a GitHub workflow'
   let ev: any
   try {
@@ -92,11 +102,17 @@ function readEvent(file: string | undefined): EventPart | string {
   } catch (e) {
     return `can't read the event file: ${(e as Error).message}`
   }
-  const p = ev?.pull_request
-  if (!p) return 'not a pull request event: run it on pull_request_target (or pull_request)'
+  if (ev?.pull_request) return { pull: ev.pull_request }
+  const ref = typeof ev?.ref === 'string' ? ev.ref : ''
+  if (ref.startsWith('refs/heads/') && ref.length > 'refs/heads/'.length) return { branch: ref.slice('refs/heads/'.length) }
+  return 'not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push'
+}
+
+/** A pull request object (the event's, or the pulls API's) as the context's fields, or why it can't be used. */
+function pullPart(p: any): EventPart | string {
   const part: EventPart = {
-    pr: Number(p.number), head: String(p.head?.sha ?? ''), headRef: String(p.head?.ref ?? ''),
-    baseRef: String(p.base?.ref ?? ''), baseSha: String(p.base?.sha ?? ''), author: String(p.user?.login ?? ''),
+    pr: Number(p?.number), head: String(p?.head?.sha ?? ''), headRef: String(p?.head?.ref ?? ''),
+    baseRef: String(p?.base?.ref ?? ''), baseSha: String(p?.base?.sha ?? ''), author: String(p?.user?.login ?? ''),
   }
   if (!Number.isInteger(part.pr) || part.pr < 1) return 'the event has no pull request number'
   if (!SHA.test(part.head) || !SHA.test(part.baseSha)) return 'the event has no head or base commit'
@@ -114,4 +130,4 @@ function webOf(server: string | undefined): { host: string; origin: string } | u
   }
 }
 
-const fail = (why: string): ContextResult => ({ ok: false, why })
+const fail = (why: string): Resolved => ({ ok: false, why })

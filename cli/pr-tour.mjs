@@ -137,10 +137,6 @@ var REPO_URL = "https://github.com/tomeyer97/code-notes";
 var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
 var CI_URL = `${DOCS_URL}#in-ci`;
 var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
-var SKILL_DIR = ".claude/skills/understanding-check";
-
-// cli/understanding/changeFiles.ts
-var own = (file) => file.startsWith(`${DIR}/`) || file.startsWith(".code-notes/") || file === ".gitattributes" || file === ".ignore" || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file);
 
 // cli/understanding/checkFile.ts
 function slugOf(branch) {
@@ -164,8 +160,8 @@ async function sharedTour(gh, ctx) {
     found = t.ok ? tourIn(t.value, file) ?? { problem: "unreadable", file } : t.missing ? void 0 : { problem: "unreadable", file, line: t.line };
   }
   if (!found || isProblem(found)) return found;
-  const [by, behind] = await Promise.all([committer(gh, ctx, file), behindBy(gh, ctx, found.commit)]);
-  return { ...found, ...by ? { by } : {}, ...behind === void 0 ? {} : { behind } };
+  const by = await committer(gh, ctx, file);
+  return { ...found, ...by ? { by } : {} };
 }
 function tourIn(tour, file, fallback) {
   if (typeof tour?.version === "number" && tour.version > VERSIONS.journey) return { problem: "newer", file, version: tour.version };
@@ -177,22 +173,6 @@ async function committer(gh, ctx, file) {
   const list = await gh.find(`/repos/${ctx.repo}/commits?sha=${ctx.head}&path=${encodeURIComponent(file)}&per_page=1`);
   const login = Array.isArray(list) ? list[0]?.author?.login : void 0;
   return typeof login === "string" && login ? login : void 0;
-}
-var MAX_COMMITS_READ = 20;
-async function behindBy(gh, ctx, commit) {
-  if (!commit || ctx.head.startsWith(commit)) return void 0;
-  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
-  const ahead = cmp?.ahead_by;
-  if (typeof ahead !== "number" || ahead < 1) return null;
-  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f) => own(String(f?.filename)))) return void 0;
-  const commits = Array.isArray(cmp.commits) ? cmp.commits : [];
-  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return ahead;
-  let n = 0;
-  for (const c of commits) {
-    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files;
-    if (!Array.isArray(files) || !files.length || files.some((f) => !own(String(f?.filename)))) n++;
-  }
-  return n || void 0;
 }
 function readJson(text) {
   if (text === void 0) return { ok: false, missing: true };
@@ -235,7 +215,7 @@ function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
   const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, "step")];
-  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}${behindText(tour.behind)}`);
+  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}`);
   return parts.join(" · ");
 }
 function problemLine(t) {
@@ -245,10 +225,6 @@ function problemLine(t) {
 function byWhom(login) {
   if (!login) return "";
   return validLinkValue("author", login) ? ` by \`${login}\`` : " by the author";
-}
-function behindText(behind) {
-  if (behind === void 0) return "";
-  return behind === null ? " (an older head)" : ` (${count(behind, "commit")} behind)`;
 }
 var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function journeyLink(p, j) {
@@ -364,8 +340,8 @@ function readContext(env, version) {
   if (!token) return fail("GITHUB_TOKEN is not set (the action passes its token input)");
   const repo = env.GITHUB_REPOSITORY ?? "";
   if (!validRepo(repo)) return fail("GITHUB_REPOSITORY is not set to owner/name");
-  const pr = readEvent(env.GITHUB_EVENT_PATH);
-  if (typeof pr === "string") return fail(pr);
+  const ev = readEvent(env.GITHUB_EVENT_PATH);
+  if (typeof ev === "string") return fail(ev);
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
   if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
   const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE;
@@ -373,20 +349,16 @@ function readContext(env, version) {
   if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`);
   const web = webOf(env.GITHUB_SERVER_URL);
   if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
-  return {
-    ok: true,
-    ctx: {
-      repo,
-      ...pr,
-      host: web.host,
-      web: web.origin,
-      api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
-      token,
-      journeysFolder: folder,
-      actionRef: actionRef(env, version),
-      openPage
-    }
+  const api = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
+  const withPull = (pull) => {
+    const pr = pullPart(pull);
+    if (typeof pr === "string") return fail(pr);
+    return {
+      ok: true,
+      ctx: { repo, ...pr, host: web.host, web: web.origin, api, token, journeysFolder: folder, actionRef: actionRef(env, version), openPage }
+    };
   };
+  return "branch" in ev ? { ok: "push", branch: ev.branch, api, token, complete: withPull } : withPull(ev.pull);
 }
 function actionRef(env, version) {
   const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || "").replace(/^refs\/(?:heads|tags)\//, "");
@@ -400,15 +372,19 @@ function readEvent(file) {
   } catch (e) {
     return `can't read the event file: ${e.message}`;
   }
-  const p = ev?.pull_request;
-  if (!p) return "not a pull request event: run it on pull_request_target (or pull_request)";
+  if (ev?.pull_request) return { pull: ev.pull_request };
+  const ref = typeof ev?.ref === "string" ? ev.ref : "";
+  if (ref.startsWith("refs/heads/") && ref.length > "refs/heads/".length) return { branch: ref.slice("refs/heads/".length) };
+  return "not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push";
+}
+function pullPart(p) {
   const part = {
-    pr: Number(p.number),
-    head: String(p.head?.sha ?? ""),
-    headRef: String(p.head?.ref ?? ""),
-    baseRef: String(p.base?.ref ?? ""),
-    baseSha: String(p.base?.sha ?? ""),
-    author: String(p.user?.login ?? "")
+    pr: Number(p?.number),
+    head: String(p?.head?.sha ?? ""),
+    headRef: String(p?.head?.ref ?? ""),
+    baseRef: String(p?.base?.ref ?? ""),
+    baseSha: String(p?.base?.sha ?? ""),
+    author: String(p?.user?.login ?? "")
   };
   if (!Number.isInteger(part.pr) || part.pr < 1) return "the event has no pull request number";
   if (!SHA2.test(part.head) || !SHA2.test(part.baseSha)) return "the event has no head or base commit";
@@ -739,7 +715,7 @@ var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment an
 docs/pr-tours.md)
 
   comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
-             or pull_request)
+             or pull_request; on push, for the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
 PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
@@ -752,7 +728,26 @@ async function main(argv, env, print) {
   return cmd === void 0 || cmd === "help" ? EXIT.ok : EXIT.failed;
 }
 async function comment(env, print) {
-  const r = readContext(env, VERSION);
+  const read = readContext(env, VERSION);
+  let r;
+  if (read.ok === "push") {
+    const push = read;
+    let pull;
+    try {
+      pull = await pullOfPush(github(push.api, push.token), env.GITHUB_REPOSITORY ?? "", push.branch);
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`);
+      return EXIT.failed;
+    }
+    if (!pull) {
+      print(`PR tour: no open pull request from ${push.branch}; nothing to update.`);
+      return EXIT.ok;
+    }
+    r = push.complete(pull);
+  } else {
+    r = read;
+  }
   if (!r.ok) {
     print(`✗ PR tour: ${r.why}`);
     return EXIT.failed;
@@ -776,6 +771,11 @@ async function comment(env, print) {
     print(`::warning::PR tour: no check run (${why}); the comment is up to date.`);
   }
   return EXIT.ok;
+}
+async function pullOfPush(gh, repo, branch) {
+  const owner = repo.split("/")[0];
+  const pulls = await gh.find(`/repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=10`);
+  return Array.isArray(pulls) ? pulls.find((p) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo) : void 0;
 }
 var oneLine = (s) => s.replace(/\s+/g, " ").trim();
 async function partsFor(gh, ctx) {
@@ -824,7 +824,6 @@ export {
   EXIT,
   JOURNEYS_VAR,
   MARKER,
-  MAX_COMMITS_READ,
   MAX_PICKS,
   MIN_LINES,
   MIN_SHARE,

@@ -9,7 +9,7 @@ export { readContext, actionRef, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR, ACTION_R
 export { commentBody, checkRunText, statusLine, badgeUrl, plain, MARKER, NO_TOUR, BADGE_TEXT, OPEN_TEXT, CHECK_NAME } from './body'
 export { changedLines, changedWeights, changesOf } from './changes'
 export { rankJourneys, journeyItem, MAX_PICKS, MIN_SHARE, MIN_LINES } from './journeys'
-export { tourFileFor, readJson, MAX_COMMITS_READ } from './tour'
+export { tourFileFor, readJson } from './tour'
 export { VERSION } from './version'
 
 /** This file is the command being run (by real path: a symlink to it counts), not a module someone imported. */

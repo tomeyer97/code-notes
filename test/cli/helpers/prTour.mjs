@@ -32,6 +32,17 @@ export function prEnv(api, extra = {}) {
   return { GITHUB_EVENT_PATH: ev, GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: 't', GITHUB_API_URL: api, ...extra }
 }
 
+/** Pull request 5 as the pulls API lists it (head feat/refunds of o/shop itself). */
+export const PULL = { number: PR, head: { sha: HEAD, ref: 'feat/refunds', repo: { full_name: REPO } }, base: { sha: BASE, ref: 'main' }, user: { login: 'ada' } }
+
+/** The workflow's environment for a push of `branch` (a push that changed a shared tour), against `api`. */
+export function pushEnv(api, branch = 'feat/refunds') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-event-'))
+  const ev = path.join(dir, 'event.json')
+  fs.writeFileSync(ev, JSON.stringify({ ref: `refs/heads/${branch}`, before: OLD, after: HEAD }))
+  return { GITHUB_EVENT_PATH: ev, GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: 't', GITHUB_API_URL: api }
+}
+
 /**
  * GitHub's API for pull request 5 of o/shop:
  * - `trees`: each commit's files ({ [sha]: { [path]: text } }), served by the contents API (a folder lists its files);
@@ -42,10 +53,11 @@ export function prEnv(api, extra = {}) {
  * - `committers`: the login of the last commit touching a path ({ [path]: login }), for GET /commits?path=…;
  * - `checkRuns`: the head's check runs already there; created and updated ones end up in the same array;
  * - `comments`: the issue comments already there; created and updated ones end up in the same array;
+ * - `pulls`: the open pull requests the pulls API lists (for a push event), filtered by its `head=owner:branch`;
  * - `refuse`: "METHOD path-prefix" of calls answered 403.
  * Returns { url, close, calls, comments, checkRuns }.
  */
-export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, committers = {}, checkRuns = [], refuse } = {}) {
+export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, committers = {}, checkRuns = [], pulls = [], refuse } = {}) {
   const list = [...comments]
   const runs = [...checkRuns]
   let id = Math.max(100, ...list.map((c) => c.id))
@@ -59,6 +71,7 @@ export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments
     const contents = p.startsWith(`${repo}/contents/`) && decodeURIComponent(p.slice(`${repo}/contents/`.length))
     if (m === 'GET' && contents) return file(trees[q.get('ref')] ?? {}, contents)
     if (m === 'GET' && p === `${repo}/pulls/${PR}/files`) return [200, page(prFiles, q)]
+    if (m === 'GET' && p === `${repo}/pulls`) return [200, pulls.filter((x) => `${x.head.repo.full_name.split('/')[0]}:${x.head.ref}` === q.get('head'))]
     const cmp = new RegExp(`^${repo}/compare/([0-9a-f]+)\\.\\.\\.${HEAD}$`).exec(p)
     if (m === 'GET' && cmp) {
       const a = ahead[cmp[1]]

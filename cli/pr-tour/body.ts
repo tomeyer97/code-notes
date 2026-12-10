@@ -1,7 +1,7 @@
 // The comment's text and the check run's: a few short lines and the marker that finds the comment again. Pure: the
 // golden tests pin it.
 //   [badge](the open page, which opens the vscode:// link)
-//   Tour by `ada` · 7 steps · for a1b2c3d (2 commits behind)      or      Opens this PR in VS Code · no tour yet
+//   Tour by `ada` · 7 steps · for a1b2c3d      or      Opens this PR in VS Code · no tour yet
 //   (or why the tour file there can't be used: unreadable, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
@@ -60,14 +60,14 @@ export function checkRunText(p: CommentParts): CheckRunText {
 }
 
 /**
- * The tour's line: who committed it, how long, for which commit and how far behind; why its file can't be used; or
- * what the click does when there is none.
+ * The tour's line: who committed it, how long, for which commit (not how far behind: the comment is not updated on
+ * every push, VS Code shows that); why its file can't be used; or what the click does when there is none.
  */
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
   const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, 'step')]
-  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}${behindText(tour.behind)}`)
+  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}`)
   return parts.join(' · ')
 }
 
@@ -80,11 +80,6 @@ function problemLine(t: TourProblem): string {
 function byWhom(login: string | undefined): string {
   if (!login) return ''
   return validLinkValue('author', login) ? ` by \`${login}\`` : ' by the author'
-}
-
-function behindText(behind: number | null | undefined): string {
-  if (behind === undefined) return ''
-  return behind === null ? ' (an older head)' : ` (${count(behind, 'commit')} behind)`
 }
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
