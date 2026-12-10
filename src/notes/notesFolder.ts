@@ -9,8 +9,9 @@ import { fillReadme, folderProblem } from '../core/format/noteModel'
 import { fileName, readText } from '../platform/jsonFolder'
 import { cfg } from '../platform/settings'
 import { exists } from '../platform/exists'
-import { ignoreNotesInWorktree, isPrWorktreeFolder } from '../platform/prWorktreeFolder'
+import { isPrWorktreeFolder } from '../platform/prWorktreeFolder'
 import { wfs } from '../platform/workspaceFs'
+import { GITIGNORE, gitignoreText, ignoreNotesInWorktree } from './notesGitignore'
 
 /** A folder setting as read: the folder used, and when the one set can't be used, what was set and why. */
 export interface FolderSetting { folder: string; refused?: { set: string; problem: string } }
@@ -61,20 +62,24 @@ export async function writeReadme(folder: vscode.WorkspaceFolder, person: string
   if (have !== want) await wfs.writeFile(u, encoder.encode(want))
 }
 
-/** Out of git: everything. Shared through git: still not the trash (deleted notes). */
+/** The notes folder's .gitignore, by the one rule (notesGitignore.ts): out of git, everything; shared through git,
+ *  still not the trash (deleted notes). In a pull request's worktree: everything, and the branch's own is kept. */
 export async function writeGitignore(folder: vscode.WorkspaceFolder): Promise<void> {
-  const on = cfg().get<boolean>('ignoreInGit', true)
-  await wfs.writeFile(vscode.Uri.joinPath(notesDir(folder), '.gitignore'), encoder.encode(on ? '*\n' : '.trash/\n'))
+  if (folder.uri.scheme === 'file' && ignoreNotesInWorktree(folder.uri.fsPath, folderName())) return
+  const text = gitignoreText({ ignoreInGit: cfg().get<boolean>('ignoreInGit', true), prWorktree: false })
+  await wfs.writeFile(vscode.Uri.joinPath(notesDir(folder), GITIGNORE), encoder.encode(text))
 }
 
-/** Before a note is written: the README, and the .gitignore of a folder Code Journeys made (or already uses), never
- *  someone else's folder. */
+/** A folder Code Journeys made or already uses (none yet, its README, or only note files), never someone else's. */
+const isOurFolder = (entries: [string, vscode.FileType][] | undefined) =>
+  !entries || entries.some(([n]) => n === 'README.md') || entries.every(([n]) => n.endsWith('.json'))
+
+/** Before a note is written: the README, and the .gitignore of a folder of ours (always in a pull request's worktree). */
 export async function setUpFolder(folder: vscode.WorkspaceFolder, person: string): Promise<void> {
-  if (folder.uri.scheme === 'file') ignoreNotesInWorktree(folder.uri.fsPath, folderName())
   const dir = notesDir(folder)
   let entries: [string, vscode.FileType][] | undefined
   try { entries = await wfs.readDirectory(dir) } catch { entries = undefined /* a new folder */ }
-  const ours = !entries || entries.some(([n]) => n === 'README.md') || entries.every(([n]) => n.endsWith('.json'))
+  const inWorktree = folder.uri.scheme === 'file' && isPrWorktreeFolder(folder.uri.fsPath)
+  if (inWorktree || (isOurFolder(entries) && !(await exists(vscode.Uri.joinPath(dir, GITIGNORE))))) await writeGitignore(folder)
   if (!(await exists(vscode.Uri.joinPath(dir, 'README.md')))) await writeReadme(folder, person)
-  if (ours && !(await exists(vscode.Uri.joinPath(dir, '.gitignore')))) await writeGitignore(folder)
 }

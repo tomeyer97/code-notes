@@ -7,7 +7,9 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
 import { ACTION, LINK_AUTHORITY, OPEN_PAGE, REPO } from '../src/core/prLink'
+import { isOwnFile, TOUR_FOLDERS } from '../src/core/ownFiles'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
+import { actionVars } from '../cli/pr-tour/env'
 
 const ROOT = path.join(__dirname, '../..')
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8')
@@ -54,7 +56,7 @@ test('action.yml: a composite action running the committed CLI, with the token, 
   assert.match(action, /^ {2}journeys-folder:\n/m)
   assert.match(action, /^ {8}GITHUB_TOKEN: \$\{\{ inputs\.token \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_JOURNEYS_FOLDER: \$\{\{ inputs\.journeys-folder \}\}$/m)
-  assert.equal(/^ {2}open-page:\n(?: {4}.+\n)*? {4}default: (\S+)$/m.exec(action)?.[1], OPEN_PAGE, 'the open page by default')
+  assert.equal(/^ {2}open-page:\n(?: {4}.+\n)*? {4}default: (\S+)$/m.exec(action)?.[1], '\'\'', 'empty: the CLI falls back to OPEN_PAGE, the URL\'s one home')
   assert.match(action, /^ {8}PR_TOUR_OPEN_PAGE: \$\{\{ inputs\.open-page \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_ACTION_REF: \$\{\{ github\.action_ref \}\}$/m, 'the badge comes from the ref the action runs from')
   // A small structural check (no YAML parser among the dependencies): two-space indents, no tabs.
@@ -67,7 +69,7 @@ test('action.yml: a composite action running the committed CLI, with the token, 
 test('the files that can\'t import REPO name the same repository: the action\'s default page, the open page\'s links', () => {
   assert.equal(ACTION, `${REPO}/action`)
   assert.equal(OPEN_PAGE, `https://${REPO.replace('/', '.github.io/')}/open/`)
-  assert.ok(action.includes(`default: ${OPEN_PAGE}\n`), 'action.yml: open-page defaults to OPEN_PAGE')
+  assert.ok(!action.includes(OPEN_PAGE), 'action.yml leaves the open page\'s URL to the CLI (OPEN_PAGE)')
   const page = read('docs/open/index.html')
   assert.ok(page.includes(`https://github.com/${REPO}#pr-tours`), 'docs/open/index.html: About PR tours')
   assert.ok(page.includes(`https://open-vsx.org/extension/${LINK_AUTHORITY.replace('.', '/')}`), 'docs/open/index.html: Open VSX')
@@ -100,4 +102,15 @@ test('the files `action@v<version>` needs are committed at this version: action.
   }
   assert.match(prTourWorkflow(version), new RegExp(`action@v${version.replace(/\./g, '\\.')}\n`))
   assert.ok(read('CONTRIBUTING.md').includes('action/action.yml'), 'CONTRIBUTING.md says what a release tag must hold')
+})
+
+test('the workflow\'s push paths are the folders a tour is kept in, and those are Code Journeys\' own files', () => {
+  const paths = /^ {4}paths: \[(.*)\]$/m.exec(prTourWorkflow(version))?.[1]
+  assert.equal(paths, TOUR_FOLDERS.map((d) => `'${d}/**'`).join(', '))
+  for (const d of TOUR_FOLDERS) assert.ok(isOwnFile(`${d}/x.json`), d)
+})
+
+test('action.yml sets exactly the variables the CLI reads and lists in its help (cli/pr-tour/env.ts actionVars)', () => {
+  const set = [...action.matchAll(/^ {8}(PR_TOUR_\w+):/gm)].map((m) => m[1])
+  assert.deepEqual(set, actionVars(version).map((v) => v.name))
 })

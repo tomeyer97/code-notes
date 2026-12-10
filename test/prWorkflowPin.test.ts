@@ -71,3 +71,14 @@ test('outdatedParts: the pin, triggers and permissions that differ; Update chang
   const withChecks = prTourWorkflow('1.0.0').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n')
   assert.equal(updatePin(withChecks, '1.2.3'), prTourWorkflow('1.2.3').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n'))
 })
+
+test('the editor touches only its lines: quoted keys, a pin line with a note, comments and blank lines kept as they are', () => {
+  const text = [
+    '# mine', '"on":', '  push:', '', 'jobs:', '  c:', '    steps:', '      - uses: tomeyer97/code-notes/action@v0.1.0   ', '',
+  ].join('\n')
+  const out = updatePin(text, '1.2.3')
+  const recipe = prTourWorkflow('1.2.3')
+  assert.ok(out.startsWith(`# mine\n${recipe.slice(recipe.indexOf('on:\n'), recipe.indexOf('jobs:\n'))}\njobs:\n`), out)
+  assert.ok(out.endsWith('      - uses: tomeyer97/code-notes/action@v1.2.3\n'), out)
+  assert.equal(actionPin('- uses: other/action@v1\n- uses: tomeyer97/code-notes/action/x@v2\n'), undefined, 'only this action\'s step')
+})

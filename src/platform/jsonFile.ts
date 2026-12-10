@@ -3,19 +3,11 @@
 // read as what they are, or undefined. Written whole, never half (a watcher may read it any time). No vscode here.
 import * as fs from 'fs'
 import * as path from 'path'
+import { readJsonText, type JsonText } from '../core/json/parseError'
 import { report } from './run'
 
-/** The line a JSON.parse error points at in `text` (from its position), when it says. */
-export function jsonErrorLine(text: string, e: unknown): number | undefined {
-  const msg = e instanceof Error ? e.message : ''
-  const line = /line (\d+)/.exec(msg)
-  if (line) return Number(line[1])
-  const pos = /position (\d+)/.exec(msg)
-  return pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
-}
-
 /** A JSON file read: its value, or why it is not JSON (and the line, when the parser says). */
-export type JsonRead = { ok: true; json: unknown } | { ok: false; why: string; line?: number; error: unknown }
+export type JsonRead = JsonText
 
 /** The JSON in `file`: undefined when there is no such file (or it can't be read: `unreadable` hears why); else its
  *  value, or why it is not JSON. */
@@ -25,10 +17,7 @@ export async function readJson(file: string, unreadable?: (e: unknown) => void):
     unreadable?.(e)
     return undefined
   }
-  try { return { ok: true, json: JSON.parse(text) } } catch (e) {
-    const line = jsonErrorLine(text, e)
-    return { ok: false, why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}), error: e }
-  }
+  return readJsonText(text)
 }
 
 /** The file's JSON; undefined when it is missing (said nowhere), can't be read or is not JSON (logged). */

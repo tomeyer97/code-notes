@@ -1,6 +1,8 @@
 // Why opening a pull request failed, in words the person can act on: one sentence of what failed and one of what to
 // do. git's own output goes to the log, never into the message. No vscode here (unit-tested).
-import { DEFAULT_HOST, prName, type PrLink, type PrLinkError } from './prLink'
+import { brokenLinkReason, prLabel, repoLabel, type PrLink, type PrLinkError } from './prLink'
+
+export { prLabel }
 
 /** What can go wrong between the link and the open window. */
 export type PrFailureKind =
@@ -24,11 +26,6 @@ export function failureOfGit(stderr: string, spawnFailed = false): PrFailureKind
   return 'git'
 }
 
-/** "#42 of owner/name", with the host named when it isn't github.com ("#42 of git.example.com/owner/name"): a look-alike
- *  repository on a stranger's server must never read like the person's own. */
-export const prLabel = (l: Pick<PrLink, 'pr' | 'repo' | 'host'>) =>
-  l.host === DEFAULT_HOST ? prName(l) : `#${l.pr} of ${l.host}/${l.repo}`
-
 /** The one message shown for a failure (`folder`: the PrFailure's). */
 export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>, folder?: string): string {
   const what = `Couldn't open pull request ${prLabel(l)}`
@@ -36,7 +33,7 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
     case 'gitMissing': return `${what}: git is not installed or not on the PATH. Install git, then click the link again.`
     case 'network': return `${what}: ${l.host} could not be reached. Check your network connection and access to the repository, then click the link again.`
     // Short: a toast cuts a long line off. The button opens it on GitHub (openPr.ts).
-    case 'prNotFound': return `Pull request #${l.pr} not found in ${l.host === DEFAULT_HOST ? l.repo : `${l.host}/${l.repo}`}, or no access.`
+    case 'prNotFound': return `Pull request #${l.pr} not found in ${repoLabel(l)}, or no access.`
     case 'repoNotFound': return `${what}: ${l.repo} was not found on ${l.host}, or you have no access to it. Sign in to git for ${l.host}, then click the link again.`
     case 'notGitHub': return `${what}: the clone's remote is not ${l.repo} on ${l.host}. Pick a clone of that repository.`
     case 'cloneTargetExists': return `${what}: the folder to clone into already exists. Choose "I have it" and locate it, or pick another folder.`
@@ -45,6 +42,6 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
   }
 }
 
-/** The message for a link that can't be read. */
+/** The message for a link that can't be read (the host named as prLabel names it: src/core/prLink.ts). */
 export const brokenLinkMessage = (e: PrLinkError) =>
-  `This pull request link can't be opened: its "${e.param}" is ${e.reason}. Copy the link again from the pull request.`
+  `This pull request link can't be opened: ${brokenLinkReason(e)}. Copy the link again from the pull request.`

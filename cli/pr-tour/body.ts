@@ -2,12 +2,14 @@
 // golden tests pin it.
 //   [badge](the open page, which opens the vscode:// link)
 //   Tour by Ada Lovelace · 7 steps · 2 commits behind      or      Opens this PR in VS Code · no tour yet
-//   (or why the tour file there can't be used: unreadable, or a newer format)
+//   (or why the tour file there can't be used: broken, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
+import { behindText } from '../../src/core/prTour'
+import type { PassedOver } from '../../src/core/prTourLookup'
 import type { JourneyPick } from './journeys'
-import { isProblem, type FoundTour, type SharedTour, type TourProblem } from './tour'
+import { isProblem, type FoundTour } from './tour'
 
 /** Finds the comment again on the next run (an HTML comment: not shown). */
 export const MARKER = '<!-- code-notes-pr-tour -->'
@@ -56,28 +58,20 @@ const journeysLine = (p: CommentParts) =>
   `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`
 
 /**
- * The tour's line: whose it is, how long, and how far behind the head it was when this ran, in words (no bare commit
- * hash: it means nothing to a reviewer); why its file can't be used; or what the click does when there is none.
+ * The tour's line: whose it is, how long, and how far behind the head it was when this ran, in the panel's words
+ * (src/core/prTour.ts behindText; no bare commit hash: it means nothing to a reviewer); why its file can't be used; or
+ * what the click does when there is none.
  */
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
-  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ''}`, count(tour.steps, 'step')]
-  const behind = behindText(tour.behind)
-  if (behind) parts.push(behind)
-  return parts.join(' · ')
+  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ''}`, count(tour.steps, 'step'), behindText(tour.behind)]
+  return parts.filter(Boolean).join(' · ')
 }
 
-/** How far behind, in words: a count of code commits, a force-push, or just "earlier" when GitHub can't say. */
-function behindText(behind: SharedTour['behind']): string | undefined {
-  if (behind === undefined) return undefined
-  if (behind === 'rewritten') return 'written before a force-push'
-  if (behind === 'unknown') return 'written for an earlier commit'
-  return `${count(behind, 'commit')} behind`
-}
-
-function problemLine(t: TourProblem): string {
-  if (t.problem === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`
+/** A tour file that can't be used: a newer format, or one to fix. */
+function problemLine(t: PassedOver): string {
+  if (t.kind === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ''} can't be read: fix or delete it`
 }
 

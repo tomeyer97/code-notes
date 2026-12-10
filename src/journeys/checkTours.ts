@@ -17,8 +17,9 @@ export interface CheckToursPorts {
 /** The key a check file's tour is kept (and found) by. */
 export const tourKey = (checkFile: vscode.Uri) => `${checkFile.toString()}#tour`
 
-/** Per branch, so where a tour was left is kept per branch. */
-const tourId = (branch: string) => `check-${branch.replace(/[^\w.-]+/g, '-')}`
+/** The journey id a check's tour is walked under, per branch, so where a tour was left is kept per branch. An id, not
+ *  a file name (that is ownFiles.ts slugOf): kept as it is, so a place left in a tour is still found. */
+const checkTourId = (branch: string) => `check-${branch.replace(/[^\w.-]+/g, '-')}`
 
 /** The same tour of the same pull request and head (how it stands against the worktree is not part of it). */
 const sameOrigin = (a: PrTourOf | undefined, b: PrTourOf | undefined) =>
@@ -58,7 +59,7 @@ export class CheckTours {
       this.drop(key)
       return undefined
     }
-    const j = { ...parsed.value, id: pr?.id ?? tourId(branch) }
+    const j = { ...parsed.value, id: pr?.id ?? checkTourId(branch) }
     const lj: LoadedJourney = { key, folder, uri, j, at: writtenAt(j), check: { branch }, ...(pr ? { pr: pr.of } : {}) }
     if (prev) carryPositions(prev.lj, lj)
     this.tours.set(key, { lj, text })

@@ -10,7 +10,7 @@ import { MAP_VIEW } from '../journeys/mapPanel'
 import { journeyById, LoadedJourney } from '../journeys/steps'
 import { markJourneysSeen } from '../notes/seen'
 import { showIntro } from '../sidebar/journeyRows'
-import { cardOnly, codeGetsMoreRoom, keepWidthOnFocus, noteLayout, panelFits, roomForMap } from './panelLayout'
+import { panelLayout } from './panelLayout'
 import { pickJourney } from './pick'
 import { fireAndForget } from '../platform/run'
 import { STATE } from '../platform/state'
@@ -67,7 +67,7 @@ async function openAndWalk(lj: LoadedJourney, opts: { fromStart?: boolean }, foc
   const room = await openMapIfRoom(lj)
   await walk().goToStep(lj, opts.fromStart ? 1 : walk().startStep(lj))
   await focus?.(room)
-  if (room) await codeGetsMoreRoom()
+  if (room) await panelLayout().codeGetsMoreRoom()
 }
 
 /** The Journeys list takes the focus (it may not be there: nothing then). */
@@ -86,10 +86,10 @@ function isHere(lj: LoadedJourney): boolean {
  * is shown.
  */
 export async function openMapIfRoom(lj: LoadedJourney): Promise<boolean> {
-  const room = !!mapPanel().journey || (await panelFits())
+  const room = !!mapPanel().journey || (await panelLayout().panelFits())
   // A step opens next and takes the keyboard: the map doesn't take it first (a slow window gave it the map after).
   await openMap(lj, room, true)
-  if (!room) cardOnly()
+  if (!room) panelLayout().cardOnly()
   return room
 }
 
@@ -137,8 +137,8 @@ export async function restoreTour(): Promise<void> {
  */
 export function restoreMapPanel(context: vscode.ExtensionContext): () => void {
   // The panel's layout is the tour's to keep (panelLayout.ts): the panel says when it changed or got the focus.
-  mapPanel().layoutChanged = () => fireAndForget(noteLayout(), 'commands: noteLayout')
-  mapPanel().activated = () => fireAndForget(keepWidthOnFocus(), 'commands: keepWidthOnFocus')
+  mapPanel().layoutChanged = () => fireAndForget(panelLayout().noteLayout(), 'commands: noteLayout')
+  mapPanel().activated = () => fireAndForget(panelLayout().keepWidthOnFocus(), 'commands: keepWidthOnFocus')
   const journeysRead = new Signal()
   context.subscriptions.push(vscode.window.registerWebviewPanelSerializer(MAP_VIEW, {
     deserializeWebviewPanel: (panel, st) => restorePanel(panel, st as PanelState | undefined, journeysRead.done),
@@ -180,7 +180,7 @@ export async function restorePanel(panel: vscode.WebviewPanel, st: PanelState | 
     if (!tourState().key) walk().browse(lj)
     mapPanel().adopt(panel, lj)
     walk().updateTour()
-    afterRestore(() => fireAndForget(codeGetsMoreRoom(), 'commands: codeGetsMoreRoom'))
+    afterRestore(() => fireAndForget(panelLayout().codeGetsMoreRoom(), 'commands: codeGetsMoreRoom'))
   } catch (e) {
     log().warn(`journey panel: not restored (${e instanceof Error ? e.message : e})`)
   } finally {
@@ -222,7 +222,7 @@ export async function showMap(a?: unknown): Promise<void> {
   // "The map" means the map: an animation showing in its place goes, and a panel too narrow for the boxes gets the
   // room for them (asked for, so the layout may change).
   mapPanel().send({ type: 'anim', action: 'off' })
-  if (lj) await roomForMap()
+  if (lj) await panelLayout().roomForMap()
 }
 
 /** Start Journey: a journey (the argument, else the one whose map is open, else picked) from step 1. */

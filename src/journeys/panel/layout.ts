@@ -9,6 +9,7 @@ import { OWN_MOVE_MS } from '../../platform/timings'
 import { areaResized, codeRoomMove } from './codeRoom'
 import {
   codeWidth, EditorLayout, expandedOnFocus, groupWidths, grownSince, isFlatRow, layoutOfWidths, listeningShare, panelShare, withRoomForMap,
+  CODE_COLUMNS,
 } from '../../core/panelWidth'
 
 /** A layout change VS Code reports this soon after the panel set one is the panel's own (the same settling time as
@@ -19,6 +20,11 @@ export const OWN_LAYOUT_MS = OWN_MOVE_MS
 const QUICK_OPEN_CARET_MS = 30
 /** A share this close to the one wanted is left alone (no layout churn for a few px). */
 const SHARE_TOLERANCE = 0.02
+
+/** The status bar's word when the window is too narrow for the panel (`chord`: the chord's key, then V opens the map),
+ *  and how long it stays. */
+const narrowStatus = (chord: string) => `$(info) Narrow: step card only · ${chord} V map`
+const NARROW_STATUS_MS = 6000
 
 /** What the layout needs of the panel and of the walk. */
 export interface PanelLayoutDeps {
@@ -263,8 +269,8 @@ export class PanelLayout {
   cardOnly(): void {
     this.readerChose = false
     if (this.d.isOpen()) this.d.close()
-    this.d.log.info('journey panel: no room beside 80 columns of code; the step card only')
-    vscode.window.setStatusBarMessage(`$(info) Narrow: step card only · ${this.d.chordKey()} V map`, 6000)
+    this.d.log.info(`journey panel: no room beside ${CODE_COLUMNS} columns of code; the step card only`)
+    vscode.window.setStatusBarMessage(narrowStatus(this.d.chordKey()), NARROW_STATUS_MS)
     this.watchForRoom()
   }
 
@@ -282,7 +288,7 @@ export class PanelLayout {
     clearInterval(this.roomWatch)
     this.roomWatch = undefined
     if (!over) {
-      this.d.log.info('journey panel: room beside 80 columns of code again; the panel comes back')
+      this.d.log.info(`journey panel: room beside ${CODE_COLUMNS} columns of code again; the panel comes back`)
       this.d.reopen?.()
     }
   }

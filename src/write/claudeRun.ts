@@ -14,6 +14,7 @@ import { findSkill, missingSkill, type SkillLookup } from '../platform/skillDir'
 import { extUri } from '../platform/host'
 import { modelLabel } from '../core/agentRun'
 import { folderName } from '../notes/notesFolder'
+import { ignoreNotesInWorktree } from '../notes/notesGitignore'
 import { phaseOf } from './journeyPhases'
 import { JourneyJob, journeyRun } from './journeyJobs'
 import { Staging, stagingFolder } from './staging'
@@ -90,6 +91,7 @@ export async function prepareJourneyRun(
   const model = journeyModel(o.model)
   const bad = modelProblem(model)
   if (bad) return { ok: false, reason: bad }
+  ignoreNotesInWorktree(repo, folderName())
   const staging = stagingFolder(repo, folderName())
   return { ok: true, cli, repo, skill: skill.dir, bundled: skill.bundled, model, staging }
 }

@@ -1,9 +1,17 @@
 // The PR tours workflow a repository adds (docs/pr-tours.md): the README shows it, and Code Journeys: Add PR Tours to
-// This Repo writes it, pinned to the extension's own version (test/prTourRecipe.test.ts keeps the three the same).
+// This Repo writes it, pinned to the extension's own version (test/prTourRecipe.test.ts keeps the three the same). Its
+// push `paths:` are the folders a tour is kept in (src/core/ownFiles.ts TOUR_FOLDERS).
+import { TOUR_FOLDERS } from './ownFiles'
 import { ACTION } from './prLink'
 
 /** Where the workflow goes, relative to the repository. */
 export const PR_TOUR_WORKFLOW = '.github/workflows/pr-tour.yml'
+
+/** A release's tag: `v1.2.3`. The workflow pins it, the Action's badge falls back to it. */
+export const releaseTag = (version: string) => `v${version}`
+
+/** The push trigger's `paths:`, as the workflow writes them. */
+const pushPaths = () => `[${TOUR_FOLDERS.map((d) => `'${d}/**'`).join(', ')}]`
 
 /** The workflow's text, using the action of release `version`. */
 export function prTourWorkflow(version: string): string {
@@ -17,7 +25,7 @@ on:
     types: [opened, reopened, ready_for_review]
   push:
     branches-ignore: [main, master]
-    paths: ['.code-notes/tours/**', 'understanding/**']
+    paths: ${pushPaths()}
 permissions:
   pull-requests: write
   contents: read
@@ -26,6 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: ${ACTION}@v${version}
+      - uses: ${ACTION}@${releaseTag(version)}
 `
 }

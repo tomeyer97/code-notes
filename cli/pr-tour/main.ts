@@ -1,17 +1,20 @@
 // The command line: `node pr-tour.mjs comment` in a pull request workflow (action/action.yml runs it). Only GitHub API
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
-import { OPEN_PAGE, validOptionals } from '../../src/core/prLink'
+import { validOptionals } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
 import { commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
 import { upsertComment } from './comment'
-import { contextFromPull, readContext, type PrContext, type Resolved } from './env'
+import { actionVars, resolveContext, type PrContext } from './env'
 import { baseJourneys, rankJourneys } from './journeys'
 import { sharedTour } from './tour'
 import { VERSION } from './version'
 
 /** 0: the comment is up to date; 2: it couldn't be (the reason is the one line printed). */
 export const EXIT = { ok: 0, failed: 2 } as const
+
+/** The action's variables (env.ts actionVars), as the help lists them. */
+const varsText = () => actionVars(VERSION).map((v) => `${v.name} (${v.what}; default: ${v.fallback})`).join(',\n')
 
 const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Journeys,
 docs/pr-tours.md)
@@ -20,28 +23,20 @@ docs/pr-tours.md)
              the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
-PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
-PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
+and what the action sets:
+${varsText()}.
 Exit 0: done; 2: the comment couldn't be updated (one line says why).`
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
   const [cmd] = argv
-  if (cmd === 'comment') return comment(env, print)
+  if (cmd === 'comment') return comment(env, print).catch((e) => refused(e, print))
   print(HELP)
   return cmd === undefined || cmd === 'help' ? EXIT.ok : EXIT.failed
 }
 
+/** The comment brought up to date. GitHub refusing a call throws an ApiError (main: `refused`). */
 async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
-  const refused = (e: unknown) => onApiError(e, (err) => {
-    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(err.message)}`)
-    return EXIT.failed
-  })
-  let r: Awaited<ReturnType<typeof resolveContext>>
-  try {
-    r = await resolveContext(env)
-  } catch (e) {
-    return refused(e)
-  }
+  const r = await resolveContext(env, VERSION)
   if (r.kind === 'no-pull') {
     print(`PR tour: no open pull request from ${r.branch}; nothing to update.`)
     return EXIT.ok
@@ -51,52 +46,26 @@ async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): P
     return EXIT.failed
   }
   const gh = github(r.ctx.api, r.ctx.token)
-  try {
-    const body = commentBody(await partsFor(gh, r.ctx))
-    print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`)
-  } catch (e) {
-    return refused(e)
-  }
+  const body = commentBody(await partsFor(gh, r.ctx))
+  print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`)
   return EXIT.ok
 }
 
-/** `handle(e)` when GitHub refused a call (an ApiError); any other error is a bug: thrown on. */
-function onApiError<T>(e: unknown, handle: (e: ApiError) => T): T {
+/** GitHub refused a call (an ApiError): one line, the comment unchanged. Any other error is a bug: thrown on. */
+function refused(e: unknown, print: (line: string) => void): number {
   if (!(e instanceof ApiError)) throw e
-  return handle(e)
-}
-
-/**
- * The pull request this run is about: the event's; on a push that changed a shared tour, the pushed branch's open pull
- * request (`no-pull`: it has none). Throws an ApiError when GitHub refuses the lookup.
- */
-async function resolveContext(env: NodeJS.ProcessEnv): Promise<Resolved | { kind: 'no-pull'; branch: string }> {
-  const read = readContext(env, VERSION)
-  if (read.kind !== 'push') return read
-  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch)
-  return pull ? contextFromPull(read.base, pull) : { kind: 'no-pull', branch: read.branch }
-}
-
-/** A pull request as the pulls API lists it: the fields pullOfPush reads. */
-interface ListedPull { head?: { ref?: string; repo?: { full_name?: string } | null } }
-
-/** The pull request's head is `branch` of `repo` itself (a fork's branch of the same name is someone else's). */
-const isBranchOf = (repo: string, branch: string) => (p: ListedPull | null | undefined) =>
-  p?.head?.ref === branch && p?.head?.repo?.full_name === repo
-
-/** The open pull request whose head is `branch` of `repo` itself (a fork's branch is not pushed here), if any. */
-async function pullOfPush(gh: Github, repo: string, branch: string): Promise<ListedPull | undefined> {
-  const owner = repo.split('/')[0]
-  const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, per_page: '10' })
-  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`)
-  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : undefined
+  print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
+  return EXIT.failed
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** The pull request as it is now: its tour, its size, and the base's journeys on its changed lines. */
+/** The pull request as it is now: its tour, its size, and the base's journeys on its changed lines (a small change
+ *  names none: they are not read then). */
 async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
-  const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)])
+  const changed = pullChanges(gh, ctx)
+  const picks = changed.then(async (c) => (c.size.small ? [] : rankJourneys(await baseJourneys(gh, ctx), c.files, c.total)))
+  const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), changed, picks])
   return {
     link: {
       repo: ctx.repo,
@@ -108,7 +77,7 @@ async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files, changes.total),
+    journeys,
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha,

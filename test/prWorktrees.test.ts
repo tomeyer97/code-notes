@@ -8,7 +8,8 @@ import { atRiskLine, editedPaths, listPrWorktrees, prOfWorktree, removalSummary,
 import { ageText, cleanupRow, STALE_DAYS } from '../src/prs/cleanup/cleanupRows'
 import { prepareWorktree, worktreePath, worktreesFolder } from '../src/prs/open/prepareWorktree'
 import { prRepos, type PrRepos } from './helpers/prRepo'
-import { ignoreNotesInWorktree, isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
+import { isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
+import { gitignoreText, ignoreNotesInWorktree } from '../src/notes/notesGitignore'
 
 const NO_ASK = { askDirty: async () => undefined, log: () => undefined }
 
@@ -122,4 +123,10 @@ test('a note or a tour being written in a pull request worktree is not an edit, 
     assert.deepEqual(again.edited, [])
     assert.deepEqual(editedPaths('? .code-notes/n1.json\0? src/new.js\0', '.code-notes'), ['src/new.js'])
   } finally { r.cleanup() }
+})
+
+test('the notes folder\'s .gitignore, one rule: everything when kept out of git or in a pull request\'s worktree, else the trash', () => {
+  assert.equal(gitignoreText({ ignoreInGit: true, prWorktree: false }), '*\n')
+  assert.equal(gitignoreText({ ignoreInGit: false, prWorktree: false }), '.trash/\n')
+  assert.equal(gitignoreText({ ignoreInGit: false, prWorktree: true }), '*\n')
 })

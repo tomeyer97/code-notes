@@ -1,11 +1,11 @@
-// The extension host's git: one asynchronous runner (its environment, its limits, its trimming), the limits it runs
-// with by kind of call (DEFAULT_GIT, QUICK_GIT, HISTORY_GIT), and the parsers of `git status --porcelain=v2 -z`. No
+// The extension host's git: one asynchronous runner (spawnGit: its environment, its limits) under gitRaw and gitTry,
+// the limits it runs with by kind of call (DEFAULT_GIT, QUICK_GIT, HISTORY_GIT, NETWORK_GIT), and the parsers of `git status --porcelain=v2 -z`. No
 // vscode here: unit tests use it as is.
 //
 // Not the only git runner yet: the understanding CLI has its own two (cli/understanding/git.ts: `git`, synchronous,
 // 64 MiB, no timeout, run on a worker thread with READ_ONLY_GIT; `gitRun` for commit and push, 60 s). The CLI is plain
 // JavaScript today; once it is TypeScript it can use these limits too.
-import { execFile } from 'child_process'
+import { execFile, type ExecFileException } from 'child_process'
 import { existsSync } from 'fs'
 
 /**
@@ -29,16 +29,20 @@ export const DEFAULT_GIT = { timeoutMs: 5000 } as const satisfies GitLimits
 export const QUICK_GIT = { timeoutMs: 3000 } as const satisfies GitLimits
 /** A long history's log (the renames since a journey's commit): more output than 1 MiB. */
 export const HISTORY_GIT = { maxBuffer: 8 << 20 } as const satisfies GitLimits
+type GitDone = (err: ExecFileException | null, out: string, errOut: string) => void
+
+/** git run in `cwd` with READ_ONLY_GIT (plus `env`, then the call's own) and `limits` over DEFAULT_GIT. */
+function spawnGit(cwd: string, args: string[], limits: GitLimits, env: Record<string, string>, done: GitDone): void {
+  const all = { ...process.env, ...READ_ONLY_GIT, ...env, ...limits.env }
+  const max = limits.maxBuffer ? { maxBuffer: limits.maxBuffer } : {} // an undefined maxBuffer would lift the limit
+  execFile('git', args, { cwd, env: all, timeout: limits.timeoutMs ?? DEFAULT_GIT.timeoutMs, ...max }, (err, out, errOut) => {
+    done(err, String(out), String(errOut))
+  })
+}
 
 /** git's output as printed, or undefined when it fails. With READ_ONLY_GIT; `limits` over DEFAULT_GIT. */
 export function gitRaw(repo: string, args: string[], limits: GitLimits = {}): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const env = { ...process.env, ...READ_ONLY_GIT }
-    const max = limits.maxBuffer ? { maxBuffer: limits.maxBuffer } : {} // an undefined maxBuffer would lift the limit
-    execFile('git', args, { cwd: repo, env, timeout: limits.timeoutMs ?? DEFAULT_GIT.timeoutMs, ...max }, (err, out) => {
-      resolve(err ? undefined : out)
-    })
-  })
+  return new Promise((resolve) => spawnGit(repo, args, limits, {}, (err, out) => resolve(err ? undefined : out)))
 }
 
 /** git's output (trimmed), or undefined when it fails; `allowEmpty`: an empty output is '' (else undefined). With READ_ONLY_GIT. */
@@ -90,14 +94,10 @@ export const NETWORK_GIT = { timeoutMs: 10 * 60_000, maxBuffer: 8 << 20 } as con
  * clicked in a browser must not hang on a password nobody sees). With READ_ONLY_GIT; `limits` over DEFAULT_GIT.
  */
 export function gitTry(cwd: string, args: string[], limits: GitLimits = {}): Promise<GitResult> {
-  return new Promise((resolve) => {
-    const env = { ...process.env, ...READ_ONLY_GIT, GIT_TERMINAL_PROMPT: '0', ...limits.env }
-    const max = limits.maxBuffer ? { maxBuffer: limits.maxBuffer } : {}
-    execFile('git', args, { cwd, env, timeout: limits.timeoutMs ?? DEFAULT_GIT.timeoutMs, ...max }, (err, out, errOut) => {
-      // ENOENT is also a missing working folder: only with the folder there is it git that is missing.
-      const spawnFailed = (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' && existsSync(cwd)
-      const why = err?.killed ? 'git timed out' : err && !spawnFailed ? err.message : ''
-      resolve({ ok: !err, out: String(out).trim(), err: String(errOut).trim() || why, spawnFailed })
-    })
-  })
+  return new Promise((resolve) => spawnGit(cwd, args, limits, { GIT_TERMINAL_PROMPT: '0' }, (err, out, errOut) => {
+    // ENOENT is also a missing working folder: only with the folder there is it git that is missing.
+    const spawnFailed = (err as NodeJS.ErrnoException | null)?.code === 'ENOENT' && existsSync(cwd)
+    const why = err?.killed ? 'git timed out' : err && !spawnFailed ? err.message : ''
+    resolve({ ok: !err, out: out.trim(), err: errOut.trim() || why, spawnFailed })
+  }))
 }

@@ -89,8 +89,8 @@ documentation.
 The action (`action/action.yml`, a composite action) runs `cli/pr-tour.mjs comment` of the same ref with the runner's
 Node. Inputs: `token` (default the workflow's token, posting as `github-actions`; a GitHub App's token, e.g. from
 `actions/create-github-app-token`, posts as that App), `journeys-folder` (default `journeys`, the default of
-`codeNotes.journeys.folder`) and `open-page` (default `https://tomeyer97.github.io/code-notes/open/`; a company's own
-copy of `docs/open/`, https only, refused otherwise). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one
+`codeNotes.journeys.folder`) and `open-page` (empty by default: Code Journeys' own page,
+`https://tomeyer97.github.io/code-notes/open/`; a company's own copy of `docs/open/`, https only, refused otherwise). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one
 file with no dependencies (Node 18 or later), like `cli/understanding.mjs`, and committed. A release tag must hold `action/action.yml`,
 `cli/pr-tour.mjs` and `action/tour-badge.svg` (test/prTourRecipe.test.ts, run by CI on the tag).
 
@@ -114,8 +114,8 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    to 20), "written before a force-push" (its commit is not in the head's history), or "written for an earlier
    commit" (GitHub can't compare). Current: nothing more. No bare commit hash. The job doesn't run on every push (When
    it runs), so the count is as of the tour's last change; VS Code shows the live state. A tour file that is there but
-   can't be used says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it
-   needs a newer Code Journeys". Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
+   can't be used (checked as VS Code checks it) says so: "The tour in `<file>` (line N) can't be read: fix or delete
+   it", or "… is format vN: it needs a newer Code Journeys"; another pull request's tour is no tour. Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
    tour.
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
@@ -151,8 +151,8 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   value: "This link can't be opened" and which value, no navigation.
 - **What the reader sees**: "‹ Back to pull request #N" (a link to the pull request, built from the checked values),
   then "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once. A host other than
-  github.com is named ("… from example.com", "‹ Back to pull request #N on example.com"), as VS Code's own question
-  names it. 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
+  github.com is named ("… #N of example.com/owner/name …", "‹ Back to pull request #N on example.com"), as the
+  extension's own messages name it (`src/core/prLink.ts` `namesHost`). 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
   pull request #N of owner/name in VS Code · You can close this tab." with a quiet **Didn't open?**; if it still has the
   focus (nothing took it), or gets it back without having lost it (a background tab), **Nothing happened?**: install
   Code Journeys or update it to 0.28 or later (older versions ignore the link; Marketplace, Open VSX), **Try again**,
@@ -272,7 +272,8 @@ In VS Code the pull request's thing is a **tour** wherever the reviewer meets it
 the panel's words); "journey" stays for the repository's saved walkthroughs.
 
 Once the new window has shown everything, the tours of the pull request it was opened for are looked for
-(`src/prs/tour/tourLookup.ts`); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
+(`src/prs/tour/tourLookup.ts`; (a) and (b), and how a tour file is checked, are `src/core/prTourLookup.ts`'s, which the
+PR comment's Action reads too, so the comment and the panel never disagree about a tour); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
 
 1. **In the PR**: (a) the understanding check file of the head branch, `understanding/<branch-slug>.json`, its
    `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch, **when its
@@ -288,11 +289,11 @@ and in the sidebar: "Author's tour needs a newer Code Journeys · Update"), a fi
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
-rewritten (force-push)" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
+written before a force-push" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
 it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
 one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
-history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one is copied
+history it says "written before a force-push", not a count (the PR comment's words too: `behindText`). Its links: **Refresh** (any tour; a shared one is copied
 first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
 author's tour until the author shares a newer one), **Write my own** (a shared one, while you have no tour of your
 own), the other tour. The status item says "3/7 · behind" too (the panel is often closed): both read the one
@@ -331,7 +332,8 @@ Write runs the journey writer (Claude Code with the code-journey skill) with the
 change's size (up to 12 from 300 changed lines), the changed code and the code it depends on, every changed hunk on a
 step (a tour never skips part of the change; edited docs get a step too; a change too big for its steps names the
 files no step shows in the last step's "Not covered: …" line), the change being
-`git diff <merge base>...<head> -- . ':(exclude).code-notes'` (no step on a shared tour) with the base branch fetched in
+`git diff <merge base>...<head> -- . ':(exclude)understanding' ':(exclude).code-notes' …` (Code Journeys' own files left
+out, as the comment leaves them out: `src/core/ownFiles.ts`; no step on a shared tour) with the base branch fetched in
 the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
 the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for

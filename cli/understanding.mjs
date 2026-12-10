@@ -15,7 +15,29 @@ import { fileURLToPath } from "node:url";
 
 // cli/understanding/constants.ts
 import path from "node:path";
-var DIR = "understanding";
+
+// src/core/ownFiles.ts
+var CHECK_DIR = "understanding";
+var NOTES_DIR = ".code-notes";
+var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
+var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
+var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
+var OWN_FILES = [".gitattributes", ".ignore"];
+var OWN_CLI_NAME = "understanding.mjs";
+function slugOf(branch) {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
+}
+var checkFileOf = (branch) => `${CHECK_DIR}/${slugOf(branch)}.json`;
+function isOwnFile(file) {
+  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
+}
+var OWN_EXCLUDES = [
+  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
+  `:(exclude,glob)**/${OWN_CLI_NAME}`
+];
+
+// cli/understanding/constants.ts
+var DIR = CHECK_DIR;
 var CACHE = ".code-notes/.cache/checks";
 var KINDS = ["how", "why", "failure", "edge", "change"];
 var VERDICTS = ["pass", "retry", "explained", "restated"];
@@ -55,7 +77,7 @@ var REPO_URL = "https://github.com/tomeyer97/code-notes";
 var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
 var CI_URL = `${DOCS_URL}#in-ci`;
 var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
-var SKILL_DIR = ".claude/skills/understanding-check";
+var SKILL_DIR = CHECK_SKILL_DIR;
 var SELF = "";
 var setSelf = (file) => {
   SELF = file;
@@ -197,7 +219,7 @@ function globRe(glob) {
   return new RegExp(`${g.includes("/") ? "^" : "(^|/)"}${re}$`);
 }
 var isDoc = (file) => /\.(md|mdx|markdown|rst|adoc|txt)$/i.test(file) || /(^|\/)docs?\//i.test(file);
-var own = (file) => file.startsWith(`${DIR}/`) || file.startsWith(".code-notes/") || file === ".gitattributes" || file === ".ignore" || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file);
+var own = isOwnFile;
 function counted(file, exempt = []) {
   return !own(file) && !exempt.some((g) => globRe(g).test(file));
 }
@@ -562,10 +584,7 @@ function nearestChanged(diff, file, line3) {
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path3 from "node:path";
-function slugOf(branch) {
-  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
-}
-var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
+var fileFor = checkFileOf;
 var cachedFor = (branch) => `${CACHE}/${slugOf(branch)}.json`;
 function conflictSides(text) {
   const lines = String(text).split("\n");

@@ -7,7 +7,6 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { authorCopyFile, findPrTour, personalTourFile, tourHash, type LookupInput } from '../src/prs/tour/tourLookup'
-import { jsonErrorLine } from '../src/platform/jsonFile'
 import { REF, tourOn, writeJson } from './helpers/prTours'
 
 const CHECK = 'understanding/feat-refunds.json'
@@ -89,12 +88,6 @@ test('a tour of another pull request never counts: a shared one of a branch name
     const noBranch = await findPrTour({ ...w, branch: undefined })
     assert.deepEqual(noBranch.passedOver.map((p) => p.source), ['personal'], 'without a branch only the personal tour is looked for')
   } finally { w.cleanup() }
-})
-
-test('jsonErrorLine: from the message\'s line, or its position', () => {
-  assert.equal(jsonErrorLine('{\n\nx', new SyntaxError('Unexpected token x in JSON at position 3')), 3)
-  assert.equal(jsonErrorLine('', new SyntaxError('Expected property name (line 7 column 2)')), 7)
-  assert.equal(jsonErrorLine('', new SyntaxError('Unexpected end')), undefined)
 })
 
 test('the author\'s tour refreshed by you: a copy stands in for it while it is unchanged; your own tour stays', async () => {
