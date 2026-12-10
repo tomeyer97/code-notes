@@ -13,7 +13,7 @@ import type { PrFields } from './intent'
 import type { RecordedTour } from '../tour/ownTour'
 import { recordedInfo, type PrInfo, type PrState } from '../prInfo'
 import { pathKey } from '../prVocab'
-import { openWindows, reviewDir, sayClosed, sayOpen, sendRequest, takeRequest, taken, type OpenWindow } from './windowRegistry'
+import { openWindows, reviewDir, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, type OpenWindow } from './windowRegistry'
 
 /** What a pull request worktree is: the pull request, and what was learnt of it. */
 export interface PrRecord {
@@ -103,6 +103,7 @@ export class ReviewStore {
   // ---------- windows and handed links (windowRegistry.ts) ----------
   sayOpen(w: OpenWindow): Promise<void> { return sayOpen(this.storage, w) }
   sayClosed(session: string): Promise<void> { return sayClosed(this.storage, session) }
+  sayClosedNow(session: string): void { sayClosedNow(this.storage, session) }
   openWindows(now = Date.now()): Promise<OpenWindow[]> { return openWindows(this.storage, now) }
   sendRequest(session: string, query: string, now = Date.now()): Promise<void> { return sendRequest(this.storage, session, query, now) }
   takeRequest(session: string) { return takeRequest(this.storage, session) }

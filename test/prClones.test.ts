@@ -14,7 +14,7 @@ const HELLO = (name = 'origin') => ({ name, url: 'git@github.com:Octo/Hello.git'
 const OTHER = { name: 'origin', url: 'https://github.com/octo/other' }
 
 /** Fake sources: folders and what git says about them, a remembered map, an answer; what happened is recorded. */
-function sources(o: { open?: string[]; clones?: Record<string, CloneInfo>; remembered?: Record<string, string>; answer?: string }) {
+function sources(o: { open?: string[]; clones?: Record<string, CloneInfo>; remembered?: Record<string, string>; answer?: string; reviewed?: string[] }) {
   const remembered = { ...(o.remembered ?? {}) }
   const calls: string[] = []
   const src: CloneSources = {
@@ -23,6 +23,7 @@ function sources(o: { open?: string[]; clones?: Record<string, CloneInfo>; remem
     remembered: (k) => remembered[k],
     remember: async (k, d) => { calls.push(`remember ${d}`); remembered[k] = d },
     ask: async () => { calls.push('ask'); return o.answer },
+    ...(o.reviewed ? { reviewed: async () => o.reviewed ?? [] } : {}),
   }
   return { src, calls, remembered }
 }
@@ -50,6 +51,18 @@ test('then the remembered clone, if it is still a clone with that remote', async
   const repointed = sources({ remembered: { 'github.com/octo/hello': '/r/hello' }, clones: { '/r/hello': { root: '/r/hello', remotes: [OTHER] } } })
   assert.equal(await findClone(L, repointed.src), undefined, 'its remote changed: asked, and the person cancelled')
   assert.deepEqual(repointed.calls, ['ask'])
+})
+
+test('a review worktree the pull request has already comes first: its clone, whichever clone is open (nothing remembered)', async () => {
+  const s = sources({
+    reviewed: ['/gone/shop-pr-1', '/wt/hello-pr-1'],
+    open: ['/w/second'],
+    clones: { '/wt/hello-pr-1': { root: '/w/first', remotes: [HELLO()] }, '/w/second': { root: '/w/second', remotes: [HELLO()] } },
+  })
+  assert.deepEqual(await findClone(L, s.src), { dir: '/w/first', remote: 'origin', from: 'review', repo: 'Octo/Hello' })
+  assert.deepEqual(s.calls, [], 'the open clone stays the one remembered')
+  const none = sources({ reviewed: ['/x/not-a-clone'], open: ['/w/second'], clones: { '/w/second': { root: '/w/second', remotes: [HELLO()] } } })
+  assert.equal((await findClone(L, none.src))?.from, 'open', 'a folder that is no worktree any more: on to the open folders')
 })
 
 test('nothing known: the person is asked; cancelling opens nothing', async () => {

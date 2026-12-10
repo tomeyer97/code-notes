@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/window/windowRegistry'
+import { openWindows, repoKeyOf, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/window/windowRegistry'
 import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/window/prRecords'
 import { intentOf } from '../src/prs/window/intent'
 
@@ -20,6 +20,23 @@ test('which window takes a link: that pull request\'s; else (reuse) the reposito
   assert.equal(targetWindow(ws, { repoKey: 'github.com/octo/shop', pr: 3, mode: 'new' }), undefined, 'a new window per pull request')
   assert.equal(targetWindow(ws, { repoKey: 'github.com/octo/none', pr: 1, mode: 'reuse' }), undefined)
   assert.equal(repoKeyOf({ host: 'github.com', repo: 'Octo/Shop' }), 'github.com/octo/shop')
+})
+
+test('reuse: the repository\'s review window focused last takes the link, not the one that said it is open last', () => {
+  const ws = [{ ...win('read', 1, 1000), focused: 900 }, { ...win('idle', 3, 5000), focused: 100 }, win('never', 4, 6000)]
+  assert.equal(targetWindow(ws, { repoKey: 'github.com/octo/shop', pr: 2, mode: 'reuse' })?.session, 'read')
+  assert.equal(targetWindow(ws, { repoKey: 'github.com/octo/shop', pr: 3, mode: 'reuse' })?.session, 'idle', 'its own pull request\'s window first')
+  assert.equal(targetWindow([win('a', 1, 1000), win('b', 3, 2000)], { repoKey: 'github.com/octo/shop', pr: 2, mode: 'reuse' })?.session, 'b', 'none focused yet: the latest')
+})
+
+test('a closing window is forgotten before it is gone (no promise to wait for)', async () => {
+  const s = store()
+  try {
+    await sayOpen(s, win('a', 1, 1000))
+    sayClosedNow(s, 'a')
+    assert.deepEqual(await openWindows(s, 1000), [])
+    sayClosedNow(s, 'a')
+  } finally { fs.rmSync(s, { recursive: true, force: true }) }
 })
 
 test('windows say they are open; one not heard from for a while, or closed, is not', async () => {

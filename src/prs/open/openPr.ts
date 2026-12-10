@@ -18,6 +18,7 @@ import { checkedOut, inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from '../window/intent'
 import { isOpenHere, openFolders } from '../window/openFolders'
+import { forgetRecent } from '../window/recents'
 import {
   checkedOutHere, dirtyQuestion, hostQuestion, KEEP_EDITS, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
   ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, switchQuestion,
@@ -25,10 +26,13 @@ import {
 import { recordOf, type ReviewStore } from '../window/prRecords'
 import { expandHome, pathKey } from '../prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from '../window/windowRegistry'
-import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './prepareWorktree'
+import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './prepareWorktree'
 
-/** How long a window has to take a link handed to it before this window acts on it itself. */
-const HANDOFF_WAIT_MS = 3000
+/** How long a window has to take a link handed to it before this window acts on it itself (an open window looks every
+ *  half second; one that doesn't answer in this time is closed or stuck, and is forgotten). */
+const HANDOFF_WAIT_MS = 1500
+/** VS Code adds a folder to Open Recent each time it is opened (also to focus its window): taken off after this. */
+const RECENT_AFTER_MS = 3000
 /** How long a window that took a link may take to make its deleted worktree again (a fetch, a checkout). */
 const FOLDER_BACK_MS = 60_000
 
@@ -60,17 +64,32 @@ export const windowMode = (): WindowMode => (setting<string>('window', 'reuse') 
 /** Where the clone's pull request worktrees go: the setting's folder, else beside the clone; forks' in the extension's
  *  storage (outside the person's own trusted folders: Workspace Trust is inherited from a parent folder). */
 export function worktreeFolders(clone: string, storage: string): WorktreeFolders {
+  return { same: settingFolder() ?? worktreesFolder(clone), fork: path.join(storage, 'pr-worktrees', cloneId(clone)) }
+}
+
+/** The worktree folder setting's folder, when it is set (an absolute path, ~ expanded). */
+function settingFolder(): string | undefined {
   const set = expandHome(setting<string>('worktreeFolder', '').trim())
-  return { same: set && path.isAbsolute(set) ? set : worktreesFolder(clone), fork: path.join(storage, 'pr-worktrees', cloneId(clone)) }
+  return set && path.isAbsolute(set) ? set : undefined
 }
 
 /** A clone's own name for folders kept about it: "shop-1a2b3c4d" (its name and its path's key). */
 const cloneId = (clone: string) => `${path.basename(clone)}-${pathKey(clone, 8)}`
 
-/** The extension's sources of a clone: the open folders, the remembered clones, the person. */
-function cloneSources(l: PrLink): CloneSources {
+/** The folders that may hold pull request `l`'s review worktree already: its records' (the latest first), and its
+ *  folder in the worktree folder setting's; those that exist. */
+async function reviewedFolders(l: PrLink, store: ReviewStore): Promise<string[]> {
+  const recs = (await store.all()).filter((r) => repoKeyOf(r) === repoKeyOf(l) && r.pr === l.pr).sort((a, b) => b.seen.localeCompare(a.seen))
+  const set = settingFolder()
+  return [...recs.map((r) => r.worktree), ...(set ? [worktreePath(set, l)] : [])].filter((p) => fs.existsSync(p))
+}
+
+/** The extension's sources of a clone: the review worktrees there are already, the open folders, the remembered
+ *  clones, the person. */
+function cloneSources(l: PrLink, store: ReviewStore): CloneSources {
   const clones = stored().record(STATE.prClones)
   return {
+    reviewed: () => reviewedFolders(l, store),
     openFolders: () => openFolders().map((f) => f.uri.fsPath),
     inspect: inspectClone,
     remembered: (key) => clones.get(key),
@@ -118,6 +137,8 @@ async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<
   const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l) : 'new'
   if (!reuse) return
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse === 'reuse' ? { forceReuseWindow: true } : { forceNewWindow: true })
+  // A window already open on it is only focused: it doesn't take it off Open Recent again itself.
+  if (reuse === 'new') forgetRecent(wt.path, RECENT_AFTER_MS)
 }
 
 /** The person's own clone has the pull request's branch checked out (its author, most likely): offered to open it there
@@ -137,7 +158,7 @@ async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
  *  repository is spelled as the clone's remote spells it (GitHub's names are in any case: a link in another case must
  *  find the same worktree, record and tour). */
 async function openPr(link: PrLink, deps: OpenPrDeps): Promise<boolean> {
-  const clone = await findClone(link, cloneSources(link))
+  const clone = await findClone(link, cloneSources(link, deps.store))
   if (!clone) return false
   const l = clone.repo && clone.repo.toLowerCase() === link.repo.toLowerCase() ? { ...link, repo: clone.repo } : link
   if (await openOwnCheckout(l, clone.dir)) return true
@@ -172,13 +193,17 @@ async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<bool
   if (!target || target.session === deps.session) return false
   await deps.store.sendRequest(target.session, query)
   if (!(await deps.store.taken(target.session, HANDOFF_WAIT_MS))) {
-    log().info(`pull request ${prLabel(l)}: the window on ${target.worktree} did not answer; opening it from here`)
+    log().info(`pull request ${prLabel(l)}: the window on ${target.worktree} did not answer; forgotten, opening it from here`)
+    await deps.store.sayClosed(target.session)
     return false
   }
   log().info(`pull request ${prLabel(l)}: handed to the window on ${target.worktree}`)
   // Its folder is open there: VS Code brings that window to the front. A folder deleted meanwhile is made again by
   // that window first (VS Code would say "Path does not exist" and open nothing).
-  if (await appears(target.worktree, FOLDER_BACK_MS)) await vscode.commands.executeCommand('vscode.openFolder', folderUri(target.worktree), { forceNewWindow: true })
+  if (await appears(target.worktree, FOLDER_BACK_MS)) {
+    await vscode.commands.executeCommand('vscode.openFolder', folderUri(target.worktree), { forceNewWindow: true })
+    forgetRecent(target.worktree, RECENT_AFTER_MS)
+  }
   return true
 }
 
@@ -188,10 +213,11 @@ export async function showPrFailure(message: string, l: Pick<PrLink, 'host' | 'r
   if (onGitHub && a === ON_GITHUB) await vscode.env.openExternal(vscode.Uri.parse(prWebUrl(l)))
 }
 
-/** The /pr link: opened, with progress; a failure shown once, in words. `handed`: another window handed it here. */
+/** The /pr link: opened, with progress; a failure shown once, in words (not waited for: a window taking handed links
+ *  never waits on an error nobody answered). `handed`: another window handed it here. */
 export async function openPrLink(query: string, deps: OpenPrDeps, handed = false): Promise<void> {
   const parsed = parsePrLink(query)
-  if (!parsed.ok) { await showError(brokenLinkMessage(parsed.error)); return }
+  if (!parsed.ok) { fireAndForget(showError(brokenLinkMessage(parsed.error)), 'pull request: broken link'); return }
   const l = parsed.link
   if (!(await hostAllowed(l, deps))) return
   if (!handed && (await handOff(l, query, deps))) return
@@ -201,6 +227,6 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
     const missing = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound'
-    await showPrFailure(failureMessage(f?.kind ?? 'git', l, f?.folder), l, missing)
+    fireAndForget(showPrFailure(failureMessage(f?.kind ?? 'git', l, f?.folder), l, missing), 'pull request: failure')
   }
 }

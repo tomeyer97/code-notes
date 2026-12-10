@@ -1,6 +1,8 @@
-// Finding the clone a pull request link is about, in order: an open workspace folder whose remote is the repository,
-// then a clone remembered from an earlier link (still there, still with that remote), then the person's answer
-// (askClone.ts). The answer is remembered. No vscode here: the order is unit-tested with fakes.
+// Finding the clone a pull request link is about, in order: the clone of a review worktree the pull request has
+// already (its record, whichever clone is open: a second clone must never hide the review in the first), an open
+// workspace folder whose remote is the repository, then a clone remembered from an earlier link (still there, still
+// with that remote), then the person's answer (askClone.ts). The answer is remembered. No vscode here: the order is
+// unit-tested with fakes.
 import * as path from 'path'
 import { remoteFor, remoteRepo, shownUrl, type Remote } from '../../core/gitRemote'
 import type { PrLink } from '../../core/prLink'
@@ -8,10 +10,13 @@ import type { CloneInfo } from './cloneGit'
 
 /** The clone found: its main folder, the remote that is the repository (and how its URL spells the repository's
  *  name), and where it was found. */
-export interface Clone { dir: string; remote: string; from: 'open' | 'remembered' | 'asked'; repo?: string }
+export interface Clone { dir: string; remote: string; from: 'review' | 'open' | 'remembered' | 'asked'; repo?: string }
 
 /** What findClone reads and asks (the extension's own: openPr.ts; the tests': fakes). */
 export interface CloneSources {
+  /** Folders that hold the pull request's review worktree already (its records', the worktree folder's): their
+   *  clone comes first. */
+  reviewed?(): Promise<readonly string[]>
   /** The open workspace folders' paths. */
   openFolders(): readonly string[]
   /** A folder's clone and remotes, or undefined when it is none. */
@@ -38,6 +43,8 @@ async function cloneAt(dir: string, l: PrLink, src: CloneSources, from: Clone['f
 export async function findClone(l: PrLink, src: CloneSources): Promise<Clone | undefined> {
   const key = cloneKey(l)
   let found: Clone | undefined
+  for (const dir of (await src.reviewed?.()) ?? []) if (!found) found = await cloneAt(dir, l, src, 'review')
+  if (found) return found
   for (const dir of src.openFolders()) if (!found) found = await cloneAt(dir, l, src, 'open')
   const remembered = src.remembered(key)
   if (!found && remembered) found = await cloneAt(remembered, l, src, 'remembered')

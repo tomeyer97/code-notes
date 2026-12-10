@@ -5,13 +5,14 @@
 //   requests/<session>.json  a link handed to that window: it acts on it itself (its question in front of it, its tour
 //                            opened again), and deletes the file as its answer.
 // Which window takes a link (targetWindow): the one with that pull request's worktree; else, in "reuse" mode, the
-// repository's review window (it switches to the new worktree). No vscode here (unit-tested).
+// repository's review window the person used last (it switches to the new worktree). A window that closes, or doesn't
+// take a link handed to it, is forgotten at once. No vscode here (unit-tested).
 import * as fs from 'fs'
 import * as path from 'path'
 import { readOwnJson, writeJsonFile } from '../../platform/jsonFile'
 
-/** A window open on a pull request's worktree. */
-export interface OpenWindow { session: string; worktree: string; repoKey: string; pr: number; at: number }
+/** A window open on a pull request's worktree; `at`: when it last said so; `focused`: when it last had the focus. */
+export interface OpenWindow { session: string; worktree: string; repoKey: string; pr: number; at: number; focused?: number }
 
 /** How long a window counts as open after it last said so (it says every HEARTBEAT_MS). */
 export const HEARTBEAT_MS = 20_000
@@ -30,6 +31,11 @@ export const sayOpen = (storage: string, w: OpenWindow) => writeJsonFile(path.jo
 export const sayClosed = (storage: string, session: string) =>
   fs.promises.rm(path.join(reviewDir(storage, 'windows'), `${safe(session)}.json`), { force: true })
 
+/** sayClosed, done before it returns (a closing window's extension host may not wait for a promise). */
+export function sayClosedNow(storage: string, session: string): void {
+  try { fs.rmSync(path.join(reviewDir(storage, 'windows'), `${safe(session)}.json`), { force: true }) } catch { /* gone */ }
+}
+
 /** The windows open now (said so within WINDOW_TTL_MS). */
 export async function openWindows(storage: string, now: number): Promise<OpenWindow[]> {
   let names: string[]
@@ -43,14 +49,14 @@ export type WindowMode = 'reuse' | 'new'
 
 /**
  * The window that takes a link to pull request `pr` of `repoKey` (its worktree at `worktree`): the window on that
- * worktree; else in "reuse" mode the repository's review window (most recently said open). Undefined: none, a new
- * window opens.
+ * worktree; else in "reuse" mode the repository's review window the person focused last (every open window says it
+ * is open as often as the others: that says nothing of which one is in use). Undefined: none, a new window opens.
  */
 export function targetWindow(windows: readonly OpenWindow[], o: { repoKey: string; worktree?: string; pr: number; mode: WindowMode }): OpenWindow | undefined {
   const same = (w: OpenWindow) => w.repoKey === o.repoKey && w.pr === o.pr
   const exact = windows.find((w) => same(w) && (!o.worktree || path.resolve(w.worktree) === path.resolve(o.worktree)))
   if (exact || o.mode === 'new') return exact
-  return [...windows].filter((w) => w.repoKey === o.repoKey).sort((a, b) => b.at - a.at)[0]
+  return [...windows].filter((w) => w.repoKey === o.repoKey).sort((a, b) => (b.focused ?? 0) - (a.focused ?? 0) || b.at - a.at)[0]
 }
 
 // ---------- requests ----------
