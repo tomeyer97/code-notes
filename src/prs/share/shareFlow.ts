@@ -15,7 +15,7 @@ import { fireAndForget, showError } from '../../platform/run'
 import { githubLogins, githubName } from '../github'
 import { readPersonalTour } from '../tour/personalTour'
 import type { PrContext } from '../tour/prContext'
-import { REFRESH_FIRST, SHARE_YES, shareFailureText, sharedText, shareQuestion } from './shareTexts'
+import { SHARE_YES, shareFailureText, sharedText, shareQuestion } from './shareTexts'
 import { shareTour, type SharePlan } from './shareTour'
 import { branchIsHere, committedHere, headOf, type PrDiff } from '../tour/tourGit'
 
@@ -35,8 +35,9 @@ export async function mayShare(ctx: PrContext, pr: PrRef, diff: PrDiff | undefin
   return canShareTour(definedOnly({ login, author: author || undefined, sameRepo, committedHere: committed }))
 }
 
-/** What the flow needs of the tour's line: the line as it is, the offer's state set, a Refresh (Refresh First). */
-export interface ShareDeps { ctx: PrContext; bar: Bar; setShare(s: Bar['share']): void; refresh(): Promise<void> }
+/** What the flow needs of the tour's line: the line as it is, the offer's state set, the tour brought up to date
+ *  first (Add Steps First / Refresh First), and which tour on the branch it replaces ("Bob Martins's tour"). */
+export interface ShareDeps { ctx: PrContext; bar: Bar; setShare(s: Bar['share']): void; refresh(): Promise<void>; replaces?: string }
 
 /** What adding the tour needs: its pull request, the head branch, the remote and the tour file's JSON; undefined when
  *  one of them is missing. */
@@ -88,8 +89,8 @@ async function githubLogin(author: string | undefined): Promise<string | undefin
 
 /** One modal: what adding the tour does to the branch; a tour behind its head says so first (Refresh First). */
 async function confirmShare(d: ShareDeps, p: SharePlan): Promise<'yes' | 'refresh' | undefined> {
-  const behind = d.bar.behind ? { text: d.bar.behind, missesNew: !!d.bar.notCovered } : undefined
-  const q = shareQuestion(d.ctx.prNumber, p, behind)
-  const a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, SHARE_YES, ...(q.refreshFirst ? [REFRESH_FIRST] : []))
-  return a === SHARE_YES ? 'yes' : a === REFRESH_FIRST ? 'refresh' : undefined
+  const behind = d.bar.behind ? { text: d.bar.behind, missesNew: !!d.bar.notCovered, addSteps: !!d.bar.addSteps } : undefined
+  const q = shareQuestion(d.ctx.prNumber, p, behind, d.replaces)
+  const a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, SHARE_YES, ...(q.first ? [q.first] : []))
+  return a === SHARE_YES ? 'yes' : a && a === q.first ? 'refresh' : undefined
 }

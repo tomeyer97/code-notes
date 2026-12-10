@@ -362,16 +362,19 @@ Never written automatically on click: it costs the reader's model time and money
 the head branch is in the clone's repository at the pull request's head (a fork's is not there) and the person is the
 author: the GitHub account VS Code is signed in with (asked silently, never a prompt) is the link's `author`; not
 signed in to GitHub in VS Code, the person's git identity (`user.email`) wrote a commit of the pull request (the push
-decides the rest). One modal confirms it first: "Adds 1 commit (+N lines, collapsed on GitHub) to <branch>; CI runs
-again." It writes the tour into the check file's `journey` when the branch has a check file without a tour (and the
+decides the rest); and the branch doesn't have this very tour already (the same title, question and steps: shared,
+the offer goes). One modal confirms it first: "Replaces Bob Martins's tour on the pull request." when the branch has a
+shared tour, then "Adds 1 commit (+N lines, collapsed on GitHub) to <branch>; CI runs again." (N: the lines it
+changes). It writes the tour into the check file's `journey` when the branch has a check file without a tour (and the
 tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` with `"sharedBy"` in its `pr` (the GitHub name,
 else the login, else the git name: the credit stays with whoever shared it); one commit "Add a tour of this change" (only that file:
 the `.gitattributes` line that collapses it on GitHub is the setup command's, never this commit's), then
 `git push <remote> HEAD:<branch>`. A tour behind its head says so in the modal first ("This tour is 1 commit behind:
-reviewers get it as it is", **Refresh First**); "collapsed on GitHub" only when the repository has the line. The commit is made in
+reviewers get it as it is", **Add Steps First**, or **Refresh First** for a tour written before a force-push); "collapsed on GitHub" only when the repository has the line. The commit is made in
 the author's own clone when it has the branch checked out at the pull request's head (their next push is not
 refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
-on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
+on, no permission, a protected branch) is explained and nothing is forced; a failed commit is said in git's own words
+(never "Command failed: git …"), and nothing to commit as "<branch> has this tour already". A reviewer's tour stays theirs (we never
 push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
 documentation (marked generated). The comment (part 1) and the panel then both say "Tour by <name>".
 

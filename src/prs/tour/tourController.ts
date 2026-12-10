@@ -31,7 +31,8 @@ import { githubName } from '../github'
 import { mayShare, shareFlow } from '../share/shareFlow'
 import { newCommits, otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { diffHunks, headOf } from './tourGit'
-import { otherTour, passedOverLine, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
+import { otherTour, passedOverLine, sameTour, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
+import { tourCredit } from '../../core/prTour'
 
 export type { PrTourPorts } from './prContext'
 
@@ -203,8 +204,22 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
         this.bar.notCovered = notInTourLine(gaps, 'opened')
       }
     }
-    const offer = isOwn(found) && !!found.pr && (await mayShare(this.ctx, found.pr, diff))
+    // Shared already (the branch has this very tour): nothing to offer.
+    const offer = isOwn(found) && !!found.pr && !this.onBranch(found) && (await mayShare(this.ctx, found.pr, diff))
     this.setShare(offer ? 'offer' : this.bar.share)
+  }
+
+  /** The author's tour on the branch is this very tour (the person shared it): same title and steps. */
+  private onBranch(own: FoundTour): boolean {
+    return this.tours.all.some((t) => !isOwn(t) && !t.copy && sameTour(t.tour, own.tour))
+  }
+
+  /** The tour on the branch that sharing would replace, by whose it is ("Bob Martins's tour"); none: undefined. */
+  private replaces(): string | undefined {
+    const t = this.tours.all.find((x) => x.source === 'shared')
+    if (!t) return undefined
+    const name = tourCredit({ sharedBy: t.sharedBy, author: this.ctx.intent.author })
+    return name ? `${name}'s tour` : 'the tour shared before'
   }
 
   // ---------- the panel (journeys/panel/features/pullRequest.ts) and its buttons ----------
@@ -241,7 +256,10 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     refresh: async ({ lj }) => lj && this.refresh(lj),
     own: () => this.showPage({ asked: true, passedOver: [] }),
     other: () => this.openOther(),
-    share: async ({ lj }) => lj && shareFlow(lj, { ctx: this.ctx, bar: this.bar, setShare: (st) => this.setShare(st), refresh: () => this.refresh(lj) }),
+    share: async ({ lj }) => lj && shareFlow(lj, {
+      ctx: this.ctx, bar: this.bar, setShare: (st) => this.setShare(st), replaces: this.replaces(),
+      refresh: () => (this.bar.addSteps ? this.addSteps() : this.refresh(lj)),
+    }),
     // Both: a tour needs a newer Code Journeys (its page in the Extensions view).
     update: async () => { await vscode.commands.executeCommand('extension.open', this.ports.extensionId) },
     // The page. Its way back: the tour that was shown.

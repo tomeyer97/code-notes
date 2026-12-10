@@ -88,5 +88,10 @@ export function tourTitle(t: Pick<FoundTour, 'source' | 'tour' | 'copy'>, all: r
   return `${tourName(t, all)} (${n} step${n === 1 ? '' : 's'})`
 }
 
+/** Two tours walk the same: the same title, question and steps (what sharing commits; `pr`, `model` and the dates
+ *  aside). */
+export const sameTour = (a: Record<string, unknown>, b: Record<string, unknown>): boolean =>
+  JSON.stringify([a.title, a.question, a.steps]) === JSON.stringify([b.title, b.question, b.steps])
+
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
 export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`
