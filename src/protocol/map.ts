@@ -123,19 +123,26 @@ export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back'
  *  tour" goes back to it. */
 export interface PrTourInfo {
   prTour?: {
+    /** The whole byline, ready to show (core/prTour.ts tourByline): "Shared by Ann · written with Claude · for
+     *  a1b2c3d · 1 commit behind". Its actions follow it on the same line. */
     by: string
     /** The tour is behind or rewritten (the line is amber). */
     behind?: boolean
+    /** Show Refresh (a flag: the label is the page's). */
     refresh?: boolean
+    /** Show Write my own (a flag: the label is the page's). */
     own?: boolean
-    /** The other tour of the pull request: "Your tour", "Author's tour". */
+    /** The other tour of the pull request: both the button's label ("Your tour", "Author's tour") and whether it is
+     *  shown (none: no other tour). */
     other?: string
     /** The steps on lines the pull request changed (the others show context). */
     changed?: number[]
     /** After a Refresh: changes the tour doesn't cover ("Not in the tour: a.js, b.js"). */
     notCovered?: string
+    /** Show Add this tour to the pull request: `offer` the button, `sharing` it disabled while the tour is pushed. */
     share?: 'offer' | 'sharing'
   }
+  /** Another journey is shown in a pull request's window: the label of the link back to its tour ("‹ the tour"). */
   prBack?: string
 }
 
