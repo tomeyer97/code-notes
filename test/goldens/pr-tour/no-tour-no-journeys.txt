@@ -2,7 +2,3 @@
 Opens this PR in VS Code · no tour yet
 
 <!-- code-notes-pr-tour -->
---- check run "PR tour" (neutral): No tour yet
-[Tour this PR in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
-
-Opens this PR in VS Code · no tour yet

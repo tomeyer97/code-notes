@@ -1,7 +1,7 @@
 # PR tours (design)
 
 Status: all four parts are built: the comment (part 1), the link and the worktree (parts 2 and 3) and the tour
-in the new window (part 4).
+in the review window (part 4).
 
 A button on every pull request: **Tour this PR in VS Code**. One click opens the PR's code in VS Code, checked out
 next to your own work, with a journey of the change open in the panel. If the PR already has a tour, it opens at once;
@@ -26,7 +26,7 @@ PR page                         browser                      VS Code (any window
 
 ## Parts
 
-### 1. The comment and the check run (a GitHub Action, no server)
+### 1. The comment (a GitHub Action, no server)
 
 **Setup, per repository:** one workflow file, `.github/workflows/pr-tour.yml`, and one `.gitattributes` line,
 `.code-notes/tours/** linguist-generated=true` (GitHub collapses shared tours in Files changed). The command
@@ -35,15 +35,18 @@ own version tag; the line appended to `.gitattributes` unless it is there) and o
 them into the default branch: `pull_request_target` runs the workflow as the base branch has it, so the pull request
 that adds it gets no comment, and open pull requests get theirs when reopened or when their tour changes. In a
 repository with no GitHub remote it first asks ("This repository has no GitHub remote: PR tours need GitHub pull requests.") and writes only
-on **Add Anyway**. A workflow already there is opened, never overwritten; when its `uses:` pins another ref than this
-version (a `# v<version>` comment after a commit counts), or its triggers or permissions are an older setup's (one
-that ran on every push), one line says so with **Update the pin**: it replaces the `on:` and `permissions:` blocks
-with this version's and moves the pin to `v<version>`, keeping the job, its name and its `with:` inputs. A pin to a
-commit is kept (its new sha can't be known here): the message asks to update the sha to `v<version>`'s commit. No account, no secret (the workflow's `GITHUB_TOKEN`), no server. Each reviewer
+on **Add Anyway**. A workflow already there is opened, never overwritten; when its pin (`uses:` at
+another ref than this version; a `# v<version>` comment after a commit counts), its triggers or its permissions are
+not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.28.0),
+triggers and permissions." **Update** replaces only those (the `on:` and `permissions:` blocks, the pin moved to
+`v<version>`), keeps the job, its name and its `with:` inputs, and says what it changed. An older grant of
+`checks: write` alone doesn't count as out of date (harmless, unused). A pin to a commit is kept (its new sha can't be
+known here): the message asks to update the sha to `v<version>`'s commit. The `.gitattributes` line is written here,
+once, not by sharing a tour (a pull request's size stays the change's). No account, no secret (the workflow's `GITHUB_TOKEN`), no server. Each reviewer
 installs the extension once.
 
 ```yaml
-# Code Journeys PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# Code Journeys PR tours: a "Tour this PR in VS Code" comment on every pull request
 # (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
 # shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
 # GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
@@ -56,7 +59,6 @@ on:
     paths: ['.code-notes/tours/**', 'understanding/**']
 permissions:
   pull-requests: write
-  checks: write
   contents: read
 jobs:
   comment:
@@ -75,14 +77,12 @@ and still run on every push of one with a tour; an early exit inside the job is 
 `paths` are those of the pushed commits: exactly "this push changed the tour". The job then finds the branch's open
 pull request (the pulls API; none: it stops at once). A fork's push happens in the fork and starts nothing here: a
 fork's author can't share a tour on the branch anyway (Share it, part 4). `branches-ignore: [main, master]` skips the
-merge of a pull request with a tour. Because nothing runs on a plain push, the comment and the check run are about the
-head they last saw: the check run stays on that commit (a later commit has none until the tour changes or the pull
-request reopens), the link opens the latest head anyway (the extension fetches it), and the comment never says "N
-commits behind".
+merge of a pull request with a tour. Because nothing runs on a plain push, the comment is about the head it last saw;
+the link opens the latest head anyway (the extension fetches it).
 
 **Roll out** (the README's box): one short job per pull request, plus one when the tour changes; a tour only when a
-reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a tour, VS Code's GitHub sign-in to
-share one); many repositories: an organisation ruleset requiring this workflow; `pull_request_target` is safe because
+reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a
+tour, push access to the branch to share one); many repositories: an organisation ruleset requiring this workflow; `pull_request_target` is safe because
 nothing of the pull request is checked out or run. A shared tour stays in the repository after merge, as the change's
 documentation.
 
@@ -98,38 +98,42 @@ It keeps ONE comment on the pull request up to date, found again by the marker `
 
 ```markdown
 [![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/<ref>/action/tour-badge.svg?sanitize=true)](https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…)
-Tour by `<login>` · 7 steps · for a1b2c3d
+Tour by Ann Lee · 7 steps · 2 commits behind
 Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<base>/api/orders.js#L14-L17) step 3 · …
 ```
 
 1. **The badge** (`action/tour-badge.svg`, read at the ref the action runs from: `github.action_ref`, so a tag, a
    branch or a commit all work; `v<version>` when the runner gives none) links to the open page (part 2) with the
    repository, the pull request, its head commit, branch, base, author and host.
-2. **The tour's status**: "Tour by `<login>` · N steps · for <short sha>" when the head has a shared tour (the
-   understanding check file's `journey`, else `.code-notes/tours/<branch-slug>.json`). The login is whoever last
-   committed that file (the commits API), in a code span: never an @-mention; "Tour · N steps" when GitHub doesn't
-   know one. Never "N commits behind": the comment is not updated on every push (When it runs), so a count would
-   go stale; VS Code shows how far behind the tour is when it opens. A tour file that is there but can't be used
-   says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it needs a newer Code Journeys". Else
-   "Opens this PR in VS Code · no tour yet": the click opens it, never writes a tour.
+2. **The tour's status**: "Tour by <name> · N steps" when the head has a shared tour (the understanding check file's
+   `journey`, else `.code-notes/tours/<branch-slug>.json`). The name is the tour's `pr.sharedBy` (written by the
+   author's VS Code when sharing), else the pull request author's login; never whoever last committed the file (a
+   reformat would take the credit), and never an @-mention (`@` is dropped). When the tour was written for an earlier
+   commit, how far behind it was when the job ran, in words: "2 commits behind" (commits that change only Code
+   Journeys' own files, such as the one that shared it, don't count; the compare API, then each commit's files for up
+   to 20), "written before a force-push" (its commit is not in the head's history), or "written for an earlier
+   commit" (GitHub can't compare). Current: nothing more. No bare commit hash. The job doesn't run on every push (When
+   it runs), so the count is as of the tour's last change; VS Code shows the live state. A tour file that is there but
+   can't be used says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it
+   needs a newer Code Journeys". Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
+   tour.
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
    on the base line above them); the journeys whose steps cover the most changed lines come first, at the step
-   covering the most. A journey covering under 10% of the changed lines (and under 50) is not named: a few incidental
-   lines (a config value beside a new feature) would point away from what the change is about.
+   covering the most. A journey is named only when it covers at least 20% of ALL the pull request's changed lines
+   (new files included; Code Journeys' own files left out), or 50 of them: a route inserted beside the one a journey
+   walks, or a config value next to a new feature, would point away from what the change is about.
 
-**Small changes** (`src/core/prSize.ts`, from the files API's additions and deletions: docs only, or under 20 changed
-code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
+**Small changes** (`src/core/prSize.ts`, from the files API's additions and deletions, Code Journeys' own files left
+out: docs only, or under 20 changed code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
 no journeys).
 
-**The check run** "PR tour" on the head commit carries the same link (as its details URL and in its summary) and the
-status, where reviewers look: the merge box and the Checks tab, beside Files changed. Title: "Tour ready · N steps",
-"No tour yet", "Small change" or why the tour can't be used. Its conclusion is success with a tour, else neutral: it
-never blocks merging. One per commit it ran for, updated in place (not on every commit: When it runs). It needs `checks: write`; refused, the job prints a warning
-and still passes (the comment is there).
+**No check run**: a check run belongs to one commit, and the workflow doesn't run on every
+push, so it vanished from the merge box after the first fix-up push, and a green tick for a link read like a passed
+gate. The comment is the one entry. A workflow that still grants `checks: write` keeps working (the grant is unused).
 
 Only GitHub API calls (the pull request's files, the contents API at the head and base commits, compare and commits,
-the comments, the check runs): no model call, and it never checks out, builds or runs the pull request's code. That
+the comments): no model call, and it never checks out, builds or runs the pull request's code. That
 makes `pull_request_target` safe, which fork pull requests need (`pull_request` from a fork gets a read-only token). A
 failed API call leaves the comment as it was and fails the job (exit 2) with one line saying which call.
 
@@ -145,11 +149,16 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   `web/open/page.ts` and `src/core/prLink.ts` (`npm run build`, committed, checked up to date), so it checks the
   fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-notes/pr?…` link itself. A bad
   value: "This link can't be opened" and which value, no navigation.
-- **What the reader sees**: "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once.
-  If the page still has the focus 2 s later (nothing took it), or gets it back, it shows **Nothing happened?**:
-  install Code Journeys (Marketplace, Open VSX), **Try again**, and "VS Code may be asking for permission: look at its
-  window" (VS Code's "Allow 'Code Journeys' to open this URI?" can sit behind the browser). One line for people without
-  VS Code links to the README.
+- **What the reader sees**: "‹ Back to pull request #N" (a link to the pull request, built from the checked values),
+  then "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once. A host other than
+  github.com is named ("… from example.com", "‹ Back to pull request #N on example.com"), as VS Code's own question
+  names it. 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
+  pull request #N of owner/name in VS Code · You can close this tab." with a quiet **Didn't open?**; if it still has the
+  focus (nothing took it), or gets it back without having lost it (a background tab), **Nothing happened?**: install
+  Code Journeys or update it to 0.28 or later (older versions ignore the link; Marketplace, Open VSX), **Try again**,
+  and "VS Code may be asking for permission: look at its window" (VS Code's "Allow 'Code Journeys' to open this
+  URI?" can sit behind the browser). A line for a phone or a reader without VS Code links the pull request on GitHub,
+  and the README. GitHub Markdown can't make the badge open a new tab, so the back link is the way back.
 - **The page itself**: static HTML, CSS and one script from the same origin; a CSP meta (`default-src 'none';
   script-src 'self'; style-src 'self'; img-src 'self'`), no inline script, nothing from elsewhere (no fonts, no
   analytics); light and dark; works from 320 px up. `test/open-page/check.mjs` (CI) runs it in Chromium with every
@@ -229,7 +238,7 @@ Ones with edits or with the person's notes (git-ignored, so git calls them clean
 removes none. Personal tours live outside the worktree, so removing it never loses one.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
-offers the install links and **Try again**.
+offers the install links (or an update to 0.28 or later) and **Try again**.
 
 ### 4. Where the tour comes from
 
@@ -278,9 +287,11 @@ alone when it can't be read), the changed files by top folder (Code Journeys' ow
 - else **Write a tour of this PR · about N min** (by the tour's size) and **Copy the prompt**.
 
 Write runs the journey writer (Claude Code with the code-journey skill) with the check's tour rules: 2-10 steps by the
-change's size, the changed code and the code it depends on, every changed hunk on a step (a tour never skips part of
-the change; edited docs get a step too), the change being `git diff <merge base>...<head>` with the base branch
-fetched in the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
+change's size (up to 12 from 300 changed lines), the changed code and the code it depends on, every changed hunk on a
+step (a tour never skips part of the change; edited docs get a step too; a change too big for its steps names the
+files no step shows in the last step's "Not covered: …" line), the change being
+`git diff <merge base>...<head> -- . ':(exclude).code-notes'` (no step on a shared tour) with the base branch fetched in
+the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
 the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for
 any agent on the clipboard: the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
@@ -306,7 +317,7 @@ the author's own clone when it has the branch checked out at the pull request's 
 refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
 on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
 push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
-documentation (marked generated). The comment (part 1) will then say "Tour by `<author>`" (whoever committed the tour file).
+documentation (marked generated). The comment (part 1) will then say "Tour by <name>" (the tour's `pr.sharedBy`, else the pull request's author).
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
 tour of the same code (its `head`, or a later commit that changed only Code Journeys' own files, such as the one that
@@ -347,14 +358,15 @@ workflow file in each repo, or tours written server-side.
    understanding check later writes its tour and a shared tour of the same head exists, it takes that one instead of
    writing another.
 5. **Every pull request** gets the comment (in a repository that has the workflow); a small change gets one line,
-   "Open in VS Code", without a tour offer. The same link is also a "PR tour" check run.
+   "Open in VS Code", without a tour offer. No check run: the comment is the one entry on GitHub (a check run belongs
+   to one commit and vanished after the next push).
 6. **Posts as `github-actions`**; an optional `token` input lets a repository post as its own GitHub App.
 7. **The badge opens our own page** (`docs/open/` on GitHub Pages from `main`), not vscode.dev/redirect: values in the
    fragment (private), checked with the extension's rules and never forwarded as given (no open redirect), with help
    when nothing happens. An `open-page` input lets a company host its own copy. `docs/.nojekyll`: served as committed.
 8. **Not on every push** (private repositories pay a minute per run): opened, reopened, ready for review, and a push
-   that changes a shared tour (`push` + `paths`, When it runs). The comment names the tour's commit, never "N commits
-   behind".
+   that changes a shared tour (`push` + `paths`, When it runs). The comment says how far behind the tour was when it
+   ran, in words; VS Code shows the live state.
 
 ## Risks still to check
 

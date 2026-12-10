@@ -1,13 +1,13 @@
-// The comment's text and the check run's: a few short lines and the marker that finds the comment again. Pure: the
+// The comment's text: a few short lines and the marker that finds the comment again. Pure: the
 // golden tests pin it.
 //   [badge](the open page, which opens the vscode:// link)
-//   Tour by `ada` · 7 steps · for a1b2c3d      or      Opens this PR in VS Code · no tour yet
+//   Tour by Ada Lovelace · 7 steps · 2 commits behind      or      Opens this PR in VS Code · no tour yet
 //   (or why the tour file there can't be used: unreadable, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
-import { prOpenUrl, REPO, shortSha, validLinkValue, type PrLink } from '../../src/core/prLink'
+import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
 import type { JourneyPick } from './journeys'
-import { isProblem, type FoundTour, type TourProblem } from './tour'
+import { isProblem, type FoundTour, type SharedTour, type TourProblem } from './tour'
 
 /** Finds the comment again on the next run (an HTML comment: not shown). */
 export const MARKER = '<!-- code-notes-pr-tour -->'
@@ -15,8 +15,6 @@ export const BADGE_TEXT = 'Tour this PR in VS Code'
 export const OPEN_TEXT = 'Open in VS Code'
 /** No tour yet: what the click does, and that nothing is written by it. */
 export const NO_TOUR = 'Opens this PR in VS Code · no tour yet'
-/** The check run's name (the merge box and the Checks tab). */
-export const CHECK_NAME = 'PR tour'
 
 /** The badge image at `ref` of the action (the tag, branch or commit it runs from): the SVG committed in action/. */
 export const badgeUrl = (ref: string): string =>
@@ -57,46 +55,30 @@ function tourLines(p: CommentParts): string[] {
 const journeysLine = (p: CommentParts) =>
   `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`
 
-/** The check run: always a passing conclusion (it never blocks merging); the link as its details and in its summary. */
-export interface CheckRunText { title: string; summary: string; conclusion: 'success' | 'neutral'; detailsUrl: string }
-
-export function checkRunText(p: CommentParts): CheckRunText {
-  const detailsUrl = prOpenUrl(p.link, p.openPage)
-  const status = p.tour ? statusLine(p.tour) : p.small ? '' : NO_TOUR
-  const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...(status ? [status] : [])].join('\n\n')
-  const ready = !!p.tour && !isProblem(p.tour)
-  return { title: titleOf(p), summary, conclusion: ready ? 'success' : 'neutral', detailsUrl }
-}
-
-/** The check run's title: the tour's state, or why there is none. */
-function titleOf(p: CommentParts): string {
-  const t = p.tour
-  if (isProblem(t)) return t.problem === 'newer' ? 'Tour needs a newer Code Journeys' : 'Tour can\'t be read'
-  if (t) return `Tour ready · ${count(t.steps, 'step')}`
-  return p.small ? 'Small change' : 'No tour yet'
-}
-
 /**
- * The tour's line: who committed it, how long, for which commit (not how far behind: the comment is not updated on
- * every push, VS Code shows that); why its file can't be used; or what the click does when there is none.
+ * The tour's line: whose it is, how long, and how far behind the head it was when this ran, in words (no bare commit
+ * hash: it means nothing to a reviewer); why its file can't be used; or what the click does when there is none.
  */
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
-  const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, 'step')]
-  if (tour.commit) parts.push(`for ${shortSha(tour.commit)}`)
+  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ''}`, count(tour.steps, 'step')]
+  const behind = behindText(tour.behind)
+  if (behind) parts.push(behind)
   return parts.join(' · ')
+}
+
+/** How far behind, in words: a count of code commits, a force-push, or just "earlier" when GitHub can't say. */
+function behindText(behind: SharedTour['behind']): string | undefined {
+  if (behind === undefined) return undefined
+  if (behind === 'rewritten') return 'written before a force-push'
+  if (behind === 'unknown') return 'written for an earlier commit'
+  return `${count(behind, 'commit')} behind`
 }
 
 function problemLine(t: TourProblem): string {
   if (t.problem === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ''} can't be read: fix or delete it`
-}
-
-/** Whoever committed the tour, named without a mention (a code span never notifies anyone). */
-function byWhom(login: string | undefined): string {
-  if (!login) return ''
-  return validLinkValue('author', login) ? ` by \`${login}\`` : ' by the author'
 }
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -108,9 +90,9 @@ function journeyLink(p: CommentParts, j: JourneyPick): string {
   return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`
 }
 
-/** A journey title as plain text on one line: Markdown, HTML and @mentions escaped, at most 80 characters. */
-export function plain(title: string): string {
+/** Text as plain text on one line: Markdown, HTML and @mentions escaped, at most `max` characters. */
+export function plain(title: string, max = 80): string {
   const one = title.replace(/\s+/g, ' ').trim()
-  const short = one.length > 80 ? `${one.slice(0, 79)}…` : one
+  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one
   return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`)
 }

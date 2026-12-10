@@ -92,10 +92,17 @@ export function parseNumstat(out: string): ChangedFile[] {
   })
 }
 
-/** The tour's kind and step range for the change (the check's tourSize): 2-3 small, up to 6-10 large. */
+/** From this many changed lines a pull request's tour may take up to BIG_STEPS steps (still every file in a step, or
+ *  named in the last step's "Not covered" line). */
+export const BIG_CHANGE_LINES = 300
+const BIG_STEPS = 12
+
+/** The tour's kind and step range for the change (the check's tourSize): 2-3 small, up to 6-10 large, 6-12 big. */
 export function tourShape(d: Pick<PrDiff, 'added' | 'removed' | 'docsOnly'>): Pick<PrChange, 'kind' | 'steps'> {
   const kind = changeKind(d)
-  return { kind, steps: tourSize(kind, d.added + d.removed) }
+  const lines = d.added + d.removed
+  const [lo, hi] = tourSize(kind, lines)
+  return { kind, steps: [lo, kind === 'code' && lines >= BIG_CHANGE_LINES ? BIG_STEPS : hi] }
 }
 
 /**

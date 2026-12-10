@@ -20,7 +20,6 @@ var NAME = /^[A-Za-z0-9._-]{1,100}$/;
 var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
 var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 var isCommitSha = (v) => SHA.test(v);
-var shortSha = (sha) => sha.slice(0, 7);
 var isCommitOrShortSha = (v) => /^[0-9a-f]{7,64}$/.test(v);
 var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
@@ -155,6 +154,10 @@ var REPO_URL = "https://github.com/tomeyer97/code-notes";
 var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
 var CI_URL = `${DOCS_URL}#in-ci`;
 var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
+var SKILL_DIR = ".claude/skills/understanding-check";
+
+// cli/understanding/changeFiles.ts
+var own = (file) => file.startsWith(`${DIR}/`) || file.startsWith(".code-notes/") || file === ".gitattributes" || file === ".ignore" || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file);
 
 // cli/understanding/checkFile.ts
 function slugOf(branch) {
@@ -182,20 +185,40 @@ async function sharedTour(gh, ctx) {
   };
   const found = await inCheckFile() ?? await inTourFile();
   if (!found || isProblem(found.tour)) return found?.tour;
-  const by = await committer(gh, ctx, found.file);
-  return { ...found.tour, ...by ? { by } : {} };
+  const by = found.tour.by ?? (ctx.author || void 0);
+  const behind = await behindBy(gh, ctx, found.tour.commit);
+  return { ...found.tour, ...by ? { by } : {}, ...behind === void 0 ? {} : { behind } };
 }
 function tourIn(tour, file, fallback) {
   const version = tour?.version;
   if (typeof version === "number" && version > VERSIONS.journey) return { problem: "newer", file, version };
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
   const commit = [tour.commit, fallback].find((c) => typeof c === "string" && isCommitOrShortSha(c));
-  return { steps: tour.steps.length, ...commit ? { commit } : {} };
+  const by = sharedBy(tour.pr?.sharedBy);
+  return { steps: tour.steps.length, ...commit ? { commit } : {}, ...by ? { by } : {} };
 }
-async function committer(gh, ctx, file) {
-  const list = await gh.find(`/repos/${ctx.repo}/commits?sha=${ctx.head}&path=${encodeURIComponent(file)}&per_page=1`);
-  const login = Array.isArray(list) ? list[0]?.author?.login : void 0;
-  return typeof login === "string" && login ? login : void 0;
+function sharedBy(v) {
+  if (typeof v !== "string") return void 0;
+  const name = v.replace(/@/g, "").replace(/\s+/g, " ").trim();
+  return name ? name : void 0;
+}
+var MAX_COMMITS_READ = 20;
+async function behindBy(gh, ctx, commit) {
+  if (!commit || ctx.head.startsWith(commit)) return void 0;
+  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
+  if (!cmp) return "unknown";
+  if (cmp.status === "diverged" || cmp.status === "behind") return "rewritten";
+  const ahead = cmp.ahead_by;
+  if (typeof ahead !== "number" || ahead < 1) return void 0;
+  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f) => own(String(f?.filename)))) return void 0;
+  const commits = Array.isArray(cmp.commits) ? cmp.commits : [];
+  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return ahead;
+  let n = 0;
+  for (const c of commits) {
+    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files;
+    if (!Array.isArray(files) || !files.length || files.some((f) => !own(String(f?.filename)))) n++;
+  }
+  return n || void 0;
 }
 function readJson(text) {
   if (text === void 0) return { ok: false, missing: true };
@@ -215,7 +238,6 @@ var MARKER = "<!-- code-notes-pr-tour -->";
 var BADGE_TEXT = "Tour this PR in VS Code";
 var OPEN_TEXT = "Open in VS Code";
 var NO_TOUR = "Opens this PR in VS Code · no tour yet";
-var CHECK_NAME = "PR tour";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
   const lines = p.small ? smallLines(p) : tourLines(p);
@@ -233,33 +255,23 @@ function tourLines(p) {
   return [badge, statusLine(p.tour), ...p.journeys.length ? [journeysLine(p)] : []];
 }
 var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`;
-function checkRunText(p) {
-  const detailsUrl = prOpenUrl(p.link, p.openPage);
-  const status = p.tour ? statusLine(p.tour) : p.small ? "" : NO_TOUR;
-  const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...status ? [status] : []].join("\n\n");
-  const ready = !!p.tour && !isProblem(p.tour);
-  return { title: titleOf(p), summary, conclusion: ready ? "success" : "neutral", detailsUrl };
-}
-function titleOf(p) {
-  const t = p.tour;
-  if (isProblem(t)) return t.problem === "newer" ? "Tour needs a newer Code Journeys" : "Tour can't be read";
-  if (t) return `Tour ready · ${count(t.steps, "step")}`;
-  return p.small ? "Small change" : "No tour yet";
-}
 function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
-  const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, "step")];
-  if (tour.commit) parts.push(`for ${shortSha(tour.commit)}`);
+  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ""}`, count(tour.steps, "step")];
+  const behind = behindText(tour.behind);
+  if (behind) parts.push(behind);
   return parts.join(" · ");
+}
+function behindText(behind) {
+  if (behind === void 0) return void 0;
+  if (behind === "rewritten") return "written before a force-push";
+  if (behind === "unknown") return "written for an earlier commit";
+  return `${count(behind, "commit")} behind`;
 }
 function problemLine(t) {
   if (t.problem === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
-}
-function byWhom(login) {
-  if (!login) return "";
-  return validLinkValue("author", login) ? ` by \`${login}\`` : " by the author";
 }
 var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function journeyLink(p, j) {
@@ -267,9 +279,9 @@ function journeyLink(p, j) {
   const lines = j.range.end > j.range.start ? `L${j.range.start}-L${j.range.end}` : `L${j.range.start}`;
   return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`;
 }
-function plain(title) {
+function plain(title, max = 80) {
   const one = title.replace(/\s+/g, " ").trim();
-  const short = one.length > 80 ? `${one.slice(0, 79)}…` : one;
+  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one;
   return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
 }
 
@@ -306,7 +318,8 @@ function changeSize(files) {
 async function pullChanges(gh, ctx) {
   return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`));
 }
-function changesOf(pull) {
+function changesOf(all) {
+  const pull = all.filter((f) => !own(f.filename));
   const files = [];
   for (const f of pull) {
     if (f.status === "added" || typeof f.patch !== "string") continue;
@@ -316,7 +329,8 @@ function changesOf(pull) {
   }
   const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
   const size = changeSize(sizes);
-  return { files, size };
+  const total = sizes.reduce((n, f) => n + f.added + f.removed, 0);
+  return { files, total, size };
 }
 function changedWeights(patch) {
   const weights = /* @__PURE__ */ new Map();
@@ -340,28 +354,6 @@ function toRanges(sorted) {
     else ranges.push({ start: n, end: n });
   }
   return ranges;
-}
-
-// cli/pr-tour/checkRun.ts
-async function upsertCheckRun(gh, ctx, t) {
-  const want = {
-    name: CHECK_NAME,
-    details_url: t.detailsUrl,
-    status: "completed",
-    conclusion: t.conclusion,
-    output: { title: t.title, summary: t.summary }
-  };
-  const query = `check_name=${encodeURIComponent(CHECK_NAME)}`;
-  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?${query}`);
-  const mine = (Array.isArray(found?.check_runs) ? found.check_runs : []).find((c) => c?.name === CHECK_NAME);
-  if (!mine) {
-    await gh.call("POST", `/repos/${ctx.repo}/check-runs`, { ...want, head_sha: ctx.head });
-    return "created";
-  }
-  const same = mine.details_url === t.detailsUrl && mine.conclusion === t.conclusion && mine.output?.title === t.title && mine.output?.summary === t.summary;
-  if (same) return "unchanged";
-  await gh.call("PATCH", `/repos/${ctx.repo}/check-runs/${mine.id}`, want);
-  return "updated";
 }
 
 // cli/pr-tour/comment.ts
@@ -727,11 +719,11 @@ var journeySteps = (j) => ({
   title: j.title,
   steps: j.steps.map((s) => ({ file: s.file, start: s.range.start, end: s.range.end }))
 });
-var MIN_SHARE = 0.1;
+var MIN_SHARE = 0.2;
 var MIN_LINES = 50;
 var sum = (xs) => [...xs].reduce((a, b) => a + b, 0);
-function rankJourneys(journeys, changes, max = MAX_PICKS) {
-  const total = sum(changes.map((change) => sum(change.weights.values())));
+var baseTotal = (changes) => sum(changes.map((change) => sum(change.weights.values())));
+function rankJourneys(journeys, changes, total = baseTotal(changes), max = MAX_PICKS) {
   const enough = Math.min(MIN_LINES, total * MIN_SHARE);
   return journeys.map((journey, order) => ({ journey, order, ...coverage(journey, changes) })).filter((c) => c.lines > 0 && c.lines >= enough).sort((a, b) => b.lines - a.lines || a.order - b.order).slice(0, max).map(({ journey, step }) => {
     const { file, start, end } = journey.steps[step];
@@ -761,16 +753,16 @@ var VERSION = true ? "0.27.0" : "0.0.0";
 
 // cli/pr-tour/main.ts
 var EXIT = { ok: 0, failed: 2 };
-var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Journeys,
+var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Journeys,
 docs/pr-tours.md)
 
-  comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
-             or pull_request; on push, for the pushed branch's open pull request)
+  comment    create or update the comment (in a GitHub workflow on pull_request_target or pull_request; on push, for
+             the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
 PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
 PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
-Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`;
+Exit 0: done; 2: the comment couldn't be updated (one line says why).`;
 async function main(argv, env, print) {
   const [cmd] = argv;
   if (cmd === "comment") return comment(env, print);
@@ -797,20 +789,11 @@ async function comment(env, print) {
     return EXIT.failed;
   }
   const gh = github(r.ctx.api, r.ctx.token);
-  let parts;
   try {
-    parts = await partsFor(gh, r.ctx);
-    print(`PR tour comment ${await upsertComment(gh, r.ctx, commentBody(parts))} on #${r.ctx.pr}.`);
+    const body = commentBody(await partsFor(gh, r.ctx));
+    print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
   } catch (e) {
     return refused2(e);
-  }
-  try {
-    print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`);
-  } catch (e) {
-    onApiError(e, (err) => {
-      const why = err.status === 403 ? "the workflow needs `checks: write` in its permissions" : oneLine(err.message);
-      print(`::warning::PR tour: no check run (${why}); the comment is up to date.`);
-    });
   }
   return EXIT.ok;
 }
@@ -845,7 +828,7 @@ async function partsFor(gh, ctx) {
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
+    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files, changes.total),
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha

@@ -210,3 +210,11 @@ test('the docs the README links ship in the package', () => {
     assert.ok(fs.existsSync(path.join(__dirname, '../..', doc)), doc)
   }
 })
+
+test('settings read "Code Journeys" and their own names: the configuration\'s id is the keys\' prefix, so VS Code drops it ("Pull Requests: Window", not "Code Notes › Pull Requests: Window")', () => {
+  const conf = pkg.contributes.configuration
+  assert.equal(conf.title, 'Code Journeys')
+  assert.equal(conf.id, 'codeNotes')
+  for (const key of Object.keys(conf.properties)) assert.ok(key.startsWith(`${conf.id}.`), key)
+  assert.match(pkg.description, /pull request/, 'the description names what the badge on every pull request does')
+})

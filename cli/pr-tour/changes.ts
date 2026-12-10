@@ -1,8 +1,10 @@
 // What a pull request changes, from its files API (nothing is checked out): the lines it changes on the base side
 // (journeys are read from the base branch, so their steps' lines are the base's), each weighted by how many changed
-// lines sit there, and the change's size (src/core/prSize.ts: a small change gets a one-line comment).
+// lines sit there, how many lines it changes in all (new files too), and the change's size (src/core/prSize.ts: a small
+// change gets a one-line comment). Code Journeys' own files (a shared tour, the check file) count for neither.
 import { hunksOf, type LineRange } from '../../src/core/prDiffMap'
 import { changeSize, type ChangeSize } from '../../src/core/prSize'
+import { own } from '../understanding/changeFiles'
 import type { Github } from './api'
 import type { PrContext } from './env'
 
@@ -14,8 +16,9 @@ export interface FileChange {
   weights: Map<number, number>
 }
 
-/** The pull request as the comment needs it: its changed base lines and its size. */
-export interface PullChanges { files: FileChange[]; size: ChangeSize }
+/** The pull request as the comment needs it: its changed base lines, its changed lines in all (added files' too) and
+ *  its size. */
+export interface PullChanges { files: FileChange[]; total: number; size: ChangeSize }
 
 /** One entry of GitHub's pull request files API (the fields read here). */
 interface PullFile {
@@ -31,8 +34,9 @@ export async function pullChanges(gh: Github, ctx: PrContext): Promise<PullChang
   return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`))
 }
 
-/** The changed base files (added files have no base lines; a file without a patch is too big) and the size. */
-export function changesOf(pull: PullFile[]): PullChanges {
+/** The changed base files (added files have no base lines; a file without a patch is too big), the total and the size. */
+export function changesOf(all: PullFile[]): PullChanges {
+  const pull = all.filter((f) => !own(f.filename))
   const files: FileChange[] = []
   for (const f of pull) {
     if (f.status === 'added' || typeof f.patch !== 'string') continue
@@ -42,7 +46,8 @@ export function changesOf(pull: PullFile[]): PullChanges {
   }
   const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }))
   const size = changeSize(sizes)
-  return { files, size }
+  const total = sizes.reduce((n, f) => n + f.added + f.removed, 0)
+  return { files, total, size }
 }
 
 /**

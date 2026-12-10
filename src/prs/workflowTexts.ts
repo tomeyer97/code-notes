@@ -1,8 +1,9 @@
-// What Code Journeys: Add PR Tours to This Repo says (no vscode: unit-tested): after writing the workflow, and after
-// updating an existing one's pin, triggers and permissions.
+// What Code Journeys: Add PR Tours to This Repo says (no vscode: unit-tested): after writing the workflow and the
+// .gitattributes line; for an existing workflow that is out of date, which of its pin, triggers and permissions Update
+// changes; and after Update, what it changed.
 import * as path from 'path'
 import { PR_TOUR_WORKFLOW } from '../core/prTourRecipe'
-import { actionPin, isShaPin, pinIsCurrent, workflowIsCurrent } from './workflowPin'
+import { actionPin, isShaPin, outdatedParts, type ActionPin, type WorkflowPart } from './workflowPin'
 
 /** The workflow's file name, as the messages name it. */
 const WORKFLOW = path.posix.basename(PR_TOUR_WORKFLOW)
@@ -21,31 +22,43 @@ export const updateSha = (version: string): string =>
 
 export const ALREADY_THERE = `${WORKFLOW} is there already: opened as it is.`
 
-export const pinDiffers = (ref: string, version: string): string =>
-  `${WORKFLOW} uses the action at ${ref}; this extension is ${version}.`
+/** The button that brings an out-of-date workflow to this version. */
+export const UPDATE = 'Update'
 
-/** The pin is current but the triggers or permissions are an older setup's (on every push). */
-export const OLDER_SETUP = `${WORKFLOW} is an older setup: it runs on every push.`
+/** Parts in words, the pin as `pin` says it: "its pin (v0.1.0 → v1.2.3), triggers and permissions". */
+function partsText(parts: WorkflowPart[], pin: string): string {
+  const words = parts.map((p) => (p === 'pin' ? pin : p))
+  const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0]
+  return `its ${list}`
+}
+
+/** The workflow is not this version's: what Update changes. */
+export function outOfDate(parts: WorkflowPart[], pin: ActionPin | undefined, version: string): string {
+  const pinWord = isShaPin(pin) ? 'pin (a commit: you move it)' : `pin (${pin?.ref} → v${version})`
+  return `${WORKFLOW} is out of date. ${UPDATE} changes ${partsText(parts, pinWord)}.`
+}
 
 /** The files to merge: the workflow when this run wrote it, .gitattributes when it marked tours generated. */
 const toMerge = (o: { workflow: boolean; marked: boolean }) =>
   [...(o.workflow ? [WORKFLOW] : []), ...(o.marked ? [GITATTRIBUTES] : [])]
 
-/** What the command says after writing: the line, and whether it offers to update the pin. */
+/** What the command says after writing: the line, and the parts Update would change (none: no Update offered). */
 export function setupMessage(o: { created: boolean; marked: boolean; workflow: string; version: string }): {
   text: string
-  updatePin: boolean
+  outdated: WorkflowPart[]
 } {
-  const pin = o.created ? undefined : actionPin(o.workflow)
-  if (pin && !pinIsCurrent(pin, o.version)) return { text: pinDiffers(pin.ref, o.version), updatePin: true }
-  if (pin && !workflowIsCurrent(o.workflow, o.version)) return { text: OLDER_SETUP, updatePin: true }
+  const outdated = o.created ? [] : outdatedParts(o.workflow, o.version)
+  if (outdated.length) return { text: outOfDate(outdated, actionPin(o.workflow), o.version), outdated }
   const files = toMerge({ workflow: o.created, marked: o.marked })
-  return { text: files.length ? mergeIt(files) : ALREADY_THERE, updatePin: false }
+  return { text: files.length ? mergeIt(files) : ALREADY_THERE, outdated }
 }
 
-/** What the command says after updating the workflow to `updated`: move a commit pin by hand, or merge it. */
-export function updatedMessage(o: { updated: string; marked: boolean; version: string }): string {
+/** What the command says after Update changed `changed` of the workflow, now `updated`: move a commit pin by hand, or
+ *  merge it. */
+export function updatedMessage(o: { updated: string; changed: WorkflowPart[]; marked: boolean; version: string }): string {
   const pin = actionPin(o.updated)
-  if (pin && isShaPin(pin) && !pinIsCurrent(pin, o.version)) return updateSha(o.version)
-  return mergeIt(toMerge({ workflow: true, marked: o.marked }))
+  const done = o.changed.filter((p) => p !== 'pin' || !isShaPin(pin))
+  const said = done.length ? `Updated ${partsText(done, `pin (v${o.version})`)}. ` : ''
+  if (o.changed.includes('pin') && isShaPin(pin)) return `${said}${updateSha(o.version)}`
+  return `${said}${mergeIt(toMerge({ workflow: true, marked: o.marked }))}`
 }

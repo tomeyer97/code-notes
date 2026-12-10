@@ -72,23 +72,48 @@
     el("why").textContent = `Its "${e.param}" value is ${e.reason}. Use the link in the pull request again.`;
     el("why").hidden = false;
   }
+  var prUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`;
+  function linkBack(l) {
+    const back = el("back");
+    back.href = prUrl(l);
+    back.textContent = `‹ Back to pull request #${l.pr}${l.host === DEFAULT_HOST ? "" : ` on ${l.host}`}`;
+    back.hidden = false;
+    el("github").href = prUrl(l);
+    el("elsewhere").hidden = false;
+  }
   function open() {
     const r = parsePrFragment(location.hash);
     if (!r.ok) return broken(r.error);
-    const target = prLinkUri(r.link);
-    el("title").textContent = `Opening pull request ${prName(r.link)} in VS Code…`;
+    const l = r.link;
+    const target = prLinkUri(l);
+    const name = `${prName(l)}${l.host === DEFAULT_HOST ? "" : ` from ${l.host}`}`;
+    el("title").textContent = `Opening pull request ${name} in VS Code…`;
+    linkBack(l);
     const go = () => {
       location.href = target;
     };
-    const help = el("help");
     const showHelp = () => {
-      help.hidden = false;
+      el("done").hidden = true;
+      el("help").hidden = false;
     };
+    const showDone = () => {
+      el("title").textContent = `Opened pull request ${name} in VS Code`;
+      el("done").hidden = false;
+    };
+    let left = false;
+    window.addEventListener("blur", () => {
+      left = true;
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) left = true;
+    });
     el("again").addEventListener("click", go);
+    el("notopened").addEventListener("click", showHelp);
     go();
     setTimeout(() => {
-      if (document.hasFocus()) showHelp();
-      else window.addEventListener("focus", showHelp, { once: true });
+      if (left) return showDone();
+      if (document.hasFocus()) return showHelp();
+      window.addEventListener("focus", () => left ? showDone() : showHelp(), { once: true });
     }, HELP_AFTER_MS);
   }
   open();

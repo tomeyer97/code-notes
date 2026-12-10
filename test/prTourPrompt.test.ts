@@ -17,7 +17,9 @@ test('copy the prompt: self-contained, naming the diff range, the code-journey s
   assert.ok(p.startsWith(`Read ${SKILL}/SKILL.md and follow it (the code-journey skill; its script is ${SKILL}/scripts/journey.py) to write a tour of pull request #7 of octo/hello`), p.split('\n')[0])
   assert.match(p, /every changed hunk is on \(or inside\) a step's lines/, 'a tour never skips part of the change')
   assert.ok(!p.includes('Dropping refundReport'), 'no example title from another pull request')
-  assert.ok(p.includes(`git diff ${FROM}...${HEAD}`), 'the diff range')
+  assert.ok(p.includes(`git diff ${FROM}...${HEAD} -- . ':(exclude).code-notes'`), 'the diff range, without Code Journeys\' own files (a shared tour)')
+  assert.match(p, /No step on `\.code-notes\/`/)
+  assert.match(p, /the last step's details end with "Not covered: a\.js, b\.js", naming each changed file no step shows/)
   assert.ok(p.includes(`(${FROM.slice(0, 7)} is where it left main)`))
   assert.ok(p.includes(`Save the journey file as ${OUTPUT}`), 'the output path')
   assert.ok(p.includes(`"pr":{"host":"github.com","repo":"octo/hello","number":7,"head":"${HEAD}"}`), 'the pr field to add')
@@ -40,12 +42,13 @@ test('write: Claude Code with the skill writes one journey, slug tour, into the 
   assert.match(writePrompt({ ...change, skill: '/s', bundled: false, stage: 's' }), /^Use the code-journey skill to write a tour/)
 })
 
-test('size → step range: the check\'s tour rules (2-3 small, 2-4, 4-7, 6-10 large; documentation and removals 2-3)', () => {
+test('size → step range: the check\'s tour rules (2-3 small, 2-4, 4-7, 6-10 large, 6-12 from 300 lines; documentation and removals 2-3)', () => {
   const shape = (added: number, removed: number, docsOnly = false) => tourShape({ added, removed, docsOnly })
   assert.deepEqual(shape(5, 2), { kind: 'code', steps: [2, 3] })
   assert.deepEqual(shape(12, 3), { kind: 'code', steps: [2, 4] })
   assert.deepEqual(shape(40, 10), { kind: 'code', steps: [4, 7] })
-  assert.deepEqual(shape(300, 40), { kind: 'code', steps: [6, 10] })
+  assert.deepEqual(shape(200, 40), { kind: 'code', steps: [6, 10] })
+  assert.deepEqual(shape(300, 40), { kind: 'code', steps: [6, 12] })
   assert.deepEqual(shape(200, 0, true), { kind: 'docs', steps: [2, 3] })
   assert.deepEqual(shape(0, 120), { kind: 'removal', steps: [2, 3] })
 })
