@@ -1558,10 +1558,6 @@
           "when": "codeNotes.prWindow"
         },
         {
-          "command": "codeNotes.showPullRequest",
-          "when": "codeNotes.prWindow"
-        },
-        {
           "command": "codeNotes.writePrTour",
           "when": "codeNotes.prWindow"
         },

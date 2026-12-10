@@ -33,6 +33,8 @@ const IN_PALETTE = [
   'codeNotes.checkUnderstanding',
   'codeNotes.searchJourneys',
   'codeNotes.refresh',
+  // A pull request by number or link: from any window (the fallback when a badge link can't reach VS Code).
+  'codeNotes.openPullRequest',
 ]
 
 test('every command is either shown in the palette on purpose or has a commandPalette rule', () => {
@@ -200,8 +202,8 @@ test('a check concern\'s actions are named buttons on its thread', () => {
   }
 })
 
-test('the Check view is hidden on the default branch without a check', () => {
-  assert.equal(c.views.codeNotes.find((v: { id: string }) => v.id === 'codeNotes.check').when, '!codeNotes.checkOnBase')
+test('the Check view is hidden on the default branch without a check, and in a pull request\'s review window', () => {
+  assert.equal(c.views.codeNotes.find((v: { id: string }) => v.id === 'codeNotes.check').when, '!codeNotes.checkOnBase && !codeNotes.prWindow')
 })
 
 test('the docs the README links ship in the package', () => {
