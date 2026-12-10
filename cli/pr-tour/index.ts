@@ -1,15 +1,12 @@
-// The PR tour CLI's entry (built into cli/pr-tour.mjs): its modules' exports for the tests, and `main` when run as a
-// command.
+// The PR tour CLI's entry (built into cli/pr-tour.mjs): `main` when run as a command, and what the end-to-end tests of
+// the built file read (test/cli/pr-tour-*.test.mjs). The pure modules are tested directly (test/prTour*.test.ts).
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { main } from './main'
 
 export { main, EXIT } from './main'
-export { readContext, actionRef, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR, ACTION_REF_VAR, OPEN_PAGE_VAR } from './env'
-export { commentBody, checkRunText, statusLine, badgeUrl, plain, MARKER, NO_TOUR, BADGE_TEXT, OPEN_TEXT, CHECK_NAME } from './body'
-export { changedLines, changedWeights, changesOf } from './changes'
-export { rankJourneys, journeyItem, MAX_PICKS, MIN_SHARE, MIN_LINES } from './journeys'
-export { tourFileFor, readJson } from './tour'
+export { actionRef } from './env'
+export { badgeUrl, MARKER } from './body'
 export { VERSION } from './version'
 
 /** This file is the command being run (by real path: a symlink to it counts), not a module someone imported. */

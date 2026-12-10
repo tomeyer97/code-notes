@@ -158,19 +158,24 @@ var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
 var tourFileFor = (branch) => `.code-notes/tours/${slugOf(branch)}.json`;
 var isProblem = (t) => !!t && "problem" in t;
 async function sharedTour(gh, ctx) {
-  const read = async (file2) => readJson(await gh.text(contentsPath(ctx.repo, file2, ctx.head)));
-  const checkFile = fileFor(ctx.headRef);
-  const check = await read(checkFile);
-  let file = checkFile;
-  let found = check.ok ? tourIn(check.value?.journey, file, check.value?.head) : void 0;
-  if (!found) {
-    file = tourFileFor(ctx.headRef);
+  const read = async (file) => readJson(await gh.text(contentsPath(ctx.repo, file, ctx.head)));
+  const inCheckFile = async () => {
+    const file = fileFor(ctx.headRef);
+    const check = await read(file);
+    const tour = check.ok ? tourIn(check.value?.journey, file, check.value?.head) : void 0;
+    return tour && { tour, file };
+  };
+  const inTourFile = async () => {
+    const file = tourFileFor(ctx.headRef);
     const t = await read(file);
-    found = t.ok ? tourIn(t.value, file) ?? { problem: "unreadable", file } : t.missing ? void 0 : { problem: "unreadable", file, line: t.line };
-  }
-  if (!found || isProblem(found)) return found;
-  const by = await committer(gh, ctx, file);
-  return { ...found, ...by ? { by } : {} };
+    if (t.ok) return { tour: tourIn(t.value, file) ?? { problem: "unreadable", file }, file };
+    if (t.missing) return void 0;
+    return { tour: { problem: "unreadable", file, line: t.line }, file };
+  };
+  const found = await inCheckFile() ?? await inTourFile();
+  if (!found || isProblem(found.tour)) return found?.tour;
+  const by = await committer(gh, ctx, found.file);
+  return { ...found.tour, ...by ? { by } : {} };
 }
 function tourIn(tour, file, fallback) {
   if (typeof tour?.version === "number" && tour.version > VERSIONS.journey) return { problem: "newer", file, version: tour.version };
@@ -189,9 +194,9 @@ function readJson(text) {
     return { ok: true, value: JSON.parse(text) };
   } catch (e) {
     const msg = e.message;
-    const at = /line (\d+)/.exec(msg) ? Number(/line (\d+)/.exec(msg)[1]) : void 0;
+    const named = /line (\d+)/.exec(msg);
     const pos = /position (\d+)/.exec(msg);
-    const line2 = at ?? (pos ? text.slice(0, Number(pos[1])).split("\n").length : void 0);
+    const line2 = named ? Number(named[1]) : pos ? text.slice(0, Number(pos[1])).split("\n").length : void 0;
     return { ok: false, missing: false, ...line2 ? { line: line2 } : {} };
   }
 }
@@ -302,9 +307,6 @@ function changesOf(pull) {
   }
   const size = changeSize(pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 })));
   return { files, size };
-}
-function changedLines(patch) {
-  return toRanges(sortedLines(changedWeights(patch)));
 }
 function changedWeights(patch) {
   const weights = /* @__PURE__ */ new Map();
@@ -701,54 +703,46 @@ var MAX_PICKS = 3;
 async function baseJourneys(gh, ctx) {
   const list = await gh.find(contentsPath(ctx.repo, ctx.journeysFolder, ctx.baseSha));
   if (!Array.isArray(list)) return [];
-  const files = list.filter((e) => e?.type === "file" && /\.json$/.test(e.name)).map((e) => String(e.name)).sort().slice(0, MAX_JOURNEYS);
-  const texts = await Promise.all(files.map((n) => gh.text(contentsPath(ctx.repo, `${ctx.journeysFolder}/${n}`, ctx.baseSha))));
-  return files.flatMap((name, i) => {
-    const parsed = texts[i] === void 0 ? void 0 : parseJourney(texts[i], name.replace(/\.json$/, ""));
-    return parsed?.ok ? [journeyItem(name, parsed.value)] : [];
+  const names = list.filter((e) => e?.type === "file" && /\.json$/.test(e.name)).map((e) => String(e.name)).sort().slice(0, MAX_JOURNEYS);
+  const read = (name) => gh.text(contentsPath(ctx.repo, `${ctx.journeysFolder}/${name}`, ctx.baseSha));
+  const texts = await Promise.all(names.map(read));
+  return names.flatMap((name, i) => {
+    const text = texts[i];
+    const parsed = text === void 0 ? void 0 : parseJourney(text, name.replace(/\.json$/, ""));
+    return parsed?.ok ? [journeySteps(parsed.value)] : [];
   });
 }
-function journeyItem(key, j) {
-  return {
-    key,
-    kind: "journey",
-    title: j.title,
-    question: j.question,
-    summary: j.summary,
-    files: j.steps.map((s) => s.file),
-    stepTitles: j.steps.map((s) => s.title),
-    ranges: j.steps.map((s) => s.range),
-    steps: j.steps.length,
-    stale: 0,
-    isNew: false,
-    resume: 0
-  };
-}
+var journeySteps = (j) => ({
+  title: j.title,
+  steps: j.steps.map((s) => ({ file: s.file, start: s.range.start, end: s.range.end }))
+});
 var MIN_SHARE = 0.1;
 var MIN_LINES = 50;
-function rankJourneys(items, changes, max = MAX_PICKS) {
-  const total = changes.reduce((n, c) => n + [...c.weights.values()].reduce((a, b) => a + b, 0), 0);
+var sum = (xs) => [...xs].reduce((a, b) => a + b, 0);
+function rankJourneys(journeys, changes, max = MAX_PICKS) {
+  const total = sum(changes.map((change) => sum(change.weights.values())));
   const enough = Math.min(MIN_LINES, total * MIN_SHARE);
-  return items.map((it, i) => ({ it, i, ...coverage(it, changes) })).filter((c) => c.n > 0 && c.n >= enough).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max).map(({ it, step }) => ({ title: it.title, step: step + 1, file: it.files[step], range: it.ranges[step] }));
+  return journeys.map((journey, order) => ({ journey, order, ...coverage(journey, changes) })).filter((c) => c.lines > 0 && c.lines >= enough).sort((a, b) => b.lines - a.lines || a.order - b.order).slice(0, max).map(({ journey, step }) => {
+    const { file, start, end } = journey.steps[step];
+    return { title: journey.title, step: step + 1, file, range: { start, end } };
+  });
 }
-function coverage(it, changes) {
-  const lines = /* @__PURE__ */ new Map();
-  let step = 0, stepBest = 0;
-  it.files.forEach((f, i) => {
-    const r = it.ranges?.[i];
-    if (!r) return;
+function coverage(journey, changes) {
+  const covered = /* @__PURE__ */ new Map();
+  let best = { step: 0, lines: 0 };
+  for (const [step, place] of journey.steps.entries()) {
     let here = 0;
-    for (const c of changes) {
-      if (c.file !== f) continue;
-      for (const [line2, w] of c.weights) {
-        if (line2 < r.start || line2 > r.end) continue;
-        here += w;
-        lines.set(`${f}:${line2}`, w);
+    for (const change of changes) {
+      if (change.file !== place.file) continue;
+      for (const [line2, weight] of change.weights) {
+        if (line2 < place.start || line2 > place.end) continue;
+        here += weight;
+        covered.set(`${place.file}:${line2}`, weight);
       }
     }
-    if (here > stepBest) [step, stepBest] = [i, here];
-  });
-  return { n: [...lines.values()].reduce((a, b) => a + b, 0), step };
+    if (here > best.lines) best = { step, lines: here };
+  }
+  return { lines: sum(covered.values()), step: best.step };
 }
 
 // cli/pr-tour/version.ts
@@ -868,33 +862,10 @@ if (isMain()) {
   );
 }
 export {
-  ACTION_REF_VAR,
-  BADGE_TEXT,
-  CHECK_NAME,
-  DEFAULT_JOURNEYS_FOLDER,
   EXIT,
-  JOURNEYS_VAR,
   MARKER,
-  MAX_PICKS,
-  MIN_LINES,
-  MIN_SHARE,
-  NO_TOUR,
-  OPEN_PAGE_VAR,
-  OPEN_TEXT,
   VERSION,
   actionRef,
   badgeUrl,
-  changedLines,
-  changedWeights,
-  changesOf,
-  checkRunText,
-  commentBody,
-  journeyItem,
-  main,
-  plain,
-  rankJourneys,
-  readContext,
-  readJson,
-  statusLine,
-  tourFileFor
+  main
 };

@@ -32,19 +32,32 @@ export const isProblem = (t: FoundTour | undefined): t is TourProblem => !!t && 
 /** The shared tour at the head commit, why its file can't be used, or undefined when the pull request has none. */
 export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour | undefined> {
   const read = async (file: string) => readJson(await gh.text(contentsPath(ctx.repo, file, ctx.head)))
-  const checkFile = fileFor(ctx.headRef)
-  const check = await read(checkFile)
-  let file = checkFile
-  let found = check.ok ? tourIn(check.value?.journey, file, check.value?.head) : undefined
-  if (!found) {
-    file = tourFileFor(ctx.headRef)
-    const t = await read(file)
-    found = t.ok ? tourIn(t.value, file) ?? { problem: 'unreadable', file } : t.missing ? undefined : { problem: 'unreadable', file, line: t.line }
+
+  /** The check file's journey, written for its head; undefined when it has none (or can't be read: the tour file then). */
+  const inCheckFile = async (): Promise<Located | undefined> => {
+    const file = fileFor(ctx.headRef)
+    const check = await read(file)
+    const tour = check.ok ? tourIn(check.value?.journey, file, check.value?.head) : undefined
+    return tour && { tour, file }
   }
-  if (!found || isProblem(found)) return found
-  const by = await committer(gh, ctx, file)
-  return { ...found, ...(by ? { by } : {}) }
+
+  /** The branch's tour file; one that is there but holds no tour is unreadable. */
+  const inTourFile = async (): Promise<Located | undefined> => {
+    const file = tourFileFor(ctx.headRef)
+    const t = await read(file)
+    if (t.ok) return { tour: tourIn(t.value, file) ?? { problem: 'unreadable', file }, file }
+    if (t.missing) return undefined
+    return { tour: { problem: 'unreadable', file, line: t.line }, file }
+  }
+
+  const found = (await inCheckFile()) ?? (await inTourFile())
+  if (!found || isProblem(found.tour)) return found?.tour
+  const by = await committer(gh, ctx, found.file)
+  return { ...found.tour, ...(by ? { by } : {}) }
 }
+
+/** A tour found, and the file it is in. */
+type Located = { tour: FoundTour; file: string }
 
 /** A tour object's steps and commit (`fallback`: the check file's head, which its tour was written with). */
 function tourIn(tour: any, file: string, fallback?: unknown): FoundTour | undefined {
@@ -71,9 +84,9 @@ export function readJson(text: string | undefined): Json {
   } catch (e) {
     // Node 22 names the line; older ones the position.
     const msg = (e as Error).message
-    const at = /line (\d+)/.exec(msg) ? Number(/line (\d+)/.exec(msg)![1]) : undefined
+    const named = /line (\d+)/.exec(msg)
     const pos = /position (\d+)/.exec(msg)
-    const line = at ?? (pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined)
+    const line = named ? Number(named[1]) : pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
     return { ok: false, missing: false, ...(line ? { line } : {}) }
   }
 }
