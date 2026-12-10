@@ -14,6 +14,7 @@ import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import * as path from 'path'
 import type { PrRef } from '../../core/prTour'
+import { isOwn } from './ownTour'
 import { add, branchTours, prTourFile, seenAt, stepCount, type FoundTour, type PassedOver, type ReadText, type Tours } from '../../core/prTourLookup'
 
 export type { FoundTour, PassedOver, TourSource } from '../../core/prTourLookup'
@@ -54,7 +55,7 @@ async function withCopy(i: LookupInput, all: FoundTour[]): Promise<FoundTour[]> 
   const c = await seenAt(readFile, authorCopyFile(i), (text, f) => prTourFile(text, f, 'shared', i.ref))
   if (!c || !('tour' in c)) return all
   const of = c.tour.copyOf
-  return all.map((t) => (t.source !== 'personal' && tourHash(t.tour) === of ? { ...c, source: t.source, copy: true as const } : t))
+  return all.map((t) => (!isOwn(t) && tourHash(t.tour) === of ? { ...c, source: t.source, copy: true as const } : t))
 }
 
 /** The pull request's tours: every place that has one to walk, and the files passed over. */
@@ -71,10 +72,10 @@ export async function findPrTour(i: LookupInput): Promise<LookupResult> {
 /** The other tour of the pull request beside `shown`: yours beside the author's (shared or in the check file), the
  *  author's beside yours. */
 export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTour | undefined =>
-  all.find((t) => t !== shown && (t.source === 'personal') !== (shown.source === 'personal'))
+  all.find((t) => t !== shown && isOwn(t) !== isOwn(shown))
 
 /** "Your tour", "Author's tour". */
-export const tourName = (t: Pick<FoundTour, 'source'>) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
+export const tourName = (t: Pick<FoundTour, 'source'>) => (isOwn(t) ? 'Your tour' : 'Author\'s tour')
 
 /** "Author's tour (4 steps)". */
 export function tourTitle(t: Pick<FoundTour, 'source' | 'tour'>): string {
