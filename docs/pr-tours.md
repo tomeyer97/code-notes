@@ -33,11 +33,13 @@ PR page                         browser                      VS Code (any window
 **Code Notes: Add PR Tours to This Repo** writes both in the workspace folder (the workflow pinned to the extension's
 own version tag; the line appended to `.gitattributes` unless it is there) and opens the workflow. It says to merge
 them into the default branch: `pull_request_target` runs the workflow as the base branch has it, so the pull request
-that adds it gets no comment, and open pull requests get theirs when reopened or when their tour changes. In a repository with no GitHub
-remote it first asks ("This repository has no GitHub remote: PR tours need GitHub pull requests.") and writes only
+that adds it gets no comment, and open pull requests get theirs when reopened or when their tour changes. In a
+repository with no GitHub remote it first asks ("This repository has no GitHub remote: PR tours need GitHub pull requests.") and writes only
 on **Add Anyway**. A workflow already there is opened, never overwritten; when its `uses:` pins another ref than this
-version (a `# v<version>` comment after a commit counts), one line says so with **Update the pin** (it also adds
-`checks: write` when missing). No account, no secret (the workflow's `GITHUB_TOKEN`), no server. Each reviewer
+version (a `# v<version>` comment after a commit counts), or its triggers or permissions are an older setup's (one
+that ran on every push), one line says so with **Update the pin**: it replaces the `on:` and `permissions:` blocks
+with this version's and moves the pin to `v<version>`, keeping the job, its name and its `with:` inputs. A pin to a
+commit is kept (its new sha can't be known here): the message asks to update the sha to `v<version>`'s commit. No account, no secret (the workflow's `GITHUB_TOKEN`), no server. Each reviewer
 installs the extension once.
 
 ```yaml

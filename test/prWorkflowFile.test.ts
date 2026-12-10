@@ -8,7 +8,7 @@ import * as os from 'os'
 import * as path from 'path'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
 import {
-  actionPin, ALREADY_THERE, GENERATED_TOURS, hasGithubRemote, markToursGenerated, mergeIt, pinIsCurrent, setupMessage, updatePin,
+  actionPin, ALREADY_THERE, GENERATED_TOURS, hasGithubRemote, isShaPin, markToursGenerated, mergeIt, OLDER_SETUP, pinIsCurrent, setupMessage, updatePin, updateSha, workflowIsCurrent,
   writePrTourWorkflow,
 } from '../src/prs/workflowFile'
 
@@ -75,20 +75,60 @@ test('the pin of an existing workflow: a tag, a branch, a commit with its versio
   assert.equal(pinIsCurrent({ ref: 'v1.2.2' }, '1.2.3'), false)
 })
 
-test('Update the pin: the pin moves to this version and checks: write is added; the rest is left as it was', () => {
-  const old = prTourWorkflow('0.1.0').replace('  checks: write\n', '').replace('reopened]', 'reopened, ready_for_review]')
-  const out = updatePin(old, '1.2.3')
-  assert.match(out, /uses: tomeyer97\/code-notes\/action@v1\.2\.3\n/)
-  assert.match(out, /^ {2}pull-requests: write\n {2}checks: write\n/m)
-  assert.ok(out.includes('ready_for_review'))
+// The workflow an earlier version wrote: on every push (synchronize), without checks: write.
+const OLD_SETUP = `# Code Notes PR tours (an older setup)
+name: PR tour
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: tomeyer97/code-notes/action@v0.1.0
+        with:
+          journeys-folder: docs/journeys
+`
+
+test('Update: an older workflow gets this version\'s triggers, permissions and pin; its own job and inputs stay', () => {
+  const out = updatePin(OLD_SETUP, '1.2.3')
+  const recipe = prTourWorkflow('1.2.3')
+  assert.ok(out.includes(recipe.slice(recipe.indexOf('on:\n'), recipe.indexOf('jobs:\n'))), 'the recipe\'s on: and permissions:')
+  assert.doesNotMatch(out, /synchronize/, 'no longer on every push')
+  assert.match(out, /uses: tomeyer97\/code-notes\/action@v1\.2\.3\n {8}with:\n {10}journeys-folder: docs\/journeys\n/)
+  assert.ok(out.startsWith('# Code Notes PR tours (an older setup)\nname: PR tour\n'))
+  assert.ok(workflowIsCurrent(out, '1.2.3'))
   assert.equal(updatePin(out, '1.2.3'), out, 'nothing more the second time')
-  assert.equal(updatePin(prTourWorkflow('0.1.0'), '1.2.3'), prTourWorkflow('1.2.3'))
+  assert.equal(updatePin(prTourWorkflow('0.1.0'), '1.2.3'), recipe)
+  // No permissions block at all: the recipe's goes after on:.
+  const bare = updatePin(OLD_SETUP.replace(/^permissions:\n(?: {2}.+\n)+/m, ''), '1.2.3')
+  assert.ok(workflowIsCurrent(bare, '1.2.3'), bare)
+})
+
+test('Update with a commit pin: the sha is kept (its new commit can\'t be known offline) and the message asks for it', () => {
+  const sha = 'a'.repeat(40)
+  const pinned = OLD_SETUP.replace('action@v0.1.0', `action@${sha} # v0.1.0`)
+  const out = updatePin(pinned, '1.2.3')
+  assert.ok(out.includes(`action@${sha} # v0.1.0\n`))
+  assert.doesNotMatch(out, /synchronize/)
+  assert.equal(isShaPin(actionPin(out)), true)
+  assert.equal(updateSha('1.2.3'), 'Update the action\'s sha in pr-tour.yml to v1.2.3\'s commit, then merge it.')
+})
+
+test('an older setup at this very version is still offered the update; the current recipe is not', () => {
+  assert.deepEqual(setupMessage({ created: false, marked: false, workflow: OLD_SETUP.replace('v0.1.0', 'v1.2.3'), version: '1.2.3' }), { text: OLDER_SETUP, updatePin: true })
+  assert.equal(workflowIsCurrent(prTourWorkflow('1.2.3'), '1.2.3'), true)
+  assert.equal(workflowIsCurrent(OLD_SETUP, '1.2.3'), false)
 })
 
 test('what the command says: merge into the default branch (which files); a pin that differs; a file left as it was', () => {
   const w = prTourWorkflow('1.2.3')
   assert.deepEqual(setupMessage({ created: true, marked: true, workflow: w, version: '1.2.3' }), { text: mergeIt(['pr-tour.yml', '.gitattributes']), updatePin: false })
-  assert.equal(mergeIt(['pr-tour.yml', '.gitattributes']), 'Merge pr-tour.yml and .gitattributes into the default branch: pull requests opened or pushed to after that get the tour link (not the one adding them).')
+  assert.equal(mergeIt(['pr-tour.yml', '.gitattributes']), 'Merge pr-tour.yml and .gitattributes into the default branch: pull requests opened or reopened after that get the tour link (not the one adding them).')
   assert.deepEqual(setupMessage({ created: true, marked: false, workflow: w, version: '1.2.3' }).text, mergeIt(['pr-tour.yml']))
   assert.deepEqual(setupMessage({ created: false, marked: false, workflow: w, version: '1.2.3' }), { text: ALREADY_THERE, updatePin: false })
   assert.deepEqual(setupMessage({ created: false, marked: false, workflow: prTourWorkflow('1.0.0'), version: '1.2.3' }),

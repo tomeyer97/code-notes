@@ -16,7 +16,7 @@
   workflow's token: no server, no model, safe under `pull_request_target`. It runs when a pull request opens, reopens
   or is ready for review, and on a push that changes a shared tour: not on every push. **Code Notes: Add PR Tours to
   This Repo** writes the workflow and a `.gitattributes` line that collapses shared tours in Files changed, asks first in a
-  repository without a GitHub remote, and offers to update an existing workflow's pin. The badge opens a small page
+  repository without a GitHub remote, and offers to bring an existing workflow to this version (pin, triggers, permissions). The badge opens a small page
   (GitHub Pages, `docs/open/`) that opens VS Code and says what to do when nothing happens (install Code Notes, try
   again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The action's
   `open-page` input points it at your own copy.

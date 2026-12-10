@@ -1,12 +1,13 @@
 // Code Notes: Add PR Tours to This Repo: writes .github/workflows/pr-tour.yml (pinned to this extension's version) and
 // the .gitattributes line that collapses shared tours, in a workspace folder, and opens the workflow; the person merges
 // both into the default branch. A repository without a GitHub remote is asked about first. A workflow already there is
-// opened, never overwritten; when it pins another version, one click updates the pin.
+// opened, never overwritten; when it pins another version or is an older setup (on every push), one click brings its
+// pin, triggers and permissions to this version's.
 import { promises as fs } from 'fs'
 import * as vscode from 'vscode'
 import { fireAndForget, showError } from '../platform/run'
 import { inspectClone } from './cloneGit'
-import { hasGithubRemote, markToursGenerated, mergeIt, NO_GITHUB, setupMessage, updatePin, writePrTourWorkflow } from './workflowFile'
+import { actionPin, hasGithubRemote, isShaPin, pinIsCurrent, markToursGenerated, mergeIt, NO_GITHUB, setupMessage, updatePin, updateSha, writePrTourWorkflow } from './workflowFile'
 
 export const ADD_ANYWAY = 'Add Anyway'
 export const UPDATE_PIN = 'Update the pin'
@@ -38,7 +39,9 @@ export async function addPrToursCommand(version: string): Promise<void> {
   if (!said.updatePin) return fireAndForget(tell(said.text), 'PR tours: tell')
   fireAndForget((async () => {
     if (await tell(said.text, UPDATE_PIN) !== UPDATE_PIN) return
-    await fs.writeFile(file, updatePin(await fs.readFile(file, 'utf8'), version))
-    await tell(mergeIt(['pr-tour.yml', ...(marked ? ['.gitattributes'] : [])]))
+    const text = updatePin(await fs.readFile(file, 'utf8'), version)
+    await fs.writeFile(file, text)
+    const pin = actionPin(text)
+    await tell(pin && isShaPin(pin) && !pinIsCurrent(pin, version) ? updateSha(version) : mergeIt(['pr-tour.yml', ...(marked ? ['.gitattributes'] : [])]))
   })(), 'PR tours: update the pin')
 }
