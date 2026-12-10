@@ -1,5 +1,6 @@
 // The PR tours workflow a repository adds (docs/pr-tours.md): the README shows it, and Code Notes: Add PR Tours to
 // This Repo writes it, pinned to the extension's own version (test/prTourRecipe.test.ts keeps the three the same).
+import { ACTION } from './prLink'
 
 /** Where the workflow goes, relative to the repository. */
 export const PR_TOUR_WORKFLOW = '.github/workflows/pr-tour.yml'
@@ -26,6 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v${version}
+      - uses: ${ACTION}@v${version}
 `
 }

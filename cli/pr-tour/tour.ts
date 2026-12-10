@@ -5,6 +5,7 @@
 // Code shows the tour's freshness when it opens).
 // A tour file that is there but can't be read, or is in a newer format, is said so: it is not "no tour".
 import { VERSIONS } from '../../src/core/format/versions'
+import { isCommitOrShortSha } from '../../src/core/prLink'
 import { fileFor, slugOf } from '../understanding/checkFile'
 import { contentsPath, type Github } from './api'
 import type { PrContext } from './env'
@@ -28,8 +29,6 @@ export type TourProblem =
 export type FoundTour = SharedTour | TourProblem
 export const isProblem = (t: FoundTour | undefined): t is TourProblem => !!t && 'problem' in t
 
-const COMMIT = /^[0-9a-f]{7,64}$/
-
 /** The shared tour at the head commit, why its file can't be used, or undefined when the pull request has none. */
 export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour | undefined> {
   const read = async (file: string) => readJson(await gh.text(contentsPath(ctx.repo, file, ctx.head)))
@@ -51,7 +50,7 @@ export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour 
 function tourIn(tour: any, file: string, fallback?: unknown): FoundTour | undefined {
   if (typeof tour?.version === 'number' && tour.version > VERSIONS.journey) return { problem: 'newer', file, version: tour.version }
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return undefined
-  const commit = [tour.commit, fallback].find((c) => typeof c === 'string' && COMMIT.test(c))
+  const commit = [tour.commit, fallback].find((c) => typeof c === 'string' && isCommitOrShortSha(c))
   return { steps: tour.steps.length, ...(commit ? { commit } : {}) }
 }
 

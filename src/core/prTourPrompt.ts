@@ -3,6 +3,7 @@
 // where Code Notes looks), one for Claude Code run by the extension (it writes into a staging folder). No vscode here
 // (unit-tested).
 import { skillPreamble } from './agentText'
+import { shortSha } from './prLink'
 import type { PrRef } from './prTour'
 
 /** The change the tour is of. */
@@ -40,7 +41,7 @@ function rules(c: PrChange): string {
 
 /** The change, in one line. */
 const changeLine = (c: PrChange) =>
-  `The change: \`${diffRange(c)}\` in this repository (${c.from.slice(0, 7)} is where it left ${c.base}).`
+  `The change: \`${diffRange(c)}\` in this repository (${shortSha(c.from)} is where it left ${c.base}).`
 
 /** The `pr` field the tour file carries, as JSON. */
 const prField = (ref: PrRef) => JSON.stringify({ pr: ref }).slice(1, -1)

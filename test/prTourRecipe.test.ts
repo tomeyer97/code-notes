@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
+import { ACTION, LINK_AUTHORITY, OPEN_PAGE, REPO } from '../src/core/prLink'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
 
 const ROOT = path.join(__dirname, '../..')
@@ -19,7 +20,7 @@ const yamlBlocks = (md: string) => [...md.matchAll(/```yaml\n([\s\S]*?)```/g)].m
 test('the README and docs/pr-tours.md show the workflow the command writes, pinned to this version', () => {
   const recipe = prTourWorkflow(version)
   for (const doc of ['README.md', 'docs/pr-tours.md']) {
-    const blocks = yamlBlocks(read(doc)).filter((b) => b.includes('tomeyer97/code-notes/action@'))
+    const blocks = yamlBlocks(read(doc)).filter((b) => b.includes(`${ACTION}@`))
     assert.deepEqual(blocks, [recipe], `${doc}: one recipe, the command's`)
   }
   assert.match(read('README.md'), /^## PR tours$/m)
@@ -28,7 +29,7 @@ test('the README and docs/pr-tours.md show the workflow the command writes, pinn
 
 test('every use of the action names this version\'s tag', () => {
   for (const doc of ['README.md', 'docs/pr-tours.md']) {
-    const tags = [...read(doc).matchAll(/tomeyer97\/code-notes\/action@(\S+?)[`\s]/g)].map((m) => m[1])
+    const tags = [...read(doc).matchAll(new RegExp(`${ACTION}@(\\S+?)[\`\\s]`, 'g'))].map((m) => m[1])
     assert.ok(tags.length, doc)
     for (const t of tags) assert.ok(t === `v${version}` || t === 'v<version>', `${doc}: ${t}`)
   }
@@ -40,7 +41,7 @@ test('the recipe: pull_request_target on opened, reopened and ready_for_review, 
   assert.doesNotMatch(r, /synchronize/, 'not on every push: a private repository pays a minute for each run')
   assert.match(r, /^permissions:\n {2}pull-requests: write\n {2}checks: write\n {2}contents: read$/m)
   assert.equal([...r.matchAll(/^ {6}- /gm)].length, 1)
-  assert.match(r, new RegExp(`^ {6}- uses: tomeyer97/code-notes/action@v${version.replace(/\./g, '\\.')}$`, 'm'))
+  assert.match(r, new RegExp(`^ {6}- uses: ${ACTION}@v${version.replace(/\./g, '\\.')}$`, 'm'))
   assert.doesNotMatch(r, /actions\/checkout/, 'never checks out the pull request')
 })
 
@@ -52,7 +53,7 @@ test('action.yml: a composite action running the committed CLI, with the token, 
   assert.match(action, /^ {2}journeys-folder:\n/m)
   assert.match(action, /^ {8}GITHUB_TOKEN: \$\{\{ inputs\.token \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_JOURNEYS_FOLDER: \$\{\{ inputs\.journeys-folder \}\}$/m)
-  assert.match(action, /^ {2}open-page:\n(?: {4}.+\n)*? {4}default: https:\/\/tomeyer97\.github\.io\/code-notes\/open\/$/m, 'the open page by default')
+  assert.equal(/^ {2}open-page:\n(?: {4}.+\n)*? {4}default: (\S+)$/m.exec(action)?.[1], OPEN_PAGE, 'the open page by default')
   assert.match(action, /^ {8}PR_TOUR_OPEN_PAGE: \$\{\{ inputs\.open-page \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_ACTION_REF: \$\{\{ github\.action_ref \}\}$/m, 'the badge comes from the ref the action runs from')
   // A small structural check (no YAML parser among the dependencies): two-space indents, no tabs.
@@ -62,10 +63,20 @@ test('action.yml: a composite action running the committed CLI, with the token, 
   }
 })
 
+test('the files that can\'t import REPO name the same repository: the action\'s default page, the open page\'s links', () => {
+  assert.equal(ACTION, `${REPO}/action`)
+  assert.equal(OPEN_PAGE, `https://${REPO.replace('/', '.github.io/')}/open/`)
+  assert.ok(action.includes(`default: ${OPEN_PAGE}\n`), 'action.yml: open-page defaults to OPEN_PAGE')
+  const page = read('docs/open/index.html')
+  assert.ok(page.includes(`https://github.com/${REPO}#pr-tours`), 'docs/open/index.html: About PR tours')
+  assert.ok(page.includes(`https://open-vsx.org/extension/${LINK_AUTHORITY.replace('.', '/')}`), 'docs/open/index.html: Open VSX')
+  assert.ok(page.includes(`itemName=${LINK_AUTHORITY}`), 'docs/open/index.html: Marketplace')
+})
+
 test('third-party actions are pinned to a full commit', () => {
   for (const text of [action, prTourWorkflow(version)]) {
     for (const [, name, ref] of text.matchAll(/uses: ([\w.-]+\/[\w./-]+)@(\S+)/g)) {
-      if (name.startsWith('tomeyer97/code-notes')) continue
+      if (name.startsWith(REPO)) continue
       assert.match(ref, /^[0-9a-f]{40}$/, name)
     }
   }

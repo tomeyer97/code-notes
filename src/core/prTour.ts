@@ -2,7 +2,7 @@
 // plus `"pr": {host, repo, number, head}`, the pull request and the commit it was written for. Where such a tour is
 // kept, how it is read and checked, and the few words and rules about it. No vscode here (unit-tested).
 import { readJourney } from './format/journeyModel'
-import { validRepo } from './prLink'
+import { isCommitSha, shortSha, validLinkValue, validRepo } from './prLink'
 
 /** The pull request a tour is of, and the head commit it was written for. */
 export interface PrRef { host: string; repo: string; number: number; head: string }
@@ -21,17 +21,14 @@ export function personalTourPath(notesFolder: string, ref: Pick<PrRef, 'host' | 
   return `${notesFolder}/${PERSONAL_TOURS_DIR}/${ref.host.replace(/:/g, '_')}/${ref.repo}/${ref.number}.json`
 }
 
-const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
-const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/
-
 /** A tour's `pr` field read and checked, or why it can't be used. */
 export function readPrRef(v: unknown): PrRef | string {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return '"pr" must be { "host", "repo", "number", "head" }'
   const p = v as Record<string, unknown>
-  if (typeof p.host !== 'string' || !HOST.test(p.host)) return '"pr.host" must be a host name (github.com)'
+  if (typeof p.host !== 'string' || !validLinkValue('host', p.host)) return '"pr.host" must be a host name (github.com)'
   if (typeof p.repo !== 'string' || !validRepo(p.repo)) return '"pr.repo" must be owner/name'
   if (!Number.isInteger(p.number) || (p.number as number) < 1) return '"pr.number" must be the pull request\'s number'
-  if (typeof p.head !== 'string' || !SHA.test(p.head)) return '"pr.head" must be a full commit sha'
+  if (typeof p.head !== 'string' || !isCommitSha(p.head)) return '"pr.head" must be a full commit sha'
   return { host: p.host, repo: p.repo, number: p.number as number, head: p.head }
 }
 

@@ -3,13 +3,18 @@
 "use strict";
 (() => {
   // src/core/prLink.ts
-  var PR_LINK_PARAMS = ["repo", "pr", "head", "branch", "base", "author", "host"];
+  var PR_LINK_OPTIONAL = ["branch", "base", "author"];
+  var PR_LINK_PARAMS = ["repo", "pr", "head", ...PR_LINK_OPTIONAL, "host"];
   var DEFAULT_HOST = "github.com";
   var LINK_AUTHORITY = "tomeyer97.code-notes";
+  var REPO = "tomeyer97/code-notes";
+  var ACTION = `${REPO}/action`;
+  var OPEN_PAGE = `https://${REPO.replace("/", ".github.io/")}/open/`;
   var OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
   var NAME = /^[A-Za-z0-9._-]{1,100}$/;
   var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
   var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+  var isCommitSha = (v) => SHA.test(v);
   var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
   var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
   function validRepo(repo) {
@@ -22,7 +27,7 @@
   var CHECKS = {
     repo: validRepo,
     pr: (v) => PR_NUMBER.test(v),
-    head: (v) => SHA.test(v),
+    head: isCommitSha,
     branch: validBranch,
     base: validBranch,
     author: (v) => LOGIN.test(v),
@@ -41,27 +46,16 @@
     }
     const missing = REQUIRED.find((k) => got[k] === void 0);
     if (missing) return { ok: false, error: { param: missing, reason: "missing" } };
-    return {
-      ok: true,
-      link: {
-        repo: got.repo,
-        pr: Number(got.pr),
-        head: got.head,
-        host: got.host ?? DEFAULT_HOST,
-        ...got.branch ? { branch: got.branch } : {},
-        ...got.base ? { base: got.base } : {},
-        ...got.author ? { author: got.author } : {}
-      }
-    };
+    const link = { repo: got.repo, pr: Number(got.pr), head: got.head, host: got.host ?? DEFAULT_HOST };
+    for (const k of PR_LINK_OPTIONAL) if (got[k]) link[k] = got[k];
+    return { ok: true, link };
   }
   function prLinkQuery(l) {
     const q = new URLSearchParams();
     q.set("repo", l.repo);
     q.set("pr", String(l.pr));
     q.set("head", l.head);
-    if (l.branch) q.set("branch", l.branch);
-    if (l.base) q.set("base", l.base);
-    if (l.author) q.set("author", l.author);
+    for (const k of PR_LINK_OPTIONAL) if (l[k]) q.set(k, l[k]);
     if (l.host !== DEFAULT_HOST) q.set("host", l.host);
     return q.toString();
   }

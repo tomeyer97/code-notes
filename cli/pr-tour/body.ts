@@ -5,7 +5,7 @@
 //   (or why the tour file there can't be used: unreadable, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
-import { prOpenUrl, validLinkValue, type PrLink } from '../../src/core/prLink'
+import { prOpenUrl, REPO, shortSha, validLinkValue, type PrLink } from '../../src/core/prLink'
 import type { JourneyPick } from './journeys'
 import { isProblem, type FoundTour, type TourProblem } from './tour'
 
@@ -20,7 +20,7 @@ export const CHECK_NAME = 'PR tour'
 
 /** The badge image at `ref` of the action (the tag, branch or commit it runs from): the SVG committed in action/. */
 export const badgeUrl = (ref: string): string =>
-  `https://raw.githubusercontent.com/tomeyer97/code-notes/${ref}/action/tour-badge.svg?sanitize=true`
+  `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`
 
 export interface CommentParts {
   link: PrLink
@@ -67,7 +67,7 @@ export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
   const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, 'step')]
-  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}`)
+  if (tour.commit) parts.push(`for ${shortSha(tour.commit)}`)
   return parts.join(' · ')
 }
 

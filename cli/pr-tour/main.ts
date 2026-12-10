@@ -1,6 +1,6 @@
 // The command line: `node pr-tour.mjs comment` in a pull request workflow (action/action.yml runs it). Only GitHub API
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
-import { OPEN_PAGE, validLinkValue } from '../../src/core/prLink'
+import { OPEN_PAGE, validOptionals } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
 import { checkRunText, commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
@@ -93,14 +93,8 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)])
   return {
-    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
+    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author }) },
     ref: ctx.actionRef, openPage: ctx.openPage, tour, small: changes.size.small,
     journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files), web: ctx.web, baseSha: ctx.baseSha,
   }
-}
-
-/** The link's optional values that the extension accepts (one it would refuse would spoil the whole link). */
-function optionalLinkParts(ctx: PrContext) {
-  const keep = (k: 'branch' | 'base' | 'author', v: string) => (validLinkValue(k, v) ? { [k]: v } : {})
-  return { ...keep('branch', ctx.headRef), ...keep('base', ctx.baseRef), ...keep('author', ctx.author) }
 }

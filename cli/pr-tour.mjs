@@ -9,12 +9,19 @@ import fs2 from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // src/core/prLink.ts
+var PR_LINK_OPTIONAL = ["branch", "base", "author"];
+var PR_LINK_PARAMS = ["repo", "pr", "head", ...PR_LINK_OPTIONAL, "host"];
 var DEFAULT_HOST = "github.com";
-var OPEN_PAGE = "https://tomeyer97.github.io/code-notes/open/";
+var REPO = "tomeyer97/code-notes";
+var ACTION = `${REPO}/action`;
+var OPEN_PAGE = `https://${REPO.replace("/", ".github.io/")}/open/`;
 var OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 var NAME = /^[A-Za-z0-9._-]{1,100}$/;
 var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
 var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var isCommitSha = (v) => SHA.test(v);
+var shortSha = (sha) => sha.slice(0, 7);
+var isCommitOrShortSha = (v) => /^[0-9a-f]{7,64}$/.test(v);
 var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
 function validRepo(repo) {
@@ -27,21 +34,24 @@ function validBranch(b) {
 var CHECKS = {
   repo: validRepo,
   pr: (v) => PR_NUMBER.test(v),
-  head: (v) => SHA.test(v),
+  head: isCommitSha,
   branch: validBranch,
   base: validBranch,
   author: (v) => LOGIN.test(v),
   host: (v) => HOST.test(v)
 };
 var validLinkValue = (k, v) => CHECKS[k](v);
+function validOptionals(values) {
+  const out = {};
+  for (const k of PR_LINK_OPTIONAL) if (validLinkValue(k, values[k])) out[k] = values[k];
+  return out;
+}
 function prLinkQuery(l) {
   const q = new URLSearchParams();
   q.set("repo", l.repo);
   q.set("pr", String(l.pr));
   q.set("head", l.head);
-  if (l.branch) q.set("branch", l.branch);
-  if (l.base) q.set("base", l.base);
-  if (l.author) q.set("author", l.author);
+  for (const k of PR_LINK_OPTIONAL) if (l[k]) q.set(k, l[k]);
   if (l.host !== DEFAULT_HOST) q.set("host", l.host);
   return q.toString();
 }
@@ -147,7 +157,6 @@ var fileFor = (branch) => `${DIR}/${slugOf(branch)}.json`;
 // cli/pr-tour/tour.ts
 var tourFileFor = (branch) => `.code-notes/tours/${slugOf(branch)}.json`;
 var isProblem = (t) => !!t && "problem" in t;
-var COMMIT = /^[0-9a-f]{7,64}$/;
 async function sharedTour(gh, ctx) {
   const read = async (file2) => readJson(await gh.text(contentsPath(ctx.repo, file2, ctx.head)));
   const checkFile = fileFor(ctx.headRef);
@@ -166,7 +175,7 @@ async function sharedTour(gh, ctx) {
 function tourIn(tour, file, fallback) {
   if (typeof tour?.version === "number" && tour.version > VERSIONS.journey) return { problem: "newer", file, version: tour.version };
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
-  const commit = [tour.commit, fallback].find((c) => typeof c === "string" && COMMIT.test(c));
+  const commit = [tour.commit, fallback].find((c) => typeof c === "string" && isCommitOrShortSha(c));
   return { steps: tour.steps.length, ...commit ? { commit } : {} };
 }
 async function committer(gh, ctx, file) {
@@ -193,7 +202,7 @@ var BADGE_TEXT = "Tour this PR in VS Code";
 var OPEN_TEXT = "Open in VS Code";
 var NO_TOUR = "Opens this PR in VS Code · no tour yet";
 var CHECK_NAME = "PR tour";
-var badgeUrl = (ref) => `https://raw.githubusercontent.com/tomeyer97/code-notes/${ref}/action/tour-badge.svg?sanitize=true`;
+var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
   const url = prOpenUrl(p.link, p.openPage);
   const lines = p.small ? [[`[${OPEN_TEXT}](${url})`, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")] : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)];
@@ -215,7 +224,7 @@ function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
   const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, "step")];
-  if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}`);
+  if (tour.commit) parts.push(`for ${shortSha(tour.commit)}`);
   return parts.join(" · ");
 }
 function problemLine(t) {
@@ -350,7 +359,6 @@ var DEFAULT_JOURNEYS_FOLDER = "journeys";
 var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
 var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
 var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
-var SHA2 = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
 var FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/;
 function readContext(env, version) {
@@ -405,7 +413,7 @@ function pullPart(p) {
     author: String(p?.user?.login ?? "")
   };
   if (!Number.isInteger(part.pr) || part.pr < 1) return "the event has no pull request number";
-  if (!SHA2.test(part.head) || !SHA2.test(part.baseSha)) return "the event has no head or base commit";
+  if (!isCommitSha(part.head) || !isCommitSha(part.baseSha)) return "the event has no head or base commit";
   return part;
 }
 function webOf(server) {
@@ -799,7 +807,7 @@ var oneLine = (s) => s.replace(/\s+/g, " ").trim();
 async function partsFor(gh, ctx) {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)]);
   return {
-    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
+    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author }) },
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
@@ -808,10 +816,6 @@ async function partsFor(gh, ctx) {
     web: ctx.web,
     baseSha: ctx.baseSha
   };
-}
-function optionalLinkParts(ctx) {
-  const keep = (k, v) => validLinkValue(k, v) ? { [k]: v } : {};
-  return { ...keep("branch", ctx.headRef), ...keep("base", ctx.baseRef), ...keep("author", ctx.author) };
 }
 
 // cli/pr-tour/index.ts

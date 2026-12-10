@@ -3,7 +3,7 @@
 // pull request's (opened, reopened, ready for review), or a push that changed a shared tour: then the pull request is
 // the open one of the pushed branch, which the caller looks up (pullOfPush) and passes to `complete`.
 import fs from 'node:fs'
-import { OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
+import { isCommitSha, OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
 
 /** The pull request and where to reach GitHub: everything the comment needs. */
 export interface PrContext {
@@ -49,7 +49,6 @@ export const ACTION_REF_VAR = 'PR_TOUR_ACTION_REF'
 /** The variable the action sets from its `open-page` input; empty means Code Notes' own page. */
 export const OPEN_PAGE_VAR = 'PR_TOUR_OPEN_PAGE'
 
-const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
 /** A git ref as a URL path: a tag, a branch (with slashes) or a commit; nothing that leaves the path. */
 const REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/
 /** A folder inside the repository: plain path segments, none of them `.` or `..`. */
@@ -115,7 +114,7 @@ function pullPart(p: any): EventPart | string {
     baseRef: String(p?.base?.ref ?? ''), baseSha: String(p?.base?.sha ?? ''), author: String(p?.user?.login ?? ''),
   }
   if (!Number.isInteger(part.pr) || part.pr < 1) return 'the event has no pull request number'
-  if (!SHA.test(part.head) || !SHA.test(part.baseSha)) return 'the event has no head or base commit'
+  if (!isCommitSha(part.head) || !isCommitSha(part.baseSha)) return 'the event has no head or base commit'
   return part
 }
 
