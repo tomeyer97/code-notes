@@ -31,18 +31,22 @@
   can **Add this tour to the pull request** (one commit on its branch), and the understanding check then uses that
   tour instead of writing a second one.
 - **PR tours in VS Code, reviewed.** One review window per repository switches to the pull request clicked (setting
-  `codeNotes.pullRequests.window`: `new` for a window each); a link goes to the window that has its pull request.
-  Worktrees are named `<repo>-pr-<n>` (`codeNotes.pullRequests.worktreeFolder` moves them); a fork's goes outside your
-  trusted folders. A repeat click just opens it; edits are kept across an update (Update, Keep My Edits), discarded
-  ones stay in the stash list; offline, the worktree on disk opens. The pull request's page shows its title and state,
-  each changed file opens its diff, and a tour is offered only when one is worth it (not for small or docs-only
-  changes, nor merged or closed pull requests). A tour marks the changed lines and tags each step changed or context;
-  its line says whose it is, for which commit and how far behind (or rewritten by a force-push), with Refresh for any
-  tour (it lists new changes no step covers), Write my own, and the other tour. Personal tours live outside the
-  worktree, and nothing is written into it on open. A **Pull Request** sidebar section and **Code Journeys: Show Pull
-  Request** bring it back. Adding a tour to the pull request asks first, marks shared tours generated in
-  `.gitattributes`, and commits in your own clone when it has the branch. Cleanup shows titles, states and ages, and
-  Cancel removes nothing. A link to another host than github.com is asked about once.
+  `codeNotes.pullRequests.window`: `new` for a window each; unsaved files are asked about first); a link goes to the
+  window that has its pull request. Worktrees are named `<repo>-pr-<n>` (`codeNotes.pullRequests.worktreeFolder` moves
+  new ones; one a pull request has is used wherever it is, whatever the link's case); a fork's goes outside your
+  trusted folders, and an offline guess is asked again online. A repeat click just opens it; edits are kept across an
+  update under Code Journeys' own git ref, never your stash list; your notes and tours being written are never edits;
+  offline, the worktree on disk opens; the author is offered their own checkout. The pull request's page shows its
+  title and state (or Sign in), each changed file opens its diff against the head commit, and a tour is offered only
+  when one is worth it. A tour marks the changed lines and tags context steps; its line says whose it is (who shared
+  it), for which commit and how far behind (a link to what it misses), with Refresh for any tour (an author's tour is
+  refreshed as a copy: your own is never replaced), Write my own, and the other tour; what it leaves out is listed.
+  The header's "‹ PR #n" leads to the page and back. A **Pull Request** sidebar section, **Show the PR Tour**, **Write
+  a Tour of This PR**, **Refresh the PR Tour**, **Close the PR Tour** and **Open Pull Request…** (a number or a link)
+  are in the palette. Adding a tour to the pull request asks first (and says when it is behind), adds only the tour,
+  and commits in your own clone when it has the branch. Cleanup lists every review worktree with its title or branch,
+  states and ages, and Cancel removes nothing; review worktrees stay out of Open Recent. A link to another host than
+  github.com is asked about once.
 
 ## 0.27.0
 
