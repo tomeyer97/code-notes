@@ -141,7 +141,7 @@ async function applyRefresh(lj: LoadedJourney, r: RefreshRun): Promise<Outcome> 
   const diff = beforeCopies.keep(staging.id, `${slug}.before.json`, before)
   await fs.promises.writeFile(lj.uri.fsPath, after)
   staging.cleanup()
-  // A pull request's tour is not a journey file: its feature reads it again (prs/tourController.ts), never the journeys list.
+  // A pull request's tour is not a journey file: its feature reads it again (prs/tour/tourController.ts), never the journeys list.
   const done = lj.pr ? undefined : await journeys().reload(lj.uri)
   return { kind: 'refreshed', done, diff, failing: stepProblems(chk.out, r.stale) }
 }

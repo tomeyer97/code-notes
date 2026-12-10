@@ -32,7 +32,7 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
   switch (kind) {
     case 'gitMissing': return `${what}: git is not installed or not on the PATH. Install git, then click the link again.`
     case 'network': return `${what}: ${l.host} could not be reached. Check your network connection and access to the repository, then click the link again.`
-    // Short: a toast cuts a long line off. The button opens it on GitHub (openPr.ts).
+    // Short: a toast cuts a long line off. The button opens it on GitHub (src/prs/open/openPr.ts).
     case 'prNotFound': return `Pull request #${l.pr} not found in ${repoLabel(l)}, or no access.`
     case 'repoNotFound': return `${what}: ${l.repo} was not found on ${l.host}, or you have no access to it. Sign in to git for ${l.host}, then click the link again.`
     case 'notGitHub': return `${what}: the clone's remote is not ${l.repo} on ${l.host}. Pick a clone of that repository.`
