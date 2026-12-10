@@ -276,16 +276,23 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     this.ports.mapPanel.update()
   }
 
-  /** Add this tour to the pull request: confirmed, committed on its branch and pushed (shareTour.ts). */
-  private async share(lj: LoadedJourney): Promise<void> {
+  /** What adding the tour needs: its pull request, the head branch, the remote and the tour file's JSON; undefined
+   *  when one of them is missing. */
+  private async shareInputs(lj: LoadedJourney): Promise<{ ref: PrRef; branch: string; remote: string; tour: Record<string, unknown> } | undefined> {
     const ref = lj.pr?.ref, branch = this.ctx.intent.branch
     const remote = await this.ctx.remote()
     const tour = await readJsonFile(lj.uri.fsPath)
-    if (this.bar.share !== 'offer' || !ref || !branch || !remote || !tour || typeof tour !== 'object') return
+    if (!ref || !branch || !remote || !tour || typeof tour !== 'object') return undefined
+    return { ref, branch, remote, tour: tour as Record<string, unknown> }
+  }
+
+  /** Add this tour to the pull request: confirmed, committed on its branch and pushed (shareTour.ts). */
+  private async share(lj: LoadedJourney): Promise<void> {
+    const inputs = await this.shareInputs(lj)
+    if (!inputs || this.bar.share !== 'offer') return
+    const { branch } = inputs
     this.setShare('sharing')
-    const r = await shareTour({
-      wt: this.worktree, remote, branch, tour: tour as Record<string, unknown>, ref, now: new Date(), confirm: (p) => this.confirmShare(p),
-    })
+    const r = await shareTour({ ...inputs, wt: this.worktree, now: new Date(), confirm: (p) => this.confirmShare(p) })
     this.setShare(r.ok ? undefined : 'offer')
     if (r.ok) {
       this.ctx.say(`tour added: ${r.file} in ${shortSha(r.commit)} (${r.where}), pushed to ${branch}`)
