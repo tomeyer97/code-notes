@@ -95,6 +95,8 @@ export const STATE = {
   prClones: global<Record<string, string>>('codeNotes.prClones', {}),
   /** Hosts besides github.com the person allowed pull request links from (asked once per host). */
   prHosts: global<string[]>('codeNotes.prHosts', []),
+  /** The author's answer to "Your clone has <branch> checked out", per pull request (host/owner/name#n, lowercase). */
+  prOwnCheckout: global<Record<string, 'there' | 'review'>>('codeNotes.prOwnCheckout', {}),
 
   // ---------- keys ----------
   /** The chord prefix last used (Ctrl+' or Ctrl+<): the hints name it. */

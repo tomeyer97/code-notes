@@ -21,7 +21,7 @@ import { isOpenHere, openFolders } from '../window/openFolders'
 import { forgetRecent } from '../window/recents'
 import {
   checkedOutHere, dirtyQuestion, hostQuestion, keepButton, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
-  ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, switchQuestion,
+  ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, SWITCH_ANYWAY, switchQuestion, writingQuestion,
 } from './openTexts'
 import { recordOf, type ReviewStore } from '../window/prRecords'
 import { expandHome, pathKey } from '../prVocab'
@@ -54,6 +54,8 @@ export interface OpenPrDeps {
   takeHere(worktree: string): Promise<void>
   /** Hosts other than github.com the person said yes to. */
   hosts: { known(host: string): boolean; approve(host: string): Thenable<void> }
+  /** The pull request whose tour is being written in this window, if any (switching away would stop it). */
+  writing?(): number | undefined
 }
 
 const setting = <T>(key: string, fallback: T) => vscode.workspace.getConfiguration('codeNotes.pullRequests').get<T>(key) ?? fallback
@@ -111,15 +113,32 @@ function folderUri(p: string): vscode.Uri {
   return remote ? remote.uri.with({ path: p }) : vscode.Uri.file(p)
 }
 
-/** This window's folder is a review window of the same repository: it switches to the new worktree ("reuse"). */
-async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
+/** This window's folder is a review window of the same repository (`samePr`: of this pull request): it switches to
+ *  the new worktree ("reuse"). */
+async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps, samePr = false): Promise<boolean> {
   const mine = (await deps.store.openWindows()).find((w) => w.session === deps.session)
-  return !!mine && mine.repoKey === repoKeyOf(l)
+  return !!mine && mine.repoKey === repoKeyOf(l) && (!samePr || mine.pr === l.pr)
+}
+
+/** A tour being written here stops if the window switches: asked first. 'reuse': switch anyway; 'new': a window of
+ *  its own; undefined: not opened (and said). */
+async function mayStopWriting(l: PrLink, deps: OpenPrDeps): Promise<'reuse' | 'new' | undefined> {
+  const writing = deps.writing?.()
+  if (writing === undefined || writing === l.pr) return 'reuse'
+  const q = writingQuestion(writing, l.pr)
+  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, SWITCH_ANYWAY, NEW_WINDOW)
+  if (a === SWITCH_ANYWAY) return 'reuse'
+  if (a === NEW_WINDOW) return 'new'
+  fireAndForget(vscode.window.showInformationMessage(notOpened(l.pr)), 'pull request: not opened')
+  return undefined
 }
 
 /** Unsaved files would make VS Code ask as the window switches to the next pull request, out of nowhere: asked here
- *  first. 'reuse': saved, switch; 'new': a window of its own; undefined: not opened (and said). */
-async function mayLeave(l: PrLink): Promise<'reuse' | 'new' | undefined> {
+ *  first (after a tour being written: mayStopWriting). 'reuse': saved, switch; 'new': a window of its own; undefined:
+ *  not opened (and said). */
+async function mayLeave(l: PrLink, deps: OpenPrDeps): Promise<'reuse' | 'new' | undefined> {
+  const stop = await mayStopWriting(l, deps)
+  if (stop !== 'reuse') return stop
   const dirty = vscode.workspace.textDocuments.filter((d) => d.isDirty)
   if (!dirty.length) return 'reuse'
   const q = switchQuestion(l.pr, dirty.map((d) => d.uri.path))
@@ -135,7 +154,7 @@ async function mayLeave(l: PrLink): Promise<'reuse' | 'new' | undefined> {
  *  that has it open already). */
 async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
   if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
-  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l) : 'new'
+  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l, deps) : 'new'
   if (!reuse) return
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse === 'reuse' ? { forceReuseWindow: true } : { forceNewWindow: true })
   // A window already open on it is only focused: it doesn't take it off Open Recent again itself.
@@ -143,12 +162,19 @@ async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<
 }
 
 /** The person's own clone has the pull request's branch checked out (its author, most likely): offered to open it there
- *  instead of a review worktree (a detached copy, where a fix would land on no branch). True: done (opened there, or
- *  cancelled); false: on to the review worktree. */
-async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
+ *  instead of a review worktree (a detached copy, where a fix would land on no branch). Asked once per pull request
+ *  (the answer is remembered); never in the window on its review worktree already (`handed`: there it opens as it is).
+ *  True: done (opened there, or cancelled); false: on to the review worktree. */
+async function openOwnCheckout(l: PrLink, clone: string, handed: boolean): Promise<boolean> {
   if (!l.branch || !(await checkedOut(clone, l.branch))) return false
-  const q = ownCheckoutQuestion(l.branch, l.pr)
-  const a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, OPEN_THERE, REVIEW_WORKTREE)
+  const answers = stored().record(STATE.prOwnCheckout)
+  const key = `${repoKeyOf(l)}#${l.pr}`
+  let a: string | undefined = answers.get(key) === 'there' ? OPEN_THERE : answers.get(key) === 'review' || handed ? REVIEW_WORKTREE : undefined
+  if (!a) {
+    const q = ownCheckoutQuestion(l.branch, l.pr)
+    a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, OPEN_THERE, REVIEW_WORKTREE)
+    if (a) await answers.set(key, a === OPEN_THERE ? 'there' : 'review')
+  }
   if (a !== OPEN_THERE) return a === undefined
   if (isOpenHere(clone)) fireAndForget(vscode.window.showInformationMessage(checkedOutHere(l.branch)), 'pull request: own branch')
   else await vscode.commands.executeCommand('vscode.openFolder', folderUri(clone), { forceNewWindow: true })
@@ -158,11 +184,12 @@ async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
 /** Finds the clone, prepares the worktree, leaves the intent and opens the window; false: the person cancelled. The
  *  repository is spelled as the clone's remote spells it (GitHub's names are in any case: a link in another case must
  *  find the same worktree, record and tour). */
-async function openPr(link: PrLink, deps: OpenPrDeps): Promise<boolean> {
+async function openPr(link: PrLink, deps: OpenPrDeps, handed: boolean): Promise<boolean> {
   const clone = await findClone(link, cloneSources(link, deps.store))
   if (!clone) return false
   const l = clone.repo && clone.repo.toLowerCase() === link.repo.toLowerCase() ? { ...link, repo: clone.repo } : link
-  if (await openOwnCheckout(l, clone.dir)) return true
+  // Handed to the window on its review worktree: that is where it opens, no question.
+  if (await openOwnCheckout(l, clone.dir, handed && (await isReviewWindowOf(l, deps, true)))) return true
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
     askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
@@ -229,7 +256,7 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   if (!(await hostAllowed(l, deps))) return
   if (!handed && (await handOff(l, query, deps))) return
   try {
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: openingTitle(l) }, () => openPr(l, deps))
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: openingTitle(l) }, () => openPr(l, deps, handed))
   } catch (e) {
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)

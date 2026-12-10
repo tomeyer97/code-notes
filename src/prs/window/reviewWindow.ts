@@ -51,7 +51,7 @@ export class ReviewWindow implements vscode.Disposable {
 
   constructor(private readonly store: ReviewStore, private readonly session: string, private readonly ports: PrTourPorts, hosts: OpenPrDeps['hosts']) {
     this.view = new PrView(() => this.current, async () => (this.current ? store.read(this.current.intent.worktree) : undefined))
-    this.deps = { store, session, hosts, takeHere: (wt) => this.takeHere(wt) }
+    this.deps = { store, session, hosts, takeHere: (wt) => this.takeHere(wt), writing: () => (this.current?.writing ? this.current.intent.pr : undefined) }
     if (vscode.window.state.focused) this.focused = Date.now()
     this.subs.push(vscode.window.onDidChangeWindowState((s) => {
       if (!s.focused) return
@@ -60,16 +60,23 @@ export class ReviewWindow implements vscode.Disposable {
     }))
   }
 
+  /** The window came back on its worktree without a link (a reload): what the person closed stays closed. */
+  private reloaded = false
+
   /** This window's pull request, when its folder is one's worktree: the intent left for it, else its record. */
   async pullRequestOf(folder: string): Promise<PrIntent | undefined> {
-    return (await this.take(folder).catch(() => undefined)) ?? (await this.fromRecord(folder))
+    const taken = await this.take(folder).catch(() => undefined)
+    if (taken) return taken
+    const rec = await this.fromRecord(folder)
+    this.reloaded = !!rec
+    return rec
   }
 
   /** Everything is shown: the tour of `mine` (this window's pull request, if any, once known) opens. */
   async showWhenReady(mine: Promise<PrIntent | undefined>): Promise<void> {
     this.shown = true
     const intent = await mine
-    if (intent) await this.showTour(intent)
+    if (intent) await this.showTour(intent, { reload: this.reloaded })
   }
 
   /** Takes the intent left for `folder`, if any (and keeps what it says of the worktree). */
@@ -95,13 +102,13 @@ export class ReviewWindow implements vscode.Disposable {
     if (intent && this.shown) await this.showTour(intent)
   }
 
-  /** The tour of `intent`, in place of the last one. */
-  private async showTour(intent: PrIntent): Promise<void> {
+  /** The tour of `intent`, in place of the last one (`reload`: no link asked for it). */
+  private async showTour(intent: PrIntent, o: { reload?: boolean } = {}): Promise<void> {
     this.current?.dispose()
     this.current = new PrTourController(intent, this.ports)
     this.current.onDidChange(() => this.view.refresh())
     await this.register(intent)
-    await this.current.start()
+    await this.current.start(o)
     this.view.refresh()
   }
 

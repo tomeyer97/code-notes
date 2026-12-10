@@ -14,7 +14,14 @@ test('a number of the open folder\'s repository, or a link (anything after the n
   assert.deepEqual(readPrInput('https://git.example.com/a/b/pull/9#discussion'), { host: 'git.example.com', repo: 'a/b', pr: 9 })
   assert.match(readPrInput('42') as string, /Open a clone of the repository first/)
   assert.match(readPrInput('#0', HERE) as string, /A number \(42 or #42\)/)
-  assert.match(readPrInput('https://github.com/octo/shop/issues/3', HERE) as string, /link/)
+  assert.equal(readPrInput('https://github.com/octo/shop/issues/3', HERE), 'That\'s a link to octo/shop, not to a pull request.')
+})
+
+test('a link typed without https://, or with www.: the same pull request', () => {
+  assert.deepEqual(readPrInput('github.com/octo/shop/pull/2'), { host: 'github.com', repo: 'octo/shop', pr: 2 })
+  assert.deepEqual(readPrInput('www.github.com/Octo/Shop/pull/3/commits/0045f29a'), { host: 'github.com', repo: 'Octo/Shop', pr: 3 })
+  assert.deepEqual(readPrInput('https://www.github.com/octo/shop/pull/4'), { host: 'github.com', repo: 'octo/shop', pr: 4 })
+  assert.match(readPrInput('octo/shop/pull/2', HERE) as string, /A number/, 'no host: not a link')
 })
 
 test('GitHub\'s pull request: the head commit, branch and author too; the record keeps only title, state and base', () => {
