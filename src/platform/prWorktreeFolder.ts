@@ -1,7 +1,8 @@
 // The names of a pull request's folders, made, recognised and read in this one place: a clone is cloned into
 // <repo name>, its pull request's worktree is "<repo name>-pr-<n>" ("pr-<n>" before), a linked worktree whose .git is
 // a file. Asked synchronously by features that must never write into one: a click on a pull request link must leave
-// its worktree clean (no file of ours in `git status`). No vscode here.
+// its worktree clean (no file of ours in `git status`; the notes folder's .gitignore there: src/notes/notesGitignore.ts).
+// No vscode here.
 import * as fs from 'fs'
 import * as path from 'path'
 import type { PrLink } from '../core/prLink'
@@ -26,15 +27,4 @@ export function prOfWorktreeName(name: string): number | undefined {
 export function isPrWorktreeFolder(dir: string): boolean {
   if (prOfWorktreeName(path.basename(dir)) === undefined) return false
   try { return fs.statSync(path.join(dir, '.git')).isFile() } catch { return false }
-}
-
-/** In a pull request's worktree the notes folder ignores everything in it, itself too (`*` in its own .gitignore): a
- *  note or a tour being written there never shows as an edit of the pull request. A .gitignore that is there already
- *  (the branch's) is left as it is. */
-export function ignoreNotesInWorktree(dir: string, notesFolder: string): void {
-  if (!isPrWorktreeFolder(dir)) return
-  const file = path.join(dir, notesFolder, '.gitignore')
-  if (fs.existsSync(file)) return
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, '*\n')
 }
