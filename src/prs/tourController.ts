@@ -26,7 +26,7 @@ import { refreshed } from './refreshTour'
 import { planText, shareFailureText, sharedText, shareTour, type SharePlan } from './shareTour'
 import { otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { branchIsHere, committedHere, diffHunks, headOf, type PrDiff } from './tourGit'
-import { otherTour, passedOverLine, type FoundTour, type LookupResult } from './tourLookup'
+import { otherTour, passedOverLine, tourHash, type FoundTour, type LookupResult } from './tourLookup'
 
 export type { PrTourPorts } from './prContext'
 
@@ -101,12 +101,6 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       own: now.source !== 'personal',
       other: otherLabel(now, this.tours.all),
     })
-  }
-
-  /** The person's own tour, opened; false when there is none to walk. */
-  private async openPersonal(): Promise<boolean> {
-    const mine = await this.ctx.personal()
-    return !!mine && (await this.open(mine))
   }
 
   /** Steps whose lines new commits rewrote go where git says those lines went (not blank: "can't find these lines"). */
@@ -231,26 +225,34 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   // ---------- Refresh ----------
 
   /**
-   * Refresh (any tour): a shared tour becomes the person's own copy first. Steps out of date are rewritten (Refresh
-   * Journey's run); then the new commits are compared with the steps: changes no step covers are listed (the tour is
-   * not called current), else the tour is marked as written for today's head.
+   * Refresh (any tour): a shared tour is copied first (the copy, beside the person's own tour, stands in for it; their
+   * own tour is never touched). Steps out of date are rewritten (Refresh Journey's run); then the new commits are
+   * compared with the steps: changes no step covers are listed (the tour is not called current), else the tour is
+   * marked as written for today's head.
    */
   private async refresh(lj: LoadedJourney): Promise<void> {
     const head = await headOf(this.worktree)
     if (!head || !this.shown) return
-    const own = this.shown.source === 'personal' ? lj : await this.makeOwnCopy(this.shown)
+    const own = this.shown.source === 'personal' || this.shown.copy ? lj : await this.makeCopy(this.shown)
     if (own) await this.refreshOwn(own, head)
   }
 
-  /** The shared tour copied as the person's own, and opened; its journey (undefined: it could not be opened). */
-  private async makeOwnCopy(shared: FoundTour): Promise<LoadedJourney | undefined> {
+  /** The shared tour copied (its copy records which tour it is of), and opened; its journey (undefined: it could not
+   *  be opened). */
+  private async makeCopy(shared: FoundTour): Promise<LoadedJourney | undefined> {
     const ref = { ...this.ctx.ref, head: shared.pr?.head ?? this.ctx.intent.head }
-    await savePersonalTour(this.ctx.personalFile, withPr(shared.tour, ref))
-    this.ctx.say('a copy of the shared tour is now your own, to refresh')
-    return (await this.openPersonal()) ? this.loaded : undefined
+    await savePersonalTour(this.ctx.copyFile, { ...withPr(shared.tour, ref), copyOf: tourHash(shared.tour) })
+    this.ctx.say('the shared tour is copied, to refresh (your own tour stays as it is)')
+    return (await this.openFile(this.ctx.copyFile)) ? this.loaded : undefined
   }
 
-  /** The person's own tour refreshed for the worktree's `head`. */
+  /** The tour kept in `file` (yours, or your copy of the author's) opened again; false when it can't be walked. */
+  private async openFile(file: string): Promise<boolean> {
+    const t = (await this.ctx.lookup()).all.find((x) => x.file === file)
+    return !!t && (await this.open(t))
+  }
+
+  /** A tour of the person's (their own, or their copy of the author's) refreshed for the worktree's `head`. */
   private async refreshOwn(lj: LoadedJourney, head: string): Promise<void> {
     const shown = this.shown
     if (!shown) return
@@ -266,7 +268,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     }
     await savePersonalTour(lj.uri.fsPath, withPr(raw as Record<string, unknown>, { ...shown.pr, head }))
     this.ctx.say(`the tour is now written for ${shortSha(head)}`)
-    await this.openPersonal()
+    await this.openFile(lj.uri.fsPath)
   }
 
   // ---------- Add this tour to the pull request ----------

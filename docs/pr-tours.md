@@ -254,8 +254,9 @@ A file that is there but can't be walked is passed over and said on the page, no
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
 rewritten (force-push)" (the author's: who committed the file). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
-history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one first becomes
-your own copy), **Write my own** (a shared one), the other tour. The status item says "3/7 · behind" too (the panel is
+history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one is copied
+first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
+author's tour until the author shares a newer one), **Write my own** (a shared one), the other tour. The status item says "3/7 · behind" too (the panel is
 often closed). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
 doesn't fit beside 80 columns (that rule also runs again when the window is resized).
 

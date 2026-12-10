@@ -13,7 +13,7 @@ import type { PrIntent } from './intent'
 import { openFolderAt } from './openFolders'
 import type { ReviewStore } from './prRecords'
 import { prDiff, remoteOf, type PrDiff } from './tourGit'
-import { findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
+import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
 
 /** What the tour needs of the other features, and where it keeps its files. */
 export interface PrTourPorts {
@@ -54,6 +54,9 @@ export class PrContext implements vscode.Disposable {
 
   /** The person's own tour of the pull request (where a written or copied tour is saved). */
   get personalFile(): string { return personalTourFile({ personalDir: this.personalDir, ref: this.ref }) }
+
+  /** The author's tour as the person refreshed it (beside their own tour, never in its place). */
+  get copyFile(): string { return authorCopyFile({ personalDir: this.personalDir, ref: this.ref }) }
 
   private get personalDir(): string { return `${this.ports.storage}/pr-tours` }
 

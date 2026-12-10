@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { findPrTour, personalTourFile, type LookupInput } from '../src/prs/tourLookup'
+import { authorCopyFile, findPrTour, personalTourFile, tourHash, type LookupInput } from '../src/prs/tourLookup'
 import { jsonErrorLine } from '../src/platform/jsonFile'
 import { REF, tourOn, writeJson } from './helpers/prTours'
 
@@ -95,4 +95,20 @@ test('jsonErrorLine: from the message\'s line, or its position', () => {
   assert.equal(jsonErrorLine('{\n\nx', new SyntaxError('Unexpected token x in JSON at position 3')), 3)
   assert.equal(jsonErrorLine('', new SyntaxError('Expected property name (line 7 column 2)')), 7)
   assert.equal(jsonErrorLine('', new SyntaxError('Unexpected end')), undefined)
+})
+
+test('the author\'s tour refreshed by you: a copy stands in for it while it is unchanged; your own tour stays', async () => {
+  const shared = tour('shared')
+  const w = worktree({ [SHARED]: shared }, tour('personal'))
+  try {
+    writeJson('/', authorCopyFile(w), { ...tour('refreshed copy'), copyOf: tourHash(JSON.parse(fs.readFileSync(path.join(w.worktree, SHARED), 'utf8'))) })
+    const r = await findPrTour(w)
+    assert.deepEqual(r.all.map((t) => [t.source, t.tour.title, !!t.copy]), [['shared', 'refreshed copy', true], ['personal', 'personal', false]])
+    assert.equal(r.all[1].file, personalTourFile(w), 'your own tour is its own file')
+    assert.notEqual(authorCopyFile(w), personalTourFile(w))
+    // The author shared a newer tour: it wins over the old copy.
+    writeJson(w.worktree, SHARED, { ...shared, title: 'shared again' })
+    const again = await findPrTour(w)
+    assert.deepEqual(again.all.map((t) => t.tour.title), ['shared again', 'personal'])
+  } finally { w.cleanup() }
 })
