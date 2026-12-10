@@ -24,6 +24,7 @@ import {
   ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, SWITCH_ANYWAY, switchQuestion, writingQuestion,
 } from './openTexts'
 import { recordOf, type ReviewStore } from '../window/prRecords'
+import { linkWithGitHub } from '../prInfo'
 import { expandHome, pathKey } from '../prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from '../window/windowRegistry'
 import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './prepareWorktree'
@@ -185,9 +186,14 @@ async function openOwnCheckout(l: PrLink, clone: string, handed: boolean): Promi
  *  repository is spelled as the clone's remote spells it (GitHub's names are in any case: a link in another case must
  *  find the same worktree, record and tour). */
 async function openPr(link: PrLink, deps: OpenPrDeps, handed: boolean): Promise<boolean> {
+  // GitHub is asked meanwhile: its head, branches and author win over the link's (hints only), and it knows a fork.
+  const asked = deps.store.github({ host: link.host, repo: link.repo, number: link.pr })
   const clone = await findClone(link, cloneSources(link, deps.store))
   if (!clone) return false
-  const l = clone.repo && clone.repo.toLowerCase() === link.repo.toLowerCase() ? { ...link, repo: clone.repo } : link
+  const info = await asked
+  const gh = linkWithGitHub(link, info)
+  if (gh.changed.length) log().info(`pull request ${prLabel(link)}: GitHub says ${gh.changed.join(', ')} (the link's values were older)`)
+  const l = clone.repo && clone.repo.toLowerCase() === link.repo.toLowerCase() ? { ...gh.link, repo: clone.repo } : gh.link
   // Handed to the window on its review worktree: that is where it opens, no question.
   if (await openOwnCheckout(l, clone.dir, handed && (await isReviewWindowOf(l, deps, true)))) return true
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
@@ -195,6 +201,7 @@ async function openPr(link: PrLink, deps: OpenPrDeps, handed: boolean): Promise<
     askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
     recordedFork: async (p) => (await deps.store.read(p))?.fork,
     recordedHead: async (p) => (await deps.store.read(p))?.head,
+    ...(info ? { github: { fork: info.fork } } : {}),
   })
   if (!wt) return false
   log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : wt.fork === undefined ? ' (fork or not: unknown offline)' : ''}`)

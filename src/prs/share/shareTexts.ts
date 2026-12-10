@@ -8,15 +8,25 @@ import type { ShareFailure, SharePlan } from './shareTour'
 export const planText = (p: SharePlan) =>
   `Adds 1 commit (+${plural(p.added, 'line')}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
 
-/** The question's buttons. */
+/** The question's buttons: add it; first bring it up to date (a tour behind new commits: its steps added). */
 export const SHARE_YES = 'Add to Pull Request'
 export const REFRESH_FIRST = 'Refresh First'
+export const ADD_STEPS_FIRST = 'Add Steps First'
 
-/** The modal question about adding the tour to pull request `n`: what the commit does, after what a tour `behind` its
- *  head ("2 commits behind") gives reviewers; `refreshFirst`: Refresh First is offered (the tour is behind). */
-export function shareQuestion(n: number, p: SharePlan, behind?: { text: string; missesNew: boolean }): { message: string; detail: string; refreshFirst: boolean } {
+/** The modal question about adding the tour to pull request `n`: which tour it replaces (`replaces`: "Bob Martins's
+ *  tour"), what a tour `behind` its head ("2 commits behind") gives reviewers, what the commit does; `refreshFirst`:
+ *  the tour can be brought up to date first (by Add steps when `addSteps`). */
+export function shareQuestion(
+  n: number, p: SharePlan, behind?: { text: string; missesNew: boolean; addSteps?: boolean }, replaces?: string,
+): { message: string; detail: string; refreshFirst: boolean; first?: string } {
+  const repl = replaces ? `Replaces ${replaces} on the pull request. ` : ''
   const was = behind ? `This tour is ${behind.text}${behind.missesNew ? ' and misses new changes' : ''}: reviewers get it as it is. ` : ''
-  return { message: `Add this tour to pull request #${n}?`, detail: `${was}${planText(p)}`, refreshFirst: !!behind }
+  return {
+    message: `Add this tour to pull request #${n}?`,
+    detail: `${repl}${was}${planText(p)}`,
+    refreshFirst: !!behind,
+    ...(behind ? { first: behind.addSteps ? ADD_STEPS_FIRST : REFRESH_FIRST } : {}),
+  }
 }
 
 /** What the person is told about a refused push of `branch`. */
@@ -28,10 +38,14 @@ export function refusalText(r: PushRefusal, branch: string): string {
   }
 }
 
-/** What the person is told when adding the tour to `branch` failed: the commit's first line of git's words, or the
- *  push's refusal. */
-export const shareFailureText = (r: ShareFailure, branch: string) =>
-  r.step === 'commit' ? `Couldn't commit the tour: ${r.detail.split('\n')[0]}` : refusalText(r.refusal ?? 'other', branch)
+/** What the person is told when adding the tour to `branch` failed, in words: the branch has this tour already, the
+ *  commit's first line of git's own words (never node's "Command failed: git …"), or the push's refusal. */
+export function shareFailureText(r: ShareFailure, branch: string): string {
+  if (r.step === 'push') return refusalText(r.refusal ?? 'other', branch)
+  if (r.nothing) return `${branch} has this tour already.`
+  const said = r.detail.split('\n').map((l) => l.trim()).find((l) => l && !/^Command failed\b/.test(l))
+  return `Couldn't commit the tour${said ? `: ${said}` : ': see the Code Journeys log.'}`
+}
 
 /** What the author is told once it is pushed: from the worktree, their own clone is one commit behind now. */
 export const sharedText = (n: number, branch: string, where: 'clone' | 'worktree') => where === 'clone'

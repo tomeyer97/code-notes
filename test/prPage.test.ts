@@ -73,3 +73,10 @@ test('no title and not signed in: one line to sign in; dependencies not installe
   assert.equal(p.back, '‹ Author\'s tour (4 steps)')
   assert.equal(pageOf({ ...base, signIn: true }).notes, undefined, 'a title known: nothing to say')
 })
+
+test('with a tour of your own, Write rewrites it (asked first); your own tour that can\'t be read is named as yours, never by its path', () => {
+  assert.equal(pageOf({ ...base, own: true }).rewrite, true)
+  assert.equal(pageOf(base).rewrite, undefined)
+  const broken = pageOf({ ...base, passedOver: [{ source: 'personal', file: '/home/me/.config/Code/User/globalStorage/x/pr-tours/github.com/octo/shop/1.json', why: 'not valid JSON (line 4)', kind: 'broken', line: 4 }], rel: (f) => `../../${f}` })
+  assert.equal(broken.notes?.[0].text, 'Your tour (line 4) can\'t be read.')
+})

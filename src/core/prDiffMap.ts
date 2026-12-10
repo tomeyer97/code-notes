@@ -84,16 +84,26 @@ export const near = (a: LineRange, b: LineRange, slack = 0) => a.start <= b.end 
 /** A step's place: its file and lines. */
 export type StepPlace = LineRange & { file: string }
 
-/** The files whose changes (new side; a removal counts at its place) no step's lines cover. */
-export function uncoveredFiles(hunks: Map<string, Hunk[]>, steps: readonly StepPlace[], slack = 3): string[] {
-  const out: string[] = []
+/** A change no step covers: its file and its first line (new side; a removal counts at its place). */
+export interface Gap { file: string; line: number }
+
+/** The hunks (new side; a removal counts at its place) no step's lines cover, within `slack` lines: each hunk on its
+ *  own, so a file with a step on one hunk and none on another is named at the other's line. */
+export function uncoveredHunks(hunks: Map<string, Hunk[]>, steps: readonly StepPlace[], slack = 3): Gap[] {
+  const out: Gap[] = []
   for (const [file, hs] of hunks) {
     const mine = steps.filter((s) => s.file === file)
-    const places = hs.map((h) => ({ start: h.newStart, end: h.newStart + Math.max(h.newCount, 1) - 1 }))
-    if (places.some((p) => !mine.some((s) => near(s, p, slack)))) out.push(file)
+    for (const h of hs) {
+      const place = { start: Math.max(1, h.newStart), end: Math.max(1, h.newStart) + Math.max(h.newCount, 1) - 1 }
+      if (!mine.some((s) => near(s, place, slack))) out.push({ file, line: place.start })
+    }
   }
   return out
 }
+
+/** The files with a change no step's lines cover (uncoveredHunks' files). */
+export const uncoveredFiles = (hunks: Map<string, Hunk[]>, steps: readonly StepPlace[], slack = 3): string[] =>
+  [...new Set(uncoveredHunks(hunks, steps, slack).map((g) => g.file))]
 
 /** The steps (1-based numbers) whose lines touch the change: the rest show context. */
 export function changedSteps(ranges: Map<string, LineRange[]>, steps: readonly StepPlace[]): number[] {

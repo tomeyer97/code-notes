@@ -2,10 +2,14 @@
 // far a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, lsRemoteSha, prDiff, remoteOf } from '../src/prs/tour/tourGit'
+import { branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, lsRemoteSha, prDiff, remoteOf } from '../src/prs/tour/tourGit'
 import { checkedOut } from '../src/prs/open/cloneGit'
 import { prRepos } from './helpers/prRepo'
-import { REF } from './helpers/prTours'
+import { REF, tourOn } from './helpers/prTours'
+import { statusLine } from '../cli/pr-tour/body'
+import { nameOf } from '../cli/pr-tour/tour'
+import type { Github } from '../cli/pr-tour/api'
+import { sharedByOf, tourCredit } from '../src/core/prTour'
 import { newCommits, standing } from '../src/prs/tour/tourBar'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -110,20 +114,29 @@ test('standing: whose the tour is, without how it stands; "behind" only for comm
   } finally { r.cleanup() }
 })
 
-test('who shared a tour: the tour\'s own sharedBy, else who added the file (never whoever touched it last)', async () => {
+test('credit: the panel and the PR comment say the same "Tour by …" for the same tour (never who committed the file)', async () => {
   const r = prRepos()
   try {
-    const sha = r.pushPr(3, { '.code-notes/tours/x.json': '{}\n' })
+    const tour = { ...tourOn(['feature.js'], null), pr: { ...REF } }
+    const sha = r.pushPr(3, { '.code-notes/tours/x.json': `${JSON.stringify(tour)}\n` })
     r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
     r.inClone('checkout', '-q', '--detach', sha)
-    const adder = await addedBy(r.clone, '.code-notes/tours/x.json')
-    assert.ok(adder)
-    fs.writeFileSync(path.join(r.clone, '.code-notes/tours/x.json'), '{}\n\n')
+    fs.writeFileSync(path.join(r.clone, '.code-notes/tours/x.json'), `${JSON.stringify(tour)}\n\n`)
     r.inClone('-c', 'user.name=Someone Else', 'commit', '-qam', 'newline')
-    assert.equal(await addedBy(r.clone, '.code-notes/tours/x.json'), adder, 'a later commit takes no credit')
-    const found = { source: 'shared' as const, file: path.join(r.clone, '.code-notes/tours/x.json'), tour: {}, pr: { ...REF, head: sha } }
-    assert.match((await standing(r.clone, found)).by, new RegExp(`^Shared by ${adder}`))
-    assert.match((await standing(r.clone, { ...found, sharedBy: 'ann' })).by, /^Shared by ann/)
+    const found = { source: 'shared' as const, file: path.join(r.clone, '.code-notes/tours/x.json'), tour, pr: { ...REF, head: sha } }
+    // The Action reads the same file through GitHub's API; the author's profile names them.
+    const gh = { find: async (p: string) => (p === '/users/bob' ? { name: 'Bob Martins' } : undefined) } as unknown as Github
+    const who = { author: 'bob', authorName: await nameOf(gh, 'bob') }
+    const panel = (await standing(r.clone, found, who)).by
+    const comment = statusLine({ steps: 1, by: tourCredit({ sharedBy: found.pr && sharedByOf(tour), ...who }) })
+    assert.match(panel, /^Tour by Bob Martins · /)
+    assert.match(comment, /^Tour by Bob Martins · /)
+    assert.equal(panel.split(' · ')[0], comment.split(' · ')[0])
+    const shared = { ...found, sharedBy: 'Ann Lee' }
+    assert.match((await standing(r.clone, shared, who)).by, /^Tour by Ann Lee/, 'who shared it wins over the author')
+    assert.equal(statusLine({ steps: 1, by: tourCredit({ sharedBy: 'Ann Lee', ...who }) }), 'Tour by Ann Lee · 1 step')
+    assert.match((await standing(r.clone, { ...found, copy: true }, who)).by, /^Refreshed from Bob Martins's tour/, 'a refreshed copy is the person\'s')
+    assert.equal(await nameOf({ find: async () => { throw new Error('no network') } } as unknown as Github, 'bob'), undefined)
   } finally { r.cleanup() }
 })
 

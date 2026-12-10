@@ -7,13 +7,13 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { remoteRepo, type RemoteRepo } from '../../core/gitRemote'
 import { failureMessage } from '../../core/prFailure'
-import { DEFAULT_HOST, isCommitSha, prLinkQuery } from '../../core/prLink'
+import { DEFAULT_HOST, isCommitSha, prLinkQuery, validLinkValue } from '../../core/prLink'
 import { inspectClone } from './cloneGit'
 import { openFolders } from '../window/openFolders'
 import { showPrFailure } from './openPr'
 import { readPrInput, type PrAsked } from './openPrInput'
 import type { AskGitHub } from '../window/prRecords'
-import { lsRemoteSha } from '../tour/tourGit'
+import { branchAt, lsRemoteSha } from '../tour/tourGit'
 
 /** The open folder's repository (its origin first) and its clone, when it is one. */
 async function repoHere(): Promise<(RemoteRepo & { dir: string; remote: string }) | undefined> {
@@ -37,6 +37,13 @@ async function headFromGit(p: PrAsked, here: Awaited<ReturnType<typeof repoHere>
   return sha && isCommitSha(sha) ? sha : undefined
 }
 
+/** The branch of the pull request's repository at its head commit, from git (as headFromGit reaches it). */
+async function branchFromGit(p: PrAsked, here: Awaited<ReturnType<typeof repoHere>>, head: string): Promise<string | undefined> {
+  const same = here && here.host === p.host && here.repo.toLowerCase() === p.repo.toLowerCase()
+  const [cwd, from] = same ? [here.dir, here.remote] : [path.resolve('/'), `https://${p.host}/${p.repo}.git`]
+  return branchAt(cwd, from, head)
+}
+
 /** The command: asked, looked up, opened (`open`: the /pr link's query, as a link would hand it over). */
 export async function openPrCommand(ask: AskGitHub, open: (query: string) => Promise<void>): Promise<void> {
   const here = await repoHere()
@@ -52,13 +59,15 @@ export async function openPrCommand(ask: AskGitHub, open: (query: string) => Pro
   const ref = { host: p.host, repo: p.repo, number: p.pr }
   const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Looking up #${p.pr} of ${p.repo}…` }, async () => {
     const info = await ask(ref)
-    const head = info?.head ?? (await headFromGit(p, here))
-    return head ? { info, head } : undefined
+    if (info?.head) return { info, head: info.head, branch: info.branch }
+    const head = await headFromGit(p, here)
+    // Without GitHub: the branch of the repository at that head (then it is no fork's, and its shared tour is found).
+    return head ? { info, head, branch: await branchFromGit(p, here, head) } : undefined
   })
   if (!found) return showPrFailure(failureMessage('prNotFound', p), p, true)
-  const { info, head } = found
+  const { info, head, branch } = found
   await open(prLinkQuery({
     repo: p.repo, pr: p.pr, head, host: p.host || DEFAULT_HOST,
-    ...(info?.branch ? { branch: info.branch } : {}), ...(info?.base ? { base: info.base } : {}), ...(info?.author ? { author: info.author } : {}),
+    ...(branch && validLinkValue('branch', branch) ? { branch } : {}), ...(info?.base ? { base: info.base } : {}), ...(info?.author ? { author: info.author } : {}),
   }))
 }

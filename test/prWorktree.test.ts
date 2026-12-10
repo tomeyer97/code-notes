@@ -193,7 +193,7 @@ test('commits of the person\'s own in a review worktree: asked about, then kept 
     assert.equal(r.inClone('rev-parse', 'pr-2-local-20261210-1812'), mine, 'the commit is on a branch, not only in the reflog')
     assert.equal(openedNotice(kept!), 'Your commits are on branch pr-2-local-20261210-1812.')
 
-    // Not known where it was put (an older record): the person's own commits are told by their git identity.
+    // Not known where it was put (an older record): the worktree's last checkout says.
     assert.deepEqual(await localCommits(wt, mine, second, undefined), [{ sha: mine, subject: 'Bob: local suggestion' }])
     assert.deepEqual(await localCommits(wt, second, second, first), [], 'none at the head')
   } finally { r.cleanup() }
@@ -325,4 +325,64 @@ test('depsMissing: a manifest without its installed folder', () => {
     fs.writeFileSync(path.join(dir, 'pyproject.toml'), '')
     assert.equal(depsMissing(dir), true, 'one of several missing')
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('depsMissing: a monorepo\'s manifests up to 2 folders down (services/api/package.json); deeper, hidden or installed ones don\'t count', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-deps-'))
+  const put = (rel: string) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), '{}') }
+  try {
+    put('a/b/c/package.json')
+    put('.github/x/package.json')
+    put('node_modules/dep/package.json')
+    assert.equal(depsMissing(dir), false, 'too deep, hidden, or a dependency\'s own')
+    put('services/api/package.json')
+    assert.equal(depsMissing(dir), true)
+    fs.mkdirSync(path.join(dir, 'services/api/node_modules'))
+    assert.equal(depsMissing(dir), false)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a link seconds after a push: GitHub\'s pull ref lags, the link\'s newer commit is fetched itself and opened (no fork)', async () => {
+  const r = prRepos()
+  const forks = path.join(r.root, 'forks')
+  try {
+    const folders = { same: worktreesFolder(r.clone), fork: forks }
+    r.upstream.git('checkout', '-q', '-b', 'feat/lag')
+    r.upstream.commit('one', { 'a.js': 'one\n' })
+    const older = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('update-ref', 'refs/pull/5/head', older)
+    r.upstream.commit('two', { 'a.js': 'two\n' })
+    const newer = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('checkout', '-q', 'main')
+    const d = { ...deps(undefined, folders) }
+    const wt = await prepareWorktree(r.clone, 'origin', link(newer, 5, 'feat/lag'), d)
+    assert.deepEqual([wt?.head, wt?.fork], [newer, false])
+    assert.match(d.logged.join('\n'), /hasn't moved its pull ref yet: opening the link's newer commit/)
+    // A link whose commit is no part of the pull request (an old or edited link): its current head, said so.
+    const made = await prepareWorktree(r.clone, 'origin', link(`${'0'.repeat(39)}1`, 5, 'feat/lag'), d)
+    assert.equal(made?.head, older)
+    assert.match(d.logged.join('\n'), /isn't part of pull request #5: opening its current head/)
+  } finally { r.cleanup() }
+})
+
+test('no branch in the link (Open Pull Request… without GitHub): unknown is not a fork; a branch at the head means the same repository', async () => {
+  const r = prRepos()
+  const forks = path.join(r.root, 'forks')
+  try {
+    const folders = { same: worktreesFolder(r.clone), fork: forks }
+    r.upstream.git('checkout', '-q', '-b', 'feature/refunds')
+    r.upstream.commit('refunds', { 'r.js': 'r\n' })
+    const head = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('update-ref', 'refs/pull/1/head', head)
+    r.upstream.git('checkout', '-q', 'main')
+    const same = await prepareWorktree(r.clone, 'origin', link(head, 1), deps(undefined, folders))
+    assert.deepEqual([same?.fork, path.dirname(same!.path)], [false, worktreesFolder(r.clone)], 'beside the clone, no fork warning')
+    const elsewhere = r.pushPr(2, { 'f.js': 'fork\n' })
+    const unknown = await prepareWorktree(r.clone, 'origin', link(elsewhere, 2), deps(undefined, folders))
+    assert.deepEqual([unknown?.fork, path.dirname(unknown!.path)], [undefined, forks], 'unknown: never called a fork, the safe folder')
+    // GitHub's word wins over git's: a same-repository pull request whose branch git can't see.
+    r.upstream.git('update-ref', 'refs/pull/3/head', elsewhere)
+    const told = await prepareWorktree(r.clone, 'origin', link(elsewhere, 3, 'patch-1'), { ...deps(undefined, folders), github: { fork: false } })
+    assert.equal(told?.fork, false)
+  } finally { r.cleanup() }
 })

@@ -1,15 +1,15 @@
-// The line under a pull request tour's header, worked out from git: whose tour it is (who committed a shared one),
+// The line under a pull request tour's header, worked out from git: whose tour it is (core/prTour.ts tourCredit, the
+// PR comment's rule too),
 // written with what, for which commit, how it stands against the worktree (behind, rewritten), which steps are on
 // the change, and whether the other tour of the pull request (yours, the author's) is there too.
-import * as path from 'path'
 import { definedOnly } from '../../core/objects'
 import { changedRanges, changedSteps, type LineRange } from '../../core/prDiffMap'
-import { behindText, tourByline, type TourBehind } from '../../core/prTour'
+import { behindText, tourByline, tourCredit, type TourBehind } from '../../core/prTour'
 import { writtenFor } from '../../core/prTourLookup'
 import type { LoadedJourney } from '../../journeys/steps'
 import { fileOf } from '../../journeys/steps'
 import { isOwn } from './ownTour'
-import { addedBy, commitsBehind, diffHunks, headOf } from './tourGit'
+import { commitsBehind, diffHunks, headOf } from './tourGit'
 import { otherTour, tourTitle, type FoundTour } from './tourLookup'
 
 /** The new commits from `from` (the commit a tour was written for) to the worktree's `head`: the tour is behind;
@@ -29,16 +29,17 @@ export function behindWord(b: TourBehind | undefined): string {
   return b?.rewritten ? 'force-pushed' : 'behind'
 }
 
-/** Who shared it (as the tour says, else who added its file), for which commit (writtenFor: a check file's tour too,
- *  as the PR comment counts it), how it stands. `author`: the pull
- *  request's author (when neither says). */
-export async function standing(wt: string, found: FoundTour, author?: string): Promise<TourStanding> {
+/** Whose it is (tourCredit: who shared it, as the tour says, else the pull request's `author`, by their GitHub
+ *  `authorName` when known), for which commit (writtenFor: a check file's tour too, as the PR comment counts it), how
+ *  it stands. A copy the person refreshed is theirs: "Refreshed from Ann's tour". */
+export async function standing(wt: string, found: FoundTour, who: { author?: string; authorName?: string } = {}): Promise<TourStanding> {
   const head = await headOf(wt)
   const written = writtenFor(found)
   const since = newCommits(written, head)
   const behind = since ? await commitsBehind(wt, since.from, since.to) : undefined
-  const sharer = isOwn(found) ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
-  const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined }))
+  const credit = isOwn(found) ? undefined : tourCredit({ sharedBy: found.sharedBy, ...who })
+  const source = found.copy ? 'copy' : found.source
+  const by = tourByline(definedOnly({ source, by: credit, model: found.tour.model, head: written || undefined }))
   return definedOnly({ by, behind, behindText: behindText(behind), short: behindWord(behind), head: head || undefined })
 }
 
@@ -57,5 +58,5 @@ export async function stepsOnChange(wt: string, from: string, lj: LoadedJourney)
 /** The other tour's label: yours beside the author's, the author's beside yours. */
 export function otherLabel(shown: FoundTour, all: readonly FoundTour[]): string | undefined {
   const other = otherTour(shown, all)
-  return other && tourTitle(other)
+  return other && tourTitle(other, all)
 }

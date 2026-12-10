@@ -1621,158 +1621,196 @@
         }
       ]
     },
-    "configuration": {
-      "id": "codeNotes",
-      "title": "Code Journeys",
-      "properties": {
-        "codeNotes.author": {
-          "type": "string",
-          "default": "",
-          "description": "Your name on notes and replies. Empty: your git user.name. Messages from anyone else (e.g. an agent) show as unread until you open them."
-        },
-        "codeNotes.folder": {
-          "type": "string",
-          "default": ".code-notes",
-          "description": "Folder (relative to the workspace folder) holding one JSON file per note. Changing it offers to move the notes. Must be a sub-folder of its own (not \".\" or outside the workspace)."
-        },
-        "codeNotes.ignoreInGit": {
-          "type": "boolean",
-          "default": true,
-          "description": "Keep notes out of git (a .gitignore in the notes folder). Off: notes can be committed; the trash stays out of git."
-        },
-        "codeNotes.highlight": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show a bar beside lines with an open note."
-        },
-        "codeNotes.showResolvedInEditor": {
-          "type": "boolean",
-          "default": false,
-          "description": "Keep resolved notes' threads in the editor (collapsed)."
-        },
-        "codeNotes.claude.mode": {
-          "type": "string",
-          "enum": [
-            "button",
-            "always",
-            "off"
-          ],
-          "enumItemLabels": [
-            "When I ask",
-            "Every note",
-            "Never"
-          ],
-          "default": "button",
-          "enumDescriptions": [
-            "An \"Ask Claude\" button on the note box, threads and the list.",
-            "Every new note and reply goes to Claude right away.",
-            "No Claude."
-          ],
-          "description": "Claude Code answers notes. It can read code, never change it."
-        },
-        "codeNotes.claude.model": {
-          "type": "string",
-          "default": "",
-          "examples": [
-            "sonnet",
-            "opus",
-            "haiku",
-            "fable"
-          ],
-          "description": "Model for answers: sonnet, opus, haiku, fable or a model id. Empty: Claude Code's default."
-        },
-        "codeNotes.claude.path": {
-          "type": "string",
-          "default": "",
-          "description": "Path to the `claude` CLI. Empty: found on PATH or in the usual install places."
-        },
-        "codeNotes.claude.skills": {
-          "type": "array",
-          "items": {
-            "type": "string"
+    "configuration": [
+      {
+        "id": "codeNotes",
+        "title": "Code Journeys",
+        "order": 1,
+        "properties": {
+          "codeNotes.author": {
+            "type": "string",
+            "default": "",
+            "description": "Your name on notes and replies. Empty: your git user.name. Messages from anyone else (e.g. an agent) show as unread until you open them."
           },
-          "default": [],
-          "description": "Names of Claude Code skills (folders in ~/.claude/skills) that Ask Claude may use. Claude may run only those skills' own scripts; editing files and other commands stay blocked."
-        },
-        "codeNotes.listen.readBeforeMove": {
-          "type": "number",
-          "default": 2.5,
-          "minimum": 0,
-          "description": "Listening: before the code scrolls or switches files to show the next highlight, what is highlighted now stays on screen at least this many seconds (the audio waits). 0: no wait."
-        },
-        "codeNotes.listen.settleAfterMove": {
-          "type": "number",
-          "default": 0.8,
-          "minimum": 0,
-          "description": "Listening: after the code scrolled or switched files, the audio waits this many seconds with the new highlight lit, so you can find it. 0: no wait."
-        },
-        "codeNotes.pullRequests.window": {
-          "type": "string",
-          "enum": [
-            "reuse",
-            "new"
-          ],
-          "enumDescriptions": [
-            "One review window per repository: a pull request link switches it to that pull request.",
-            "A new window for each pull request."
-          ],
-          "default": "reuse",
-          "description": "Where a pull request link (Tour this PR in VS Code) opens the pull request."
-        },
-        "codeNotes.pullRequests.worktreeFolder": {
-          "type": "string",
-          "default": "",
-          "description": "Folder for pull request worktrees (an absolute path or ~/…). Empty: beside the clone, in <clone>.worktrees. Pull requests from forks always go to the extension's own storage, outside your trusted folders."
-        },
-        "codeNotes.journeys.folder": {
-          "type": "string",
-          "default": "journeys",
-          "description": "Folder (relative to the workspace folder) holding the repository's journeys, committed and shared with the team. Journeys in the notes folder's journeys/ are read too (personal ones, the old place); with the same id, the one here wins."
-        },
-        "codeNotes.claudeLinks": {
-          "type": "boolean",
-          "default": true,
-          "description": "Code links in a Claude Code chat (\"[the phrase](src/file.ts#L12-L20)\") light the lines they open, with \"← Back\" above them to where you were."
-        },
-        "codeNotes.journeys.codeLens": {
-          "type": "boolean",
-          "default": true,
-          "description": "Outside a journey walk, one quiet line above code a journey step is about (\"◇ Step 3 of Place an order\"); click it to open that journey at that step."
-        },
-        "codeNotes.journeys.authorMode": {
-          "type": "boolean",
-          "default": false,
-          "description": "For journey authors: the map shows how many of the format's rules a journey breaks (the list in the Output panel)."
-        },
-        "codeNotes.journeys.model": {
-          "type": "string",
-          "default": "",
-          "examples": [
-            "sonnet",
-            "opus",
-            "haiku",
-            "fable"
-          ],
-          "markdownDescription": "Model that writes journeys: sonnet, opus, haiku, fable or an id. Empty: `#codeNotes.claude.model#`."
-        },
-        "codeNotes.understanding.background": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Writes the questions with Claude when a branch is pushed, in repositories that use the check."
-        },
-        "codeNotes.understanding.model": {
-          "type": "string",
-          "default": "",
-          "examples": [
-            "sonnet",
-            "opus",
-            "haiku",
-            "fable"
-          ],
-          "markdownDescription": "Model for the check: sonnet, opus, haiku, fable or an id. Empty: `#codeNotes.claude.model#`."
+          "codeNotes.folder": {
+            "type": "string",
+            "default": ".code-notes",
+            "description": "Folder (relative to the workspace folder) holding one JSON file per note. Changing it offers to move the notes. Must be a sub-folder of its own (not \".\" or outside the workspace)."
+          },
+          "codeNotes.ignoreInGit": {
+            "type": "boolean",
+            "default": true,
+            "description": "Keep notes out of git (a .gitignore in the notes folder). Off: notes can be committed; the trash stays out of git."
+          },
+          "codeNotes.highlight": {
+            "type": "boolean",
+            "default": true,
+            "description": "Show a bar beside lines with an open note."
+          },
+          "codeNotes.showResolvedInEditor": {
+            "type": "boolean",
+            "default": false,
+            "description": "Keep resolved notes' threads in the editor (collapsed)."
+          },
+          "codeNotes.claudeLinks": {
+            "type": "boolean",
+            "default": true,
+            "description": "Code links in a Claude Code chat (\"[the phrase](src/file.ts#L12-L20)\") light the lines they open, with \"← Back\" above them to where you were."
+          }
+        }
+      },
+      {
+        "id": "codeNotes.journeys",
+        "title": "Journeys",
+        "order": 2,
+        "properties": {
+          "codeNotes.journeys.folder": {
+            "type": "string",
+            "default": "journeys",
+            "description": "Folder (relative to the workspace folder) holding the repository's journeys, committed and shared with the team. Journeys in the notes folder's journeys/ are read too (personal ones, the old place); with the same id, the one here wins."
+          },
+          "codeNotes.journeys.codeLens": {
+            "type": "boolean",
+            "default": true,
+            "description": "Outside a journey walk, one quiet line above code a journey step is about (\"◇ Step 3 of Place an order\"); click it to open that journey at that step."
+          },
+          "codeNotes.journeys.authorMode": {
+            "type": "boolean",
+            "default": false,
+            "description": "For journey authors: the map shows how many of the format's rules a journey breaks (the list in the Output panel)."
+          },
+          "codeNotes.journeys.model": {
+            "type": "string",
+            "default": "",
+            "examples": [
+              "sonnet",
+              "opus",
+              "haiku",
+              "fable"
+            ],
+            "markdownDescription": "Model that writes journeys: sonnet, opus, haiku, fable or an id. Empty: `#codeNotes.claude.model#`."
+          }
+        }
+      },
+      {
+        "id": "codeNotes.claude",
+        "title": "Claude",
+        "order": 3,
+        "properties": {
+          "codeNotes.claude.mode": {
+            "type": "string",
+            "enum": [
+              "button",
+              "always",
+              "off"
+            ],
+            "enumItemLabels": [
+              "When I ask",
+              "Every note",
+              "Never"
+            ],
+            "default": "button",
+            "enumDescriptions": [
+              "An \"Ask Claude\" button on the note box, threads and the list.",
+              "Every new note and reply goes to Claude right away.",
+              "No Claude."
+            ],
+            "description": "Claude Code answers notes. It can read code, never change it."
+          },
+          "codeNotes.claude.model": {
+            "type": "string",
+            "default": "",
+            "examples": [
+              "sonnet",
+              "opus",
+              "haiku",
+              "fable"
+            ],
+            "description": "Model for answers: sonnet, opus, haiku, fable or a model id. Empty: Claude Code's default."
+          },
+          "codeNotes.claude.path": {
+            "type": "string",
+            "default": "",
+            "description": "Path to the `claude` CLI. Empty: found on PATH or in the usual install places."
+          },
+          "codeNotes.claude.skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Names of Claude Code skills (folders in ~/.claude/skills) that Ask Claude may use. Claude may run only those skills' own scripts; editing files and other commands stay blocked."
+          }
+        }
+      },
+      {
+        "id": "codeNotes.pullRequests",
+        "title": "Pull Requests",
+        "order": 4,
+        "properties": {
+          "codeNotes.pullRequests.window": {
+            "type": "string",
+            "enum": [
+              "reuse",
+              "new"
+            ],
+            "enumDescriptions": [
+              "One review window per repository: a pull request link switches it to that pull request.",
+              "A new window for each pull request."
+            ],
+            "default": "reuse",
+            "description": "Where a pull request link (Tour this PR in VS Code) opens the pull request."
+          },
+          "codeNotes.pullRequests.worktreeFolder": {
+            "type": "string",
+            "default": "",
+            "description": "Folder for pull request worktrees (an absolute path or ~/…). Empty: beside the clone, in <clone>.worktrees. Pull requests from forks always go to the extension's own storage, outside your trusted folders."
+          }
+        }
+      },
+      {
+        "id": "codeNotes.understanding",
+        "title": "Understanding Check",
+        "order": 5,
+        "properties": {
+          "codeNotes.understanding.background": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Writes the questions with Claude when a branch is pushed, in repositories that use the check."
+          },
+          "codeNotes.understanding.model": {
+            "type": "string",
+            "default": "",
+            "examples": [
+              "sonnet",
+              "opus",
+              "haiku",
+              "fable"
+            ],
+            "markdownDescription": "Model for the check: sonnet, opus, haiku, fable or an id. Empty: `#codeNotes.claude.model#`."
+          }
+        }
+      },
+      {
+        "id": "codeNotes.listen",
+        "title": "Listen",
+        "order": 6,
+        "properties": {
+          "codeNotes.listen.readBeforeMove": {
+            "type": "number",
+            "default": 2.5,
+            "minimum": 0,
+            "description": "Listening: before the code scrolls or switches files to show the next highlight, what is highlighted now stays on screen at least this many seconds (the audio waits). 0: no wait."
+          },
+          "codeNotes.listen.settleAfterMove": {
+            "type": "number",
+            "default": 0.8,
+            "minimum": 0,
+            "description": "Listening: after the code scrolled or switched files, the audio waits this many seconds with the new highlight lit, so you can find it. 0: no wait."
+          }
         }
       }
-    },
+    ],
     "colors": [
       {
         "id": "codeNotes.stepBackground",

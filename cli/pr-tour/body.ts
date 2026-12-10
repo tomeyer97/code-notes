@@ -4,9 +4,10 @@
 //   Tour by Ada Lovelace · 7 steps · 2 commits behind      or      Opens this PR in VS Code · no tour yet
 //   (or why the tour file there can't be used: broken, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
-// A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
+// A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one. A workflow older
+// than this version's (it runs on every push) gets one quiet line more saying so.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
-import { behindText } from '../../src/core/prTour'
+import { behindText, tourBy } from '../../src/core/prTour'
 import type { PassedOver } from '../../src/core/prTourLookup'
 import type { JourneyPick } from './journeys'
 import { isProblem, type FoundTour } from './tour'
@@ -15,6 +16,9 @@ import { isProblem, type FoundTour } from './tour'
 export const MARKER = '<!-- code-notes-pr-tour -->'
 export const BADGE_TEXT = 'Tour this PR in VS Code'
 export const OPEN_TEXT = 'Open in VS Code'
+/** The repository's workflow runs on every push (an older version's triggers): what to do, in VS Code. */
+export const OUTDATED = 'Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.'
+
 /** No tour yet: what the click does, and that nothing is written by it. */
 export const NO_TOUR = 'Opens this PR in VS Code · no tour yet'
 
@@ -35,10 +39,12 @@ export interface CommentParts {
   /** Where the journeys' steps link to: the web origin and the base commit. */
   web: string
   baseSha: string
+  /** The repository's workflow is older than this version's (it runs on every push): one quiet line says so. */
+  outdated?: boolean
 }
 
 export function commentBody(p: CommentParts): string {
-  const lines = p.small ? smallLines(p) : tourLines(p)
+  const lines = [...(p.small ? smallLines(p) : tourLines(p)), ...(p.outdated ? [`<sub>${OUTDATED}</sub>`] : [])]
   return `${lines.join('\n')}\n\n${MARKER}\n`
 }
 
@@ -65,7 +71,7 @@ const journeysLine = (p: CommentParts) =>
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
-  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ''}`, count(tour.steps, 'step'), behindText(tour.behind)]
+  const parts = [tourBy(tour.by && plain(tour.by, 40)), count(tour.steps, 'step'), behindText(tour.behind)]
   return parts.filter(Boolean).join(' · ')
 }
 

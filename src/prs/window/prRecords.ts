@@ -88,6 +88,10 @@ export class ReviewStore {
   keep(r: Partial<PrRecord> & { worktree: string }): Promise<PrRecord | undefined> { return keepRecord(this.storage, r) }
   forget(worktree: string): Promise<void> { return forgetRecord(this.storage, worktree) }
 
+  /** What GitHub says of pull request `ref` now (undefined: it can't be asked: offline, or a private repository and no
+   *  sign-in). */
+  github(ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> { return this.ask(ref) }
+
   /** What GitHub says of pull request `ref` now (undefined: it can't be asked); the worktree's record learns it too
    *  (written in the background). */
   async learn(worktree: string, ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> {

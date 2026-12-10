@@ -17,7 +17,7 @@ import { realPath } from './cloneGit'
 import { applyEdits, dropEdits, keptBranch, keptRef, saveEdits } from './keptEdits'
 import { git } from './openGit'
 import { editedPaths } from '../cleanup/listWorktrees'
-import { branchIsHere, commitsBehind } from '../tour/tourGit'
+import { branchAt, branchIsHere, commitsBehind } from '../tour/tourGit'
 
 /** Edits in an existing worktree and the pull request moved on: update it and keep them (the only answer but cancel). */
 export type DirtyAnswer = 'keep'
@@ -58,6 +58,9 @@ export interface WorktreeDeps {
   recordedFork?(wt: string): Promise<boolean | undefined>
   /** The commit the worktree was last put at (its record's), when known: commits on top of it are the person's. */
   recordedHead?(wt: string): Promise<string | undefined>
+  /** What GitHub said of the pull request (its head repository another than the base's: a fork's), when it could be
+   *  asked: it wins over what git can tell. */
+  github?: { fork?: boolean }
 }
 
 /** The worktree ready to open: where, at which commit, what was done to it, and what to tell the person. */
@@ -81,8 +84,24 @@ const DEPS: [manifest: string, installed: string][] = [
   ['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor'],
 ]
 
-/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
-export const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
+/** How deep below the worktree a project's manifest is looked for (a monorepo's services/api/package.json). */
+const DEPS_DEPTH = 2
+
+/** The folders a manifest is looked for in: the worktree and its folders up to DEPS_DEPTH deep (hidden ones and
+ *  install folders left out). */
+function projectFolders(dir: string, depth = DEPS_DEPTH): string[] {
+  if (depth === 0) return [dir]
+  let entries: fs.Dirent[] = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { /* unreadable: only the folder itself */ }
+  const skip = new Set(DEPS.map(([, d]) => d.split('/')[0]))
+  const subs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.') && !skip.has(e.name))
+  return [dir, ...subs.flatMap((e) => projectFolders(path.join(dir, e.name), depth - 1))]
+}
+
+/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them): a project's
+ *  manifest, at its root or up to 2 folders down, without its install folder. */
+export const depsMissing = (wt: string) =>
+  projectFolders(wt).some((dir) => DEPS.some(([m, d]) => fs.existsSync(path.join(dir, m)) && !fs.existsSync(path.join(dir, d))))
 
 /** The default folder of a clone's pull request worktrees. */
 export const worktreesFolder = (clone: string) => `${path.resolve(clone)}.worktrees`
@@ -91,13 +110,31 @@ export const worktreePath = (folder: string, l: Pick<PrLink, 'repo' | 'pr'>) => 
 
 const defaults = (clone: string): WorktreeFolders => ({ same: worktreesFolder(clone), fork: worktreesFolder(clone) })
 
-/** Fetches the pull request's head; its commit. */
+/** Fetches the pull request's head; its commit. GitHub updates `pull/<n>/head` a few seconds after a push: when the
+ *  link (its head is GitHub's when GitHub could be asked) names a newer commit of the pull request, that commit is
+ *  fetched itself and opened. A link's commit that isn't part of the pull request (an old or edited link) is said. */
 async function fetchHead(clone: string, remote: string, l: PrLink, deps: WorktreeDeps): Promise<string> {
   await git(clone, ['fetch', '--no-tags', '--', remote, `pull/${l.pr}/head`], NETWORK_GIT)
   const head = await git(clone, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'])
-  if (head !== l.head) deps.log(`pull request #${l.pr}: the link names ${shortSha(l.head)}, ${remote} has ${shortSha(head)} (newer commits): opening that`)
+  if (head === l.head) return head
+  const say = (s: string) => deps.log(`pull request #${l.pr}: the link names ${shortSha(l.head)}, ${remote}'s pull/${l.pr}/head is ${shortSha(head)}: ${s}`)
+  if (await isAncestor(clone, l.head, head)) {
+    say('newer commits: opening that')
+    return head
+  }
+  // The pull ref lags behind a push: the link's commit, fetched itself, when it follows the fetched head.
+  const fetched = await gitTry(clone, ['fetch', '--no-tags', '--', remote, l.head], NETWORK_GIT)
+  if (fetched.ok && (await isAncestor(clone, head, l.head))) {
+    say('GitHub hasn\'t moved its pull ref yet: opening the link\'s newer commit')
+    return l.head
+  }
+  say(`the link's commit isn't part of pull request #${l.pr}: opening its current head`)
   return head
 }
+
+/** `a` is `b` or one of its ancestors (both known here). */
+const isAncestor = async (clone: string, a: string, b: string): Promise<boolean> =>
+  (await gitTry(clone, ['cat-file', '-e', `${a}^{commit}`])).ok && (await gitTry(clone, ['merge-base', '--is-ancestor', a, b])).ok
 
 /** The clone's registered worktrees (real paths). */
 async function worktreesOf(clone: string): Promise<string[]> {
@@ -116,9 +153,13 @@ async function existingWorktree(clone: string, l: PrLink, folders: WorktreeFolde
   return registered.find((w) => want.includes(w)) ?? registered.find((w) => path.basename(w).toLowerCase() === name || w === old)
 }
 
-/** Without a branch in the link a fork can't be told: a new worktree counts as one (the safe side), an existing one is
- *  what its folder says. */
-const forkByFolder = (folders: WorktreeFolders, wt?: string): boolean => (wt ? realPath(path.dirname(wt)) === realPath(folders.fork) : true)
+/** Without a branch in the link (Open Pull Request… without GitHub): online, not a fork when a branch of the remote
+ *  is at the head; else an existing worktree is what its folder says, and a new one is unknown (no fork's warning, the
+ *  forks' folder: the safe side). Unknown is never called a fork. */
+async function forkWithoutBranch(clone: string, remote: string, folders: WorktreeFolders, wt: string | undefined, head: string | undefined): Promise<boolean | undefined> {
+  if (head && (await branchAt(clone, remote, head))) return false
+  return wt ? realPath(path.dirname(wt)) === realPath(folders.fork) : undefined
+}
 
 /** Online: a fork's unless the remote has the head branch at the pull request's head (asked again each time: an
  *  offline guess never sticks). */
@@ -133,13 +174,15 @@ async function forkOffline(clone: string, remote: string, l: PrLink & { branch: 
   return wt ? deps.recordedFork?.(wt) : undefined
 }
 
-/** Whether the pull request is a fork's (undefined: unknown): one folder for both is no difference to make; else by
- *  its folder (no branch in the link), online (`head` fetched) or offline. */
+/** Whether the pull request is a fork's (undefined: unknown): one folder for both is no difference to make; else
+ *  GitHub's word, without a branch by the remote's branches, online (`head` fetched) or offline. */
 async function isFork(
   clone: string, remote: string, l: PrLink, folders: WorktreeFolders, wt: string | undefined, head: string | undefined, deps: WorktreeDeps,
 ): Promise<boolean | undefined> {
   if (folders.fork === folders.same) return false
-  if (!l.branch) return forkByFolder(folders, wt)
+  // Online, GitHub's word (the head repository's) wins over what git can tell.
+  if (head && deps.github?.fork !== undefined) return deps.github.fork
+  if (!l.branch) return forkWithoutBranch(clone, remote, folders, wt, head)
   return head ? forkOnline(clone, remote, l.branch, head) : forkOffline(clone, remote, { ...l, branch: l.branch }, wt, deps)
 }
 
@@ -164,19 +207,23 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, deps: Worktree
   return { ref, files: applied }
 }
 
-/** The person's own commits in the worktree at `at`: those on top of the commit it was last put at (`base`), else (not
- *  known) those by the person's git identity that no remote branch has; never one the pull request has (`head`). */
+/** The commit the worktree was last moved to, from its own HEAD's reflog (the last checkout); undefined: none said. */
+async function lastCheckout(wt: string): Promise<string | undefined> {
+  const r = await gitTry(wt, ['log', '-g', '-n', '100', '--format=%H%x09%gs', 'HEAD'])
+  if (!r.ok) return undefined
+  return r.out.split('\n').map((l) => l.split('\t')).find(([, gs]) => gs?.startsWith('checkout:'))?.[0]
+}
+
+/** The person's own commits in the worktree at `at`: those on top of the commit it was last put at (`base`: its
+ *  record's; else its last checkout's), never one the pull request has (`head`). Neither known: none (never a guess:
+ *  a question about commits that are the pull request's own would be noise). */
 export async function localCommits(wt: string, at: string, head: string, base: string | undefined): Promise<LocalCommit[]> {
-  const fmt = '--format=%H%x09%ce%x09%s'
-  const known = base && (await gitTry(wt, ['cat-file', '-e', `${base}^{commit}`])).ok
-  const log = known
-    ? await gitTry(wt, ['log', fmt, at, '--not', base, head])
-    : await gitTry(wt, ['log', fmt, at, '--not', head, '--remotes'])
+  const known = async (c: string | undefined) => !!c && (await gitTry(wt, ['cat-file', '-e', `${c}^{commit}`])).ok
+  const from = (await known(base)) ? base : await lastCheckout(wt)
+  if (!from || !(await known(from))) return []
+  const log = await gitTry(wt, ['log', '--format=%H%x09%s', at, '--not', from, head])
   if (!log.ok || !log.out) return []
-  const me = known ? undefined : (await gitTry(wt, ['config', 'user.email'])).out.toLowerCase()
-  if (!known && !me) return []
-  return log.out.split('\n').map((line) => line.split('\t')).filter(([, email]) => known || email.toLowerCase() === me)
-    .map(([sha, , ...subject]) => ({ sha, subject: subject.join('\t') }))
+  return log.out.split('\n').map((line) => line.split('\t')).map(([sha, ...subject]) => ({ sha, subject: subject.join('\t') }))
 }
 
 /** Moves an existing worktree to `head`, or leaves it as it is when it is there already. The person's edits and own

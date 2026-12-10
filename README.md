@@ -83,8 +83,10 @@ change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 Setup: **Code Journeys: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
 a `.gitattributes` line that collapses shared tours in Files changed. Merge both into the default branch: GitHub runs
 this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs when
-reopened or when their tour changes. A workflow that is there already is never overwritten: when its pin, triggers or
-permissions are out of date, the command says which, and **Update** changes those. Or copy it:
+reopened or when their tour changes. A workflow that is there already is never overwritten, and nothing is written
+before you answer: when its pin, triggers or permissions are out of date, the command says which (and the
+`.gitattributes` line it would add), and **Update** changes those. A workflow that still runs on every push says so
+in its comment. Or copy it:
 
 ```yaml
 # Code Journeys PR tours: a "Tour this PR in VS Code" comment on every pull request
@@ -147,12 +149,15 @@ edits or notes only after you confirm).
 
 In the window the link opened, the pull request's tour opens in the journey panel: the understanding check's tour, a tour shared
 on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before. When the pull request moved on, "n commits
-behind" opens what the tour misses, and **Refresh** updates it (refreshing the author's tour makes your own copy; a
-tour you wrote is never replaced). Changed files no step covers are listed under the tour. **‹ PR #n** goes back to
+behind" opens what the tour misses, and **Add steps for the new changes · about 1 min** has your agent add steps for
+them (for the author's tour that makes your own copy; a tour you wrote is replaced only when you confirm a rewrite).
+Until then the tour stays behind: its steps just follow the new code. The changes no step covers are listed under the
+tour ("Not in the tour: a.js line 12 · Show"). **‹ PR #n** goes back to
 the pull request; **Code Journeys: Show the PR Tour** brings the tour back.
 With none, the panel shows the changed files and offers **Write a tour of this PR · about 3 min** (Claude Code) or
 **Copy the prompt** for any agent; it opens once written. As the author, **Add this tour to the pull request** commits
-only the tour file on the branch and pushes it (with your git credentials), so every reviewer gets it at once.
+only the tour file on the branch and pushes it (with your git credentials), so every reviewer gets it at once; the
+comment and the panel credit it the same way ("Tour by Ann Lee").
 
 ## Keys
 

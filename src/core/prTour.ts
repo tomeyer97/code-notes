@@ -98,10 +98,26 @@ export function agentOf(model: unknown): string {
   return /^(claude|sonnet|opus|haiku|fable)\b/i.test(model) ? 'Claude' : model.trim()
 }
 
+/** Whose a shared tour is: ONE rule for the PR comment (cli/pr-tour/tour.ts) and the panel (src/prs/tour/tourBar.ts).
+ *  Who shared it, as the tour says (`pr.sharedBy`: written by the author's VS Code, their GitHub name when known, else
+ *  their login), else the pull request's author: their GitHub name when known, else their login. Never who committed
+ *  the file (a reformat would take the credit). Undefined when none of them is known. */
+export function tourCredit(o: { sharedBy?: string; author?: string; authorName?: string }): string | undefined {
+  const name = [o.sharedBy, o.authorName, o.author].map((n) => (n ? oneName(n) : '')).find(Boolean)
+  return name || undefined
+}
+
+/** A name on one line, without `@` (named, never mentioned in the PR comment), at most 100 characters. */
+const oneName = (n: string) => n.replace(/@/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)
+
+/** "Tour by Ann Lee": the credit's words, the same in the PR comment and the panel. */
+export const tourBy = (name: string | undefined) => (name ? `Tour by ${name}` : 'Tour')
+
 /** What a tour's byline says: where the tour is from, who shared it, the agent, its commit and how it stands. */
 export interface TourBylineFacts {
-  source: 'check' | 'shared' | 'personal'
-  /** Who shared it (a shared tour). */
+  /** `copy`: the person's refreshed copy of the author's tour (theirs now: never "Tour by"). */
+  source: 'check' | 'shared' | 'personal' | 'copy'
+  /** Whose it is (a shared tour, or the tour a copy is of): tourCredit. */
   by?: string
   /** The model it was written with (agentOf names it). */
   model?: unknown
@@ -111,15 +127,15 @@ export interface TourBylineFacts {
 }
 
 /** The tour's byline: whose it is, written with what, for which commit, and how it stands.
- *  Personal: "Written with Claude for a1b2c3d · 3 commits behind". Shared: "Shared by Ann · written with Claude · for
- *  a1b2c3d · written before a force-push". */
+ *  Personal: "Written with Claude for a1b2c3d · 3 commits behind". Shared: "Tour by Ann · written with Claude · for
+ *  a1b2c3d · written before a force-push". A copy: "Refreshed from Ann's tour · for a1b2c3d". */
 export function tourByline(o: TourBylineFacts): string {
   const agent = agentOf(o.model)
   const sha = o.head ? shortSha(o.head) : ''
   const stand = behindText(o.behind)
   if (o.source === 'personal') return [writtenLine(sha, agent), stand].filter(Boolean).join(' · ')
   const parts = [
-    o.by ? `Shared by ${o.by}` : 'Shared on the pull request',
+    o.source === 'copy' ? `Refreshed from ${o.by ? `${o.by}'s tour` : 'the author\'s tour'}` : tourBy(o.by),
     agent ? `written with ${agent}` : '',
     sha ? `for ${sha}` : '',
     stand,
@@ -139,13 +155,11 @@ export function canShareTour(o: { login?: string; author?: string; sameRepo: boo
 /** How long writing a tour of `hi` steps takes, about ("about 3 min"; measured: 3 steps ~1 min, 10 steps ~2.5 min). */
 export const writeEstimate = (hi: number) => `about ${Math.max(1, Math.ceil(0.5 + hi * 0.2))} min`
 
-/** Who shared a tour (`pr.sharedBy`: written when it is added to the pull request), if it says: on one line, without
- *  `@` (named, never mentioned in the PR comment), at most 100 characters. The panel and the comment both read it here. */
+/** Who shared a tour (`pr.sharedBy`: written when it is added to the pull request), if it says, as tourCredit reads
+ *  it. The panel and the comment both read it here. */
 export function sharedByOf(tour: unknown): string | undefined {
   const by = ((tour as { pr?: { sharedBy?: unknown } } | null)?.pr)?.sharedBy
-  if (typeof by !== 'string') return undefined
-  const name = by.replace(/@/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)
-  return name || undefined
+  return typeof by === 'string' ? oneName(by) || undefined : undefined
 }
 
 /** The tour as it is shared or saved: `pr` set to `ref` (any `pr` it had replaced; who shared it kept). */

@@ -6,7 +6,7 @@
 // Journeys' own files, such as the one that shared the tour, don't count).
 // A tour file that is there but can't be walked is said so: it is not "no tour". Another pull request's tour is.
 import { isOwnFile } from '../../src/core/ownFiles'
-import type { TourBehind } from '../../src/core/prTour'
+import { tourCredit, type TourBehind } from '../../src/core/prTour'
 import { branchTours, stepCount, writtenFor, type PassedOver } from '../../src/core/prTourLookup'
 import { contentsPath, type Github } from './api'
 import type { PrContext } from './env'
@@ -14,7 +14,7 @@ import type { PrContext } from './env'
 /** The tour as the comment says it. */
 export interface SharedTour {
   steps: number
-  /** Whose tour it is: the name it was shared under, else the pull request author's login. */
+  /** Whose tour it is (tourCredit). */
   by?: string
   /** How far behind the head; undefined: current (or no commit to compare). */
   behind?: TourBehind
@@ -30,9 +30,20 @@ export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour 
   const tours = await branchTours(read, ctx.headRef, { repo: ctx.repo, number: ctx.pr })
   const found = tours.all[0]
   if (!found) return tours.passedOver.find((p) => p.kind !== 'other')
-  const by = found.sharedBy ?? (ctx.author || undefined)
+  const by = tourCredit({ sharedBy: found.sharedBy, author: ctx.author, authorName: found.sharedBy ? undefined : await nameOf(gh, ctx.author) })
   const behind = await behindBy(gh, ctx, writtenFor(found))
   return { steps: stepCount(found), ...(by ? { by } : {}), ...(behind ? { behind } : {}) }
+}
+
+/** A login's GitHub name (its profile's), when it has one; a failed call is no name, never a failed job. */
+export async function nameOf(gh: Github, login: string): Promise<string | undefined> {
+  if (!login) return undefined
+  try {
+    const name = (await gh.find(`/users/${encodeURIComponent(login)}`))?.name
+    return typeof name === 'string' && name.trim() ? name : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** At most this many commits are looked at one by one; a tour further behind counts every commit. */

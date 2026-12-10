@@ -157,8 +157,11 @@ the pull request it is of and the head commit it was written for:
   never committed. Both are walked like a check's tour (not listed with the journeys), and both are read with the
   journey checks: a step the reader would leave out, or no step at all, and the file is passed over; `pr` must have all
   four fields (`head` a full sha). `journey.py` ignores the field.
-- A shared tour's `pr` also says who added it to the pull request, `"sharedBy": "<GitHub login, else git name>"`:
-  the credit, whoever commits the file later.
+- A shared tour's `pr` also says who added it to the pull request, `"sharedBy": "<GitHub name, else login, else git
+  name>"`: the credit, whoever commits the file later. Without it, the credit is the pull request's author (their
+  GitHub name, else their login): the same rule in the PR comment ("Tour by Ann Lee") and in VS Code.
+- Your refreshed copy of the author's tour (`<number>.author.json` beside your own, with `"copyOf"`: which tour it is
+  a copy of) is yours: "Your tour", "Refreshed from Ann Lee's tour".
 - The check file's `journey` carries no `pr`: the check file already says which change it is.
 
 ## The whole map

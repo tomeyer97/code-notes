@@ -7,6 +7,7 @@ import { copyPrompt, diffRange, writePrompt, type PrChange } from '../src/core/p
 import { tourShape } from '../src/prs/tour/tourShape'
 import { stepCountProblem, tourCheckProblems } from '../src/prs/page/stagedTour'
 import { HEAD, REF } from './helpers/prTours'
+import { addStepsChange, addStepsTarget } from '../src/prs/tour/addSteps'
 
 const FROM = 'b'.repeat(40)
 const change: PrChange = { ref: REF, base: 'main', from: FROM, steps: [4, 7], kind: 'code' }
@@ -59,4 +60,28 @@ test('the tour Claude wrote: every journey.py problem counts but its 6-14 step c
   assert.deepEqual(tourCheckProblems(out), ['PROBLEM: step 2: its title is 90 characters'])
   assert.equal(stepCountProblem(3, [2, 3]), undefined)
   assert.equal(stepCountProblem(5, [2, 3]), '5 steps: a tour of this change has 2-3')
+})
+
+test('copy the prompt starts with the folder to work in: the pull request\'s checkout at its head', () => {
+  const p = copyPrompt({ ...change, output: OUTPUT, skill: SKILL, cwd: '/home/me/src/hello.worktrees/hello-pr-7' })
+  assert.equal(p.split('\n')[0], `Work in /home/me/src/hello.worktrees/hello-pr-7 (the pull request's checkout at ${HEAD.slice(0, 7)}).`)
+})
+
+test('add steps for the new changes: the tour it starts from, the new commits only, its own steps kept', () => {
+  const OLD = 'c'.repeat(40)
+  const shown = { source: 'shared' as const, file: '/wt/.code-notes/tours/x.json', tour: { steps: [{}, {}, {}, {}], pr: { ...REF, head: OLD, sharedBy: 'Ann' } }, pr: { ...REF, head: OLD } }
+  const c = addStepsChange(shown, { base: 'main', from: FROM, added: 40, removed: 2, docsOnly: false }, REF)!
+  assert.deepEqual([c.steps, c.since], [[4, 7], { commit: OLD, tour: '/wt/.code-notes/tours/x.json' }])
+  assert.equal(addStepsChange({ ...shown, pr: REF }, { base: 'main', from: FROM, added: 40, removed: 2, docsOnly: false }, REF), undefined, 'current: nothing to add')
+  const p = writePrompt({ ...c, skill: SKILL, bundled: true, stage: '/tmp/stage' })
+  assert.match(p, /add steps to the tour of pull request #7 of octo\/hello for the commits pushed since it was written/)
+  assert.ok(p.includes(`git diff ${OLD}..${HEAD} -- . `), 'only the new commits')
+  assert.ok(p.includes('Start from the tour in /wt/.code-notes/tours/x.json'))
+  assert.match(p, /4-7 steps in all/)
+  // The result is the person's: their copy of the author's tour, keeping which tour it is of and who shared it.
+  const target = addStepsTarget(shown, { personalFile: '/s/7.json', copyFile: '/s/7.author.json' })
+  assert.equal(target.file, '/s/7.author.json')
+  assert.equal((target.keep.pr as { sharedBy: string }).sharedBy, 'Ann')
+  assert.equal(typeof target.keep.copyOf, 'string')
+  assert.deepEqual(addStepsTarget({ ...shown, source: 'personal' }, { personalFile: '/s/7.json', copyFile: '/s/7.author.json' }), { file: '/s/7.json', keep: {} })
 })

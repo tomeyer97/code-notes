@@ -25,6 +25,17 @@ export async function writePrTourWorkflow(folder: string, version: string): Prom
   }
 }
 
+/** The folder's .gitattributes doesn't mark shared tours generated yet (nothing is written here). */
+export async function toursUnmarked(folder: string): Promise<boolean> {
+  let text = ''
+  try {
+    text = await fs.readFile(path.join(folder, '.gitattributes'), 'utf8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+  }
+  return withGeneratedTours(text) !== undefined
+}
+
 /** Adds GENERATED_TOURS (src/core/prTour.ts) to the folder's .gitattributes (made when missing); false when shared
  *  tours are marked generated there already. */
 export async function markToursGenerated(folder: string): Promise<boolean> {

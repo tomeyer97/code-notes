@@ -55,8 +55,16 @@ export async function openChanges(wt: string, from: string, to: string, pr: numb
   await vscode.commands.executeCommand('vscode.changes', title, rows)
 }
 
+/** The change of `gap`'s file from `from` to `to`, its diff opened at the gap's line (what the tour leaves out). */
+export async function openDiffAt(wt: string, from: string, to: string, gap: { file: string; line: number }, pr: number): Promise<void> {
+  const line = Math.max(0, gap.line - 1)
+  const title = `${path.basename(gap.file)} (#${pr}: not in the tour)`
+  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, gap.file), atCommit(wt, to, gap.file), title,
+    { preview: true, selection: new vscode.Range(line, 0, line, 0) })
+}
+
 /** A tab of a range of commits (openChanges' title, alone or after a file name). */
-const RANGE_TAB = /(?:^|\()#\d+: (?:not in the tour|since the tour) \(/
+const RANGE_TAB = /(?:^|\()#\d+: (?:not in the tour|since the tour)(?: \(|\))/
 
 /** The worktree and commit a BASE_SCHEME side is read from. */
 function sideOf(u: vscode.Uri): { wt: string; ref: string } | undefined {

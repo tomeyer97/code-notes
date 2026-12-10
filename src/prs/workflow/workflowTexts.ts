@@ -39,23 +39,35 @@ function partsText(parts: WorkflowPart[], pin: string): string {
   return `its ${list}`
 }
 
-/** The workflow is not this version's: what Update changes. */
-export function outOfDate(parts: WorkflowPart[], pin: ActionPin | undefined, version: string): string {
+/** The .gitattributes line, as a question names it before writing it. */
+const ADDS_LINE = `adds a ${GITATTRIBUTES} line (shared tours collapsed on GitHub)`
+
+/** The workflow is not this version's: what Update changes (`unmarked`: and the .gitattributes line it adds). */
+export function outOfDate(parts: WorkflowPart[], pin: ActionPin | undefined, version: string, unmarked = false): string {
   const pinWord = isShaPin(pin) ? 'pin (a commit: you move it)' : `pin (${pin?.ref} → ${releaseTag(version)})`
-  return `${WORKFLOW} is out of date. ${UPDATE} changes ${partsText(parts, pinWord)}.`
+  return `${WORKFLOW} is out of date. ${UPDATE} changes ${partsText(parts, pinWord)}${unmarked ? `, and ${ADDS_LINE}` : ''}.`
 }
+
+/** The workflow is current but shared tours aren't marked generated: asked before the line is written. */
+export const MARK_QUESTION = `${WORKFLOW} is there already. Add a ${GITATTRIBUTES} line (shared tours collapsed on GitHub)?`
+/** MARK_QUESTION's button. */
+export const ADD_LINE = 'Add'
 
 /** The files to merge: the workflow when this run wrote it, .gitattributes when it marked tours generated. */
 const toMerge = (o: { workflow: boolean; marked: boolean }) =>
   [...(o.workflow ? [WORKFLOW] : []), ...(o.marked ? [GITATTRIBUTES] : [])]
 
-/** What the command says after writing: the line, and the parts Update would change (none: no Update offered). */
-export function setupMessage(o: { created: boolean; marked: boolean; workflow: string; version: string }): {
+/** What the command says: after writing a new workflow (and the line, `marked`), what to merge; for one that was there,
+ *  nothing is written before the person answers: the parts Update would change (and the .gitattributes line it would
+ *  add, `unmarked`), or the question about the line alone (`ask`). */
+export function setupMessage(o: { created: boolean; marked: boolean; workflow: string; version: string; unmarked?: boolean }): {
   text: string
   outdated: WorkflowPart[]
+  ask?: 'mark'
 } {
   const outdated = o.created ? [] : outdatedParts(o.workflow, o.version)
-  if (outdated.length) return { text: outOfDate(outdated, actionPin(o.workflow), o.version), outdated }
+  if (outdated.length) return { text: outOfDate(outdated, actionPin(o.workflow), o.version, !!o.unmarked), outdated }
+  if (!o.created && o.unmarked) return { text: MARK_QUESTION, outdated, ask: 'mark' }
   const files = toMerge({ workflow: o.created, marked: o.marked })
   return { text: files.length ? mergeIt(files) : ALREADY_THERE, outdated }
 }

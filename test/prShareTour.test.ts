@@ -9,7 +9,7 @@ import type { Check } from '../cli/understanding/types'
 import { pushRefusal } from '../src/prs/share/pushRefusal'
 import { planText, refusalText, shareFailureText, sharedText, shareQuestion } from '../src/prs/share/shareTexts'
 import { GENERATED_TOURS, withGeneratedTours } from '../src/core/prTour'
-import { SHARE_COMMIT, shareTarget, shareTour } from '../src/prs/share/shareTour'
+import { SHARE_COMMIT, shareTarget, shareTour, type ShareFailure } from '../src/prs/share/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'
@@ -113,6 +113,8 @@ test('push refusals in words', () => {
   assert.equal(pushRefusal('fatal: could not read Username for \'https://github.com\': terminal prompts disabled'), 'denied')
   assert.equal(pushRefusal('fatal: unable to access: Could not resolve host'), 'other')
   assert.equal(shareFailureText({ ok: false, step: 'commit', detail: 'error: one\nerror: two' }, 'feat'), 'Couldn\'t commit the tour: error: one')
+  assert.equal(shareFailureText({ ok: false, step: 'commit', detail: 'Command failed: git commit -q -m x --only -- t.json' }, 'feat'), 'Couldn\'t commit the tour: see the Code Journeys log.', 'never node\'s raw words')
+  assert.equal(shareFailureText({ ok: false, step: 'commit', detail: 'Command failed: git commit\nnothing to commit', nothing: true }, 'feat'), 'feat has this tour already.')
   assert.equal(shareFailureText({ ok: false, step: 'push', refusal: 'behind', detail: '' }, 'feat'), refusalText('behind', 'feat'))
   assert.match(refusalText('behind', BRANCH), /^feat\/refunds has commits this worktree hasn't/)
   assert.match(refusalText('denied', BRANCH), /^You can't push to feat\/refunds/)
@@ -173,4 +175,21 @@ test('the question: what the commit does; a tour behind its head says so first a
   assert.equal(behind.detail, 'This tour is 2 commits behind and misses new changes: reviewers get it as it is. Adds 1 commit (+1 line) to feat/x; CI runs again.')
   assert.equal(behind.refreshFirst, true)
   assert.match(shareQuestion(7, plan, { text: '1 commit behind', missesNew: false }).detail, /^This tour is 1 commit behind: reviewers/)
+  assert.equal(shareQuestion(7, plan, { text: '1 commit behind', missesNew: false, addSteps: true }).first, 'Add Steps First')
+  assert.equal(shareQuestion(7, plan, undefined, 'Bob Martins\'s tour').detail, 'Replaces Bob Martins\'s tour on the pull request. Adds 1 commit (+1 line) to feat/x; CI runs again.')
+})
+
+test('sharing again what the branch has: said in words; replacing a shared tour counts only the lines it changes', async () => {
+  const r = prRepos()
+  try {
+    const head = onBranch(r)
+    const first = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), sharedBy: 'ann' })
+    assert.ok(first.ok)
+    const again = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), sharedBy: 'ann' })
+    assert.ok(!again.ok && again.step === 'commit' && again.nothing, JSON.stringify(again))
+    assert.equal(shareFailureText(again as ShareFailure, BRANCH), `${BRANCH} has this tour already.`)
+    const t = fits()
+    const changed = { ...t, title: 'Another title' }
+    assert.equal(shareTarget(r.clone, BRANCH, changed, { ...REF, head }, new Date(), 'ann').added, 1, 'one line differs from the shared tour there')
+  } finally { r.cleanup() }
 })
