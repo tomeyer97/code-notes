@@ -46,6 +46,12 @@ const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 const NAME = /^[A-Za-z0-9._-]{1,100}$/
 const PR_NUMBER = /^[1-9][0-9]{0,8}$/
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
+/** A full commit id (SHA-1 or SHA-256, lowercase hex): the one check every PR tours module uses. */
+export const isCommitSha = (v: string) => SHA.test(v)
+
+/** A commit as people read it: the first 7 characters, everywhere in PR tours (logs included). */
+export const shortSha = (sha: string) => sha.slice(0, 7)
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/
 const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/
 

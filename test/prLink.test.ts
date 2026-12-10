@@ -78,3 +78,12 @@ test('a bot is an author; a 64-character sha is a head; the host is lower case',
   assert.equal(r.link.author, 'github-actions[bot]')
   assert.equal(r.link.host, 'github.com')
 })
+
+test('one commit check and one short form for every PR tours module', async () => {
+  const { isCommitSha, shortSha } = await import('../src/core/prLink')
+  assert.equal(isCommitSha('a'.repeat(40)), true)
+  assert.equal(isCommitSha('a'.repeat(64)), true)
+  assert.equal(isCommitSha('A'.repeat(40)), false)
+  assert.equal(isCommitSha('a'.repeat(12)), false)
+  assert.equal(shortSha('0123456789abcdef'), '0123456')
+})
