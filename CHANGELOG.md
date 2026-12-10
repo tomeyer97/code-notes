@@ -11,7 +11,7 @@
 - **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Journeys:
-  Remove Pull Request Worktrees** cleans them up.
+  Clean Up Review Worktrees…** cleans them up; **Restore Kept Edits…** brings back edits an update kept.
 - **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment on every pull
   request: a **Tour this PR in VS Code** badge that opens it from that link, whether the pull request has a tour yet
   (whose, how many steps, how far behind in words, or why its file can't be read), and links to the repository's

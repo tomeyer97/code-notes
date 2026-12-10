@@ -126,21 +126,22 @@ comment's badge links to its https form, `https://tomeyer97.github.io/code-notes
 the fragment never reach a server): that page checks them, opens VS Code, links back to the pull request, and says
 what to do if nothing happened.
 
-1. Code Journeys finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
-   earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).
+1. Code Journeys finds your clone of the repository: the clone that has the pull request's review worktree already,
+   an open folder with it as a remote, a clone it remembers from an earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).
 2. It fetches the pull request (`git fetch <remote> pull/<n>/head`) into a worktree beside the clone,
    `<clone>.worktrees/<name>-pr-<n>` (setting `codeNotes.pullRequests.worktreeFolder`), detached; a fork's pull
    request goes to the extension's own storage, outside your trusted folders. Your own checkout (its branch, files
-   and index) is never touched. Opening it again moves the worktree to the latest commit; if you edited it, it asks
-   first (**Update, Keep My Edits**), and your edits are kept under the extension's own git ref, never on your stash
-   list.
+   and index) is never touched. Opening it again moves the worktree to the latest commit; if you edited it or
+   committed in it, it asks first (**Update, Keep My Edits**): your commits go on a branch of their own, your edits
+   are kept under the extension's own git ref (never on your stash list) and put back. Edits that conflict are named;
+   **Code Journeys: Restore Kept Edits…** brings them back as they were.
 3. The worktree opens in the repository's review window: one window per repository, switched to each pull request you
    open (setting `codeNotes.pullRequests.window`: `new` for a window per pull request).
 
 Without a link: **Code Journeys: Open Pull Request…** takes a number or a GitHub pull request URL.
 
-**Code Journeys: Remove Pull Request Worktrees** lists your pull request worktrees and removes the ones you pick (one
-with edits or notes only after you confirm).
+**Code Journeys: Clean Up Review Worktrees…** lists your review worktrees and removes the ones you pick (one with
+edits or notes only after you confirm).
 
 ## Tour a pull request
 
@@ -203,7 +204,7 @@ All other settings are under **Code Journeys** in the Settings editor, named by 
 | `codeNotes.claude.*` | the Claude Code CLI that answers notes: on or off, its path, model and skills |
 | `codeNotes.claudeLinks` | code links in a Claude Code chat |
 | `codeNotes.journeys.*` | journeys: their folder, the code lens, author mode, the model that writes them |
-| `codeNotes.pullRequests.*` | PR tours: the review window, where pull request worktrees go |
+| `codeNotes.pullRequests.*` | PR tours: the review window, where review worktrees go |
 | `codeNotes.listen.*` | listening to a journey: how long the code waits for you |
 | `codeNotes.understanding.*` | the understanding check: the model that writes and grades it, background questions |
 

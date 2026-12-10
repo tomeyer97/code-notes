@@ -179,6 +179,10 @@ untrusted (it comes from a web page): `src/core/prLink.ts` checks each one befor
 typed error naming the parameter; parameters it does not know are ignored. The same module builds the link and the
 open page's URL (for the comment's CLI) and checks the open page's fragment (bundled into the page).
 
+A tour's text is untrusted too (a shared tour comes from the pull request's author): on the step card, a link to a
+command the card may not run reads as plain text, and a link to code (Open Code Reference) opens only a file inside
+the workspace's own folders (never another folder, never a path that climbs out with `..`).
+
 ### 3. The extension's `/pr` route
 
 VS Code hands the link to the last focused window, not the one with the repo. So **any window takes it**, then hands
@@ -188,14 +192,19 @@ it on when another window should act on it:
    example.com? Only if your team uses it"), and every message names that host (`#4 of example.com/owner/name`): a
    look-alike repository on a stranger's server never reads like the person's own.
 2. **Which window**: windows on a pull request's worktree say so in the extension's global storage
-   (`pr-review/windows/<session>.json`, refreshed every 20 s). The link goes to the window on that pull request; else,
-   with `codeNotes.pullRequests.window` = `reuse` (the default), to the repository's **review window**, which switches
-   to the new pull request's worktree (one window per repository); `new` opens a window per pull request. The link is
-   handed over as `pr-review/requests/<session>.json`; that window takes it (its questions in front of it, its tour
-   opened again after an update), and the window that got the link only brings it to the front. A window that doesn't
-   take it within 3 s is passed over.
-3. **Find a clone**: an open folder with a remote whose URL is the repo on that host (https, ssh, `.git` or not, owner
-   and name in any case; `origin` first when several remotes are) → else a clone it remembered (still a clone with
+   (`pr-review/windows/<session>.json`, refreshed every 20 s, with when the window last had the focus). The link goes
+   to the window on that pull request; else, with `codeNotes.pullRequests.window` = `reuse` (the default), to the
+   repository's **review window** the person focused last, which switches to the new pull request's worktree (one
+   window per repository); `new` opens a window per pull request. The link is handed over as
+   `pr-review/requests/<session>.json`; that window takes it at once, whatever the last one is still waiting for (a
+   question, an error nobody answered: its errors are never waited for), and the window that got the link only
+   brings it to the front. A closing window removes its file before it goes; one that doesn't take a link within
+   1.5 s is forgotten, so the next click doesn't wait for it again.
+3. **Find a clone**: the clone of the review worktree the pull request has already (its record, or its folder in
+   `codeNotes.pullRequests.worktreeFolder`), whichever clone is open: a second clone of the repository never hides the
+   review in the first, nor makes a second worktree → else an open folder with a remote whose URL is the repo on that
+   host (https, ssh, `.git` or not, owner and name in any case; `origin` first when several remotes are) → else a
+   clone it remembered (still a clone with
    that remote) → else "Clone to ~/src/name" (the folder most remembered clones are in, or `git.defaultCloneDirectory`)
    / "Clone into…" / "I have it: locate the folder…" (a folder without that remote: "<folder> isn't a clone of
    owner/name." with Locate Another… and Clone…). Remembers the answer (global state, per host and repository).
@@ -204,31 +213,44 @@ it on when another window should act on it:
    `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder` (for new worktrees: one the pull
    request has already is used wherever it is, found among the clone's worktrees by its name in any case). The link's
    repository is spelled as the clone's remote spells it, so a link in another case finds the same worktree, record
-   and tour. When the clone has the pull request's branch checked out (its author's), one question first: **Open
-   There** (that window, on the branch) or **Review Worktree**. A **fork's** pull request (its
+   and tour. The folder is checked before anything waits on it: a system folder (`/proc`, `/sys`, `/dev`) or one that
+   can't be made says so, naming it, with **Change Worktree Folder** ("Couldn't create the review folder /usr/reviews
+   (permission denied)."); making it never blocks the window (asynchronous, 5 s at most). When the clone has the pull
+   request's branch checked out (its author's), one question first: **Open There** (that window, on the branch) or
+   **Review Worktree**, asked once per pull request (the answer is kept), never in that pull request's review window.
+   A **fork's** pull request (its
    branch is not in this repository at that head, `git ls-remote`, asked again on every online open; offline, not a
    fork when the clone last saw the branch at the link's head, else unknown: no fork warning, but a new worktree goes
    where a fork's would) goes to the extension's
    own storage instead, outside the person's trusted folders: VS Code's Workspace Trust is inherited from a parent
    folder, and a stranger's code must open restricted. Your own checkout is never touched, so a dirty tree is fine.
-   Exists already → fetch and move it to the new head, no question when it has no edits; **at that head already:
-   opened as it is, no question**. With edits and new commits, a modal names the edited files and how far the pull
-   request moved ("2 new commits (a1b2c3d → e4f5a6b)", or "force-pushed (…)"): **Update, Keep My Edits** or Cancel.
+   Exists already → fetch and move it to the new head, no question when it has no edits and no commits of the
+   person's; **at that head already: opened as it is, no question**. With edits, or commits made in it on top of the
+   commit it was put at (its record keeps that commit; without it, the person's own commits no remote branch has),
+   and new commits, a modal names the edited files, the commits and how far the pull request moved ("2 new commits
+   (a1b2c3d → e4f5a6b)", or "force-pushed (…)"): **Update, Keep My Edits** (or **Update, Keep My Commits**) or Cancel.
+   The commits stay on a branch of their own first, `pr-<n>-local-<time>` (said once it opened), never only in the
+   reflog.
    The edits are saved first as a stash-shaped commit under the extension's own ref,
    `refs/code-notes/kept/pr-<n>-<time>` (never on the stash list: it is the clone's, shared by all its worktrees, and
    the person's own `git stash pop` must never take a pull request's edits), the worktree moves, and they are put back
-   with a three-way merge; the ref is deleted once they applied cleanly. A conflict is said with the way back
-   (`git stash apply <ref>`). Notes of the person's are never edits (below). **Offline**: the worktree at the
+   with a three-way merge; the ref is deleted once they applied cleanly. A conflict is one modal naming the files with
+   markers ("Your edits conflict with the new commits in refunds.js.", **Open refunds.js**); the ref stays, and
+   **Code Journeys: Restore Kept Edits…** lists kept edits (every clone the cleanup looks in, by pull request and
+   time, with their files) and puts the picked ones back into their review worktree. Notes of the person's are never
+   edits (below). **Offline**: the worktree at the
    link's head opens as it is; behind it, it opens with "Offline: showing a1b2c3d; the pull request may have moved
    on."; no worktree but the clone has the link's commit: made from it. git never prompts for credentials here.
-5. **Open** it: in this window when it is the worktree's, in the review window (switched to it; unsaved files there
-   are asked about first, "Switch this window to pull request #2?", **Save and Switch** / **Open in a New Window**,
-   and a cancel says the pull request wasn't opened), or in a new window. A window handed a link whose worktree folder
+5. **Open** it: in this window when it is the worktree's, in the review window (switched to it; a tour being written
+   there is asked about first, "A tour of #1 is being written. Switching this window to #2 stops it.", **Switch
+   Anyway** / **Open in a New Window**; then unsaved files, "Switch this window to pull request #2?", **Save and
+   Switch** / **Open in a New Window**; a cancel says the pull request wasn't opened), or in a new window. A window handed a link whose worktree folder
    was deleted makes it again before it is brought to the front.
    The window picks up the intent from a small pending file (`pr-intents/<hash of the worktree path>.json`: repo, pr,
    head, branch, base, author, host, fork, a notice to show, created at), read and deleted when it starts; older than
-   10 minutes it is ignored. What a worktree is (its pull request, title, state) is kept in `pr-review/records/`, so a
-   window reloaded on it opens its tour again.
+   10 minutes it is ignored. What a worktree is (its pull request, title, state, the commit it was put at, whether the
+   tour was closed) is kept in `pr-review/records/`, so a window reloaded on it opens its tour again, unless the
+   person closed it (**Close the PR Tour** sticks over a reload until the tour is asked for again).
 6. **The tour** (below).
 
 **Nothing is written into a pull request's worktree** by opening it (no notes README, no personal tour): a worktree
@@ -239,12 +261,14 @@ shows them as edits, and the cleanup counts a note once, as a note.
 **The window**: a **Pull Request** section first in the Code Journeys sidebar (the pull request, its title or else its
 branch, and its state; its tours, the shown one and the other, as soon as one is written or opened; its changed files,
 each opening its diff; Remove This Worktree once it is merged or closed). The palette finds the tour's verbs by
-"tour": **Show the PR Tour** (the tour or the page comes back after the panel was closed), **Write a Tour of This PR**,
-**Refresh the PR Tour**, **Close the PR Tour**. The author-side understanding check (its sidebar section and status
+"tour": **Show the PR Tour** (the tour or the page comes back after the panel was closed; asked for, so the panel
+shows even in a narrow window), **Write a Tour of This PR**, **Refresh the PR Tour**, **Close the PR Tour** (Show,
+Refresh and Close only while the pull request has a tour). The author-side understanding check (its sidebar section and status
 item) and the Listen section are not shown in a review window.
 
 **Code Journeys: Open Pull Request…** (any window) takes a number of the open folder's repository (`42`, `#42`) or a
-pull request's link, and opens it as its badge link would: for a repository without the workflow, a pull request
+pull request's link (with or without `https://` and `www.`; a link to another page of a repository says so: "That's
+a link to o/r, not to a pull request."), and opens it as its badge link would: for a repository without the workflow, a pull request
 opened before it, or when the browser hand-off fails. Head, branch, base and author come from GitHub's API; without it
 (a private repository and no sign-in) the head from `git ls-remote` and no branch (then only a tour of your own is
 looked for).
@@ -253,14 +277,16 @@ All of it runs under one progress notification ("Opening pull request #N of o/r�
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
 log. An unknown number is one short line, "Pull request #999 not found in o/r, or no access." with **Open on GitHub**.
 
-**Cleanup**: **Code Journeys: Remove Pull Request Worktrees** lists every review worktree the extension made (its
+**Cleanup**: **Code Journeys: Clean Up Review Worktrees…** (one name for it everywhere) lists every review worktree the extension made (its
 records, whichever clone is open, and the open clones' own) by number, title (else the branch), state (merged, closed,
 open: asked of GitHub, signed in or not) and age, with the repository when there are several; merged and closed ones
 (or, state unknown, untouched for 14 days) come picked; with no state known and no sign-in the picker says "Sign in to
-GitHub to see which are merged". Worktrees open in a window are kept (and said). Ones with edits (named) or with the
-person's notes are named in one question (**Remove Anyway**); Cancel removes none. Personal tours live outside the
-worktree, so removing it never loses one. A removed worktree leaves Open Recent too; so does every review window when
-it opens (`_workbench.removeFromRecentlyOpened`; a VS Code without it keeps them): review worktrees never push the
+GitHub to see which are merged". Worktrees open in a window are kept (and said); this window's own is listed too,
+never picked ("this window: close it first"). Ones with edits (named) or with the person's notes are named in one
+question (**Remove Anyway**); Cancel removes none. Edits kept from an update stay in the clone and are said ("Edits
+of #1 kept from an update stay: Restore Kept Edits…."). Personal tours live outside the worktree, so removing it never
+loses one. A removed worktree leaves Open Recent too; so does every review window each time it opens a worktree (by
+every spelling of its path), and a window focused by a link (`_workbench.removeFromRecentlyOpened`; a VS Code without it keeps them): review worktrees never push the
 person's own projects off Recent.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
@@ -296,9 +322,12 @@ Notes' own files (the commit that added a shared tour doesn't count); when the t
 history it says "written before a force-push", not a count (the PR comment's words too: `behindText`). Its links: **Refresh** (any tour; a shared one is copied
 first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
 author's tour until the author shares a newer one), **Write my own** (a shared one, while you have no tour of your
-own), the other tour. The status item says "3/7 · behind" too (the panel is often closed): both read the one
-standing worked out when the tour opens, so a worktree moved to a head the tour is current for loses "behind" in
-both. After a reload the tour you were reading opens again (yours or the author's, kept in the worktree's record). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
+own), the other tour. The status item says "3/7 · behind" too (the panel is often closed; "3/7 · force-pushed" for a
+tour written before a force-push): both read the one standing worked out when the tour opens, also right after an
+update in the same window, so a worktree moved to a head the tour is current for loses "behind" in both. After a
+reload the tour you were reading opens again (yours or the author's, kept in the worktree's record), one panel of it:
+a panel VS Code restores after the tour opened anew is closed. Diff tabs of a moment ("not in the tour", "since the
+tour", a changed file at an older head) are closed, not restored empty. Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
 doesn't fit beside 80 columns (that rule also runs again when the window is resized).
 
 **What the tour leaves out** is said when it opens: the changed files with a hunk no step covers, "Not in the tour:
@@ -306,9 +335,10 @@ prLink.ts and askClone.ts · Show" (their diff; Code Journeys' own files, a shar
 
 **The change is marked**: the lines the pull request added or changed against its merge base get a bar where the
 gutter is (and on the overview ruler), and a step on code the change didn't touch is tagged "context" (the others, the
-usual case, carry no tag). Both read the pull request's head commit, not the reader's own edits. Steps whose
-lines new commits rewrote follow them to their new place (git's diff from the tour's commit), instead of "can't find
-these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run), then compares the new commits with
+usual case, carry no tag). Both read the pull request's head commit, not the reader's own edits. "⚠ 2 steps out of
+date" counts the steps whose own lines the commits since the tour's commit changed, worked out once as the tour opens
+(it never changes as steps are visited, and a step in a file nobody touched is never counted). Steps not found
+follow their lines to where git's diff from the tour's commit puts them, instead of "can't find these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run), then compares the new commits with
 the steps: changes no step covers are listed ("Not in the tour: new changes in a.js · Show", the diff), and the tour
 is not called current; else it records the new head. In a review window the header never says "‹ Journeys": over the
 tour it says "‹ PR #n" (the pull request's page, which leads back with "‹ Your tour (7 steps)"; the walk ends there,
