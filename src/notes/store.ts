@@ -10,7 +10,6 @@ import { exists, notFound, statOf } from '../platform/exists'
 import { sleep } from './timing'
 import { report } from '../platform/run'
 import { folderName, notesDir, setUpFolder, trashUri, writeReadme } from './notesFolder'
-import { isPrWorktreeFolder } from '../platform/prWorktreeFolder'
 import { fitTarget, isRangelessFileNote } from './model/target'
 import type { NotesChange } from './model/changes'
 
@@ -137,8 +136,7 @@ export class Store implements vscode.Disposable {
       const dir = await jsonFilesIn(notesDir(folder))
       if (!dir) continue
       for (const uri of dir.files) await this.readFile(folder, uri)
-      // Not in a pull request's worktree: opening one must leave it clean (its notes folder came with the branch).
-      if (dir.entries && !isPrWorktreeFolder(folder.uri.fsPath)) await this.writeReadme(folder)
+      if (dir.entries) await this.writeReadme(folder)
       const count = this.all().filter((n) => n.folder === folder).length
       this.log.appendLine(`${folder.name}: ${count} notes in ${folderName()}/${this.brokenFiles.size ? `, ${this.brokenFiles.size} unreadable` : ''}`)
     }
