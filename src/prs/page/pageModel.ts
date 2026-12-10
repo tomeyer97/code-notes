@@ -5,7 +5,7 @@
 // (unit-tested).
 import { groupChangedFiles } from '../../core/changedFiles'
 import { definedOnly } from '../../core/objects'
-import { DEFAULT_HOST } from '../../core/prLink'
+import { repoLabel } from '../../core/prLink'
 import { changeSize, type ChangedFile } from '../../core/prSize'
 import { writeEstimate } from '../../core/prTour'
 import { plural } from '../../core/text'
@@ -92,7 +92,7 @@ export function pageOf(i: PageInput): PrOffer {
   if (i.noDeps && !closed) notes.push({ text: NO_DEPS })
   const offer = !closed && !small
   const write = writeOffer(offer, i.cli, blocked.length > 0)
-  const repo = i.host === DEFAULT_HOST ? i.repo : `${i.host}/${i.repo}`
+  const repo = repoLabel(i)
   return definedOnly({
     back: i.back,
     // The title only (not the branch, said on the line below): without one, "Pull request #7".
