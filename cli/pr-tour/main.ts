@@ -1,6 +1,6 @@
 // The command line: `node pr-tour.mjs comment` in a pull request workflow (action/action.yml runs it). Only GitHub API
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
-import { validLinkValue } from '../../src/core/prLink'
+import { OPEN_PAGE, validLinkValue } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
 import { checkRunText, commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
@@ -21,7 +21,8 @@ docs/pr-tours.md)
              or pull_request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
-PR_TOUR_JOURNEYS_FOLDER (default: journeys) and PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}).
+PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
+PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
 Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
@@ -66,7 +67,7 @@ async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)])
   return {
     link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
-    ref: ctx.actionRef, tour, small: changes.size.small,
+    ref: ctx.actionRef, openPage: ctx.openPage, tour, small: changes.size.small,
     journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files), web: ctx.web, baseSha: ctx.baseSha,
   }
 }

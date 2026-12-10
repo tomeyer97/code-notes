@@ -1,7 +1,7 @@
 // What the comment is about, read from the workflow's environment: the pull_request event file GitHub writes, the
 // repository, the token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs.
 import fs from 'node:fs'
-import { validRepo } from '../../src/core/prLink'
+import { OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
 
 /** The pull request and where to reach GitHub: everything the comment needs. */
 export interface PrContext {
@@ -27,6 +27,8 @@ export interface PrContext {
   token: string
   /** The repository's journeys folder (codeNotes.journeys.folder). */
   journeysFolder: string
+  /** The https page the badge links to (the action's `open-page` input; Code Notes' own page by default). */
+  openPage: string
 }
 
 export type ContextResult = { ok: true; ctx: PrContext } | { ok: false; why: string }
@@ -37,6 +39,8 @@ export const DEFAULT_JOURNEYS_FOLDER = 'journeys'
 export const JOURNEYS_VAR = 'PR_TOUR_JOURNEYS_FOLDER'
 /** The variable the action sets to its own ref (`github.action_ref`); GITHUB_ACTION_REF is read when it is empty. */
 export const ACTION_REF_VAR = 'PR_TOUR_ACTION_REF'
+/** The variable the action sets from its `open-page` input; empty means Code Notes' own page. */
+export const OPEN_PAGE_VAR = 'PR_TOUR_OPEN_PAGE'
 
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
 /** A git ref as a URL path: a tag, a branch (with slashes) or a commit; nothing that leaves the path. */
@@ -54,13 +58,16 @@ export function readContext(env: NodeJS.ProcessEnv, version: string): ContextRes
   if (typeof pr === 'string') return fail(pr)
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, '')
   if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`)
+  const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE
+  const openPage = validOpenPage(page)
+  if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`)
   const web = webOf(env.GITHUB_SERVER_URL)
   if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`)
   return {
     ok: true,
     ctx: {
       repo, ...pr, host: web.host, web: web.origin, api: (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''), token,
-      journeysFolder: folder, actionRef: actionRef(env, version),
+      journeysFolder: folder, actionRef: actionRef(env, version), openPage,
     },
   }
 }

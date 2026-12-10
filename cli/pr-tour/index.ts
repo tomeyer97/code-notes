@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { main } from './main'
 
 export { main, EXIT } from './main'
-export { readContext, actionRef, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR, ACTION_REF_VAR } from './env'
+export { readContext, actionRef, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR, ACTION_REF_VAR, OPEN_PAGE_VAR } from './env'
 export { commentBody, checkRunText, statusLine, badgeUrl, plain, MARKER, NO_TOUR, BADGE_TEXT, OPEN_TEXT, CHECK_NAME } from './body'
 export { changedLines, changedWeights, changesOf } from './changes'
 export { rankJourneys, journeyItem, MAX_PICKS, MIN_SHARE, MIN_LINES } from './journeys'

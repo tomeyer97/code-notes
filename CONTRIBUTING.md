@@ -16,3 +16,14 @@ Open the folder in VS Code and press F5 ("Code Notes (dev)") for a window that r
 Releases: see [CHANGELOG.md](CHANGELOG.md). Pushing a tag `v<version>` publishes that version. The tag must hold
 `action/action.yml`, `cli/pr-tour.mjs` and `action/tour-badge.svg`: the PR tours setup pins `action@v<version>`
 (test/prTourRecipe.test.ts fails a release without them).
+
+## Repository settings (owner)
+
+- **GitHub Pages** (Settings → Pages): Source "Deploy from a branch", branch `main`, folder `/docs`. It serves
+  `docs/open/`, the page every PR tour badge opens, at https://tomeyer97.github.io/code-notes/open/. `docs/.nojekyll`
+  turns Jekyll off, so the files are served exactly as committed (the other `docs/*.md` are then reachable as raw
+  Markdown, which they already are on GitHub). `docs/open/open.js` is generated (`npm run build`); CI fails if it is
+  out of date.
+- **Branch protection** for `main` (Settings → Branches, or a ruleset): require a pull request before merging, with
+  "Require review from Code Owners". `.github/CODEOWNERS` names the open page, `action/` and the PR tour CLI: a
+  change there changes what every badge opens.

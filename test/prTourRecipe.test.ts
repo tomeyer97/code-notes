@@ -43,7 +43,7 @@ test('the recipe: pull_request_target on opened, synchronize and reopened; write
   assert.doesNotMatch(r, /actions\/checkout/, 'never checks out the pull request')
 })
 
-test('action.yml: a composite action running the committed CLI, with the token and journeys-folder inputs', () => {
+test('action.yml: a composite action running the committed CLI, with the token, journeys-folder and open-page inputs', () => {
   assert.match(action, /^ {2}using: composite$/m)
   assert.match(action, /^ {6}run: node "\$GITHUB_ACTION_PATH\/\.\.\/cli\/pr-tour\.mjs" comment$/m)
   assert.ok(fs.existsSync(path.join(ROOT, 'cli/pr-tour.mjs')))
@@ -51,6 +51,8 @@ test('action.yml: a composite action running the committed CLI, with the token a
   assert.match(action, /^ {2}journeys-folder:\n/m)
   assert.match(action, /^ {8}GITHUB_TOKEN: \$\{\{ inputs\.token \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_JOURNEYS_FOLDER: \$\{\{ inputs\.journeys-folder \}\}$/m)
+  assert.match(action, /^ {2}open-page:\n(?: {4}.+\n)*? {4}default: https:\/\/tomeyer97\.github\.io\/code-notes\/open\/$/m, 'the open page by default')
+  assert.match(action, /^ {8}PR_TOUR_OPEN_PAGE: \$\{\{ inputs\.open-page \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_ACTION_REF: \$\{\{ github\.action_ref \}\}$/m, 'the badge comes from the ref the action runs from')
   // A small structural check (no YAML parser among the dependencies): two-space indents, no tabs.
   for (const l of action.split('\n')) {

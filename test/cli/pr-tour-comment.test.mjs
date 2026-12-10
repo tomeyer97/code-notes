@@ -51,16 +51,34 @@ test('the marker is found on a later page of comments', async () => {
   } finally { api.close() }
 })
 
-test('the badge links to the redirect page with repo, pr, head, branch, base, author and host', async () => {
+const PAGE = 'https://tomeyer97.github.io/code-notes/open/'
+
+test('the badge links to the open page, with repo, pr, head, branch, base, author and host in its fragment (never its query)', async () => {
   const api = await fakePrApi({ prFiles: PR_FILES })
   try {
     await runComment(cli, prEnv(api.url, { GITHUB_SERVER_URL: 'https://git.example.com' }))
     const first = lines(api.comments[0].body)[0]
-    const href = /\]\((https:\/\/vscode\.dev\/redirect\?url=[^)]+)\)$/.exec(first)[1]
-    const link = new URL(new URL(href).searchParams.get('url'))
-    assert.equal(`${link.protocol}//${link.host}${link.pathname}`, 'vscode://tomeyer97.code-notes/pr')
-    assert.deepEqual(Object.fromEntries(link.searchParams), { repo: 'o/shop', pr: '5', head: HEAD, branch: 'feat/refunds', base: 'main', author: 'ada', host: 'git.example.com' })
+    const href = new URL(/\]\((https:[^)]+)\)$/.exec(first)[1])
+    assert.equal(`${href.origin}${href.pathname}`, PAGE)
+    assert.equal(href.search, '', 'nothing in the query: a fragment never reaches a server')
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(href.hash.slice(1))), { repo: 'o/shop', pr: '5', head: HEAD, branch: 'feat/refunds', base: 'main', author: 'ada', host: 'git.example.com' })
     assert.match(first, new RegExp(`^\\[!\\[Tour this PR in VS Code\\]\\(https://raw\\.githubusercontent\\.com/tomeyer97/code-notes/v${cli.VERSION}/action/tour-badge\\.svg\\?sanitize=true\\)\\]`))
+  } finally { api.close() }
+})
+
+test('open-page: a company\'s own https copy of the page is linked instead; anything but https is refused', async () => {
+  const api = await fakePrApi({ prFiles: PR_FILES })
+  try {
+    await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: 'https://tours.example.com/open/' }))
+    assert.match(lines(api.comments[0].body)[0], /\]\(https:\/\/tours\.example\.com\/open\/#repo=o%2Fshop&pr=5&head=[0-9a-f]{40}&/)
+    assert.match(api.checkRuns[0].details_url, /^https:\/\/tours\.example\.com\/open\/#repo=/)
+    await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: '' }))
+    assert.ok(lines(api.comments[0].body)[0].includes(`](${PAGE}#repo=`), 'empty: Code Notes\' own page')
+    for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)', 'https://user:pw@tours.example.com/', 'https://tours.example.com/open/#x', 'tours.example.com/open/']) {
+      const r = await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: bad }))
+      assert.equal(r.code, cli.EXIT.failed, bad)
+      assert.deepEqual(r.lines, [`✗ PR tour: open-page "${bad}" is not an https URL (without a #fragment)`])
+    }
   } finally { api.close() }
 })
 
@@ -92,7 +110,7 @@ test('the check run: the head\'s "PR tour", the link as its details and in its s
     assert.equal(run.head_sha, HEAD)
     assert.equal(run.status, 'completed')
     assert.equal(run.conclusion, 'neutral')
-    assert.match(run.details_url, /^https:\/\/vscode\.dev\/redirect\?url=vscode%3A/)
+    assert.ok(run.details_url.startsWith(`${PAGE}#repo=o%2Fshop&pr=5&head=${HEAD}`), run.details_url)
     assert.deepEqual(run.output, { title: 'No tour yet', summary: `[Tour this PR in VS Code](${run.details_url})\n\nOpens this PR in VS Code · no tour yet` })
   } finally { api.close() }
   const withTour = await fakePrApi({ prFiles: PR_FILES, checkRuns: [{ id: 3, name: 'PR tour', conclusion: 'neutral', output: {} }], trees: { [HEAD]: { '.code-notes/tours/feat-refunds.json': JSON.stringify(tour(4, HEAD)) } } })
@@ -121,7 +139,7 @@ test('a small change: one line "Open in VS Code", no tour offered, no journeys; 
   try {
     await runComment(cli, prEnv(api.url))
     const body = api.comments[0].body
-    assert.match(lines(body)[0], /^\[Open in VS Code\]\(https:\/\/vscode\.dev\/redirect\?url=[^)]+\)$/)
+    assert.match(lines(body)[0], /^\[Open in VS Code\]\(https:\/\/tomeyer97\.github\.io\/code-notes\/open\/#repo=[^)]+\)$/)
     assert.equal(lines(body)[1], '')
     assert.doesNotMatch(body, /tour yet|Journeys/)
     assert.equal(api.checkRuns[0].output.title, 'Small change')

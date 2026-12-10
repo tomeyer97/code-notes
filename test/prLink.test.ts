@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parsePrLink, prLinkQuery, prLinkUri, prRedirectUrl, type PrLink } from '../src/core/prLink'
+import { PARITY_CASES } from './prLinkCases'
+import { OPEN_PAGE, parsePrFragment, parsePrLink, prLinkQuery, prLinkUri, prOpenUrl, validOpenPage, type PrLink } from '../src/core/prLink'
 
 const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678'
 const FULL: PrLink = { repo: 'octo-org/my.repo', pr: 42, head: SHA, branch: 'feat/x-1', base: 'main', author: 'someone', host: 'github.com' }
@@ -18,14 +19,38 @@ test('only repo, pr and head are needed; github.com is the host then', () => {
   assert.deepEqual(parsePrLink(`repo=o/r&pr=7&head=${SHA}&branch=&author=`), { ok: true, link: { repo: 'o/r', pr: 7, head: SHA, host: 'github.com' } }, 'empty optional values are none')
 })
 
-test('the redirect URL carries the whole link; the page echoes it back as url=, which is ignored', () => {
-  const redirect = prRedirectUrl(FULL)
-  assert.ok(redirect.startsWith('https://vscode.dev/redirect?url='))
-  const forwarded = new URL(redirect).searchParams.get('url')!
+test('the open page link carries the whole link in its fragment; the page reads it back the same', () => {
+  const url = prOpenUrl(FULL)
+  assert.equal(url, `https://tomeyer97.github.io/code-notes/open/#${prLinkQuery(FULL)}`)
+  const u = new URL(url)
+  assert.equal(u.search, '', 'no query: the values never reach the page\'s server')
+  assert.deepEqual(parsePrFragment(u.hash), { ok: true, link: FULL })
+  assert.equal(prOpenUrl(FULL, 'https://tours.example.com/open/'), `https://tours.example.com/open/#${prLinkQuery(FULL)}`)
+})
+
+test('an old comment\'s link still opens: vscode.dev/redirect answered vscode://…/pr?<params>&url=<the whole link again>', () => {
+  const old = `https://vscode.dev/redirect?url=${encodeURIComponent(prLinkUri(FULL))}`
+  const forwarded = new URL(old).searchParams.get('url')!
   assert.equal(forwarded, prLinkUri(FULL))
-  // What the page answers: Location: vscode://…/pr?<params>&url=<the whole link again>
   const echoed = `${prLinkQuery(FULL)}&url=${encodeURIComponent(forwarded)}`
   assert.deepEqual(parsePrLink(echoed), { ok: true, link: FULL })
+})
+
+test('the open page\'s fragment is read by the very rules of the link: the same answer for every case', () => {
+  for (const q of PARITY_CASES) {
+    assert.deepEqual(parsePrFragment(`#${q}`), parsePrLink(q), q)
+    assert.deepEqual(parsePrFragment(q), parsePrLink(q), `${q} (no #)`)
+  }
+})
+
+test('open-page: https only, no user name or password, no fragment of its own', () => {
+  assert.equal(validOpenPage(OPEN_PAGE), OPEN_PAGE)
+  assert.equal(validOpenPage('https://tours.example.com/open/'), 'https://tours.example.com/open/')
+  assert.equal(validOpenPage('https://tours.example.com:8443/x/open.html?v=1'), 'https://tours.example.com:8443/x/open.html?v=1')
+  for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)//', 'vscode://tomeyer97.code-notes/pr', 'data:text/html,x',
+    'https://user:pw@tours.example.com/', 'https://tours.example.com/open/#', 'https://tours.example.com/#x', 'tours.example.com', '', 'https://']) {
+    assert.equal(validOpenPage(bad), undefined, bad)
+  }
 })
 
 test('unknown parameters are ignored', () => {

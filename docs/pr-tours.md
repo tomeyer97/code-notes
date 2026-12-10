@@ -12,7 +12,7 @@ if not, you're offered one (written by your coding agent, about 3 min).
 ```
 PR page                         browser                      VS Code (any window)
 ┌──────────────────────┐
-│ 🧭 Tour this PR      │──click──▶ https redirect ──▶ vscode://tomeyer97.code-notes/pr?repo=o/r&pr=42&head=<sha>
+│ 🧭 Tour this PR      │──click──▶ open page ──▶ vscode://tomeyer97.code-notes/pr?repo=o/r&pr=42&head=<sha>
 │ Tour ready · 7 steps │
 └──────────────────────┘
                                                       1. find a clone of o/r          (open folders, remembered clones, or ask)
@@ -67,22 +67,22 @@ documentation.
 
 The action (`action/action.yml`, a composite action) runs `cli/pr-tour.mjs comment` of the same ref with the runner's
 Node. Inputs: `token` (default the workflow's token, posting as `github-actions`; a GitHub App's token, e.g. from
-`actions/create-github-app-token`, posts as that App) and `journeys-folder` (default `journeys`, the default of
-`codeNotes.journeys.folder`). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one file with no dependencies
+`actions/create-github-app-token`, posts as that App), `journeys-folder` (default `journeys`, the default of
+`codeNotes.journeys.folder`) and `open-page` (default `https://tomeyer97.github.io/code-notes/open/`; a company's own
+copy of `docs/open/`, https only, refused otherwise). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one file with no dependencies
 (Node 18 or later), like `cli/understanding.mjs`, and committed. A release tag must hold `action/action.yml`,
 `cli/pr-tour.mjs` and `action/tour-badge.svg` (test/prTourRecipe.test.ts, run by CI on the tag).
 
 It keeps ONE comment on the pull request up to date, found again by the marker `<!-- code-notes-pr-tour -->`:
 
 ```markdown
-[![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/<ref>/action/tour-badge.svg?sanitize=true)](https://vscode.dev/redirect?url=…)
+[![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/<ref>/action/tour-badge.svg?sanitize=true)](https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…)
 Tour by `<login>` · 7 steps · for a1b2c3d (2 commits behind)
 Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<base>/api/orders.js#L14-L17) step 3 · …
 ```
 
 1. **The badge** (`action/tour-badge.svg`, read at the ref the action runs from: `github.action_ref`, so a tag, a
-   branch or a commit all work; `v<version>` when the runner gives none) links to the redirect URL of the link (part
-   2) with the repository, the pull request, its head commit, branch, base, author and host.
+   branch or a commit all work; `v<version>` when the runner gives none) links to the open page (part 2) with the repository, the pull request, its head commit, branch, base, author and host.
 2. **The tour's status**: "Tour by `<login>` · N steps · for <short sha>" when the head has a shared tour (the
    understanding check file's `journey`, else `.code-notes/tours/<branch-slug>.json`). The login is whoever last
    committed that file (the commits API), in a code span: never an @-mention; "Tour · N steps" when GitHub doesn't
@@ -114,18 +114,40 @@ failed API call leaves the comment as it was and fails the job (exit 2) with one
 
 ### 2. The link (GitHub won't render `vscode://`)
 
-GitHub strips `href`s that aren't http(s), so the button points at an https page that forwards to `vscode://`:
-`https://vscode.dev/redirect?url=<encoded vscode:// link>` (what "Install in VS Code" badges use). Verified: it
-answers `302` with `Location: vscode://tomeyer97.code-notes/pr?repo=…&pr=…&url=<the whole link again>`, so the
-handler ignores parameters it does not know (`url` among them). Fallback if that page ever changes: a one-file
-redirect page on GitHub Pages. The page also says "Don't have Code Notes? Install it".
+GitHub strips `href`s that aren't http(s), so the badge points at an https page that opens the `vscode://` link: the
+**open page**, `docs/open/` of this repository served by GitHub Pages,
+`https://tomeyer97.github.io/code-notes/open/#repo=<owner/name>&pr=<n>&head=<sha>[&branch=…][&base=…][&author=…][&host=…]`.
+
+- **The values are in the fragment**, never the query: a browser doesn't send a fragment, so neither GitHub Pages nor
+  anyone else learns which pull request was opened.
+- **No open redirect**: the page never goes to a URL it was given. Its script (`docs/open/open.js`) is bundled from
+  `web/open/page.ts` and `src/core/prLink.ts` (`npm run build`, committed, checked up to date), so it checks the
+  fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-notes/pr?…` link itself. A bad
+  value: "This link can't be opened" and which value, no navigation.
+- **What the reader sees**: "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once.
+  If the page still has the focus 2 s later (nothing took it), or gets it back, it shows **Nothing happened?**:
+  install Code Notes (Marketplace, Open VSX), **Try again**, and "VS Code may be asking for permission: look at its
+  window" (VS Code's "Allow 'Code Notes' to open this URI?" can sit behind the browser). One line for people without
+  VS Code links to the README.
+- **The page itself**: static HTML, CSS and one script from the same origin; a CSP meta (`default-src 'none';
+  script-src 'self'; style-src 'self'; img-src 'self'`), no inline script, nothing from elsewhere (no fonts, no
+  analytics); light and dark; works from 320 px up. `test/open-page/check.mjs` (CI) runs it in Chromium with every
+  case of `test/prLinkCases.ts` and checks it opens exactly the link the extension builds, or nothing.
+- **Served as committed**: `docs/.nojekyll` turns Jekyll off (Liquid would otherwise rewrite `${{ … }}` in the other
+  docs' workflow examples, and the page should be byte for byte what was reviewed). `.github/CODEOWNERS` requires the
+  owner's review for `docs/open/`, `action/` and the PR tour CLI. Settings: CONTRIBUTING.md.
+- **Own copy**: the action's `open-page` input links a company's own copy of `docs/open/` instead (https only).
+- **Older comments** linked `https://vscode.dev/redirect?url=<encoded vscode:// link>`, which answers `302` with
+  `Location: vscode://tomeyer97.code-notes/pr?repo=…&url=<the whole link again>`; they still work, the handler ignores
+  parameters it does not know (`url` among them). It was replaced because the bare 302 showed nothing: no word when
+  VS Code or the extension is missing, or when VS Code's permission prompt is behind the browser.
 
 Link: `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>[&branch=…][&base=…][&author=…][&host=…]`.
 `repo`, `pr` and `head` (a full commit sha) are required; `branch` and `base` are branch names, `author` a login, and
 `host` defaults to `github.com`. Carries no secret; the extension re-reads everything from git. Every value is
 untrusted (it comes from a web page): `src/core/prLink.ts` checks each one before use and answers a bad link with a
-typed error naming the parameter; parameters it does not know are ignored. The same module builds the link and its
-https redirect, for the comment's CLI.
+typed error naming the parameter; parameters it does not know are ignored. The same module builds the link and the
+open page's URL (for the comment's CLI) and checks the open page's fragment (bundled into the page).
 
 ### 3. The extension's `/pr` route
 
@@ -154,8 +176,8 @@ log.
 removes the ones picked (`git worktree remove`; one with uncommitted changes only after confirming). Later: label
 them merged or closed (from the GitHub API), and offer it from the Journeys view.
 
-Not installed / old version: VS Code offers to install the extension, then the link does nothing. The redirect page
-says to click again after installing.
+Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
+offers the install links and **Try again**.
 
 ### 4. Where the tour comes from
 
@@ -236,6 +258,9 @@ workflow file in each repo, or tours written server-side.
 5. **Every pull request** gets the comment (in a repository that has the workflow); a small change gets one line,
    "Open in VS Code", without a tour offer. The same link is also a "PR tour" check run.
 6. **Posts as `github-actions`**; an optional `token` input lets a repository post as its own GitHub App.
+7. **The badge opens our own page** (`docs/open/` on GitHub Pages from `main`), not vscode.dev/redirect: values in the
+   fragment (private), checked with the extension's rules and never forwarded as given (no open redirect), with help
+   when nothing happens. An `open-page` input lets a company host its own copy. `docs/.nojekyll`: served as committed.
 
 ## Risks still to check
 

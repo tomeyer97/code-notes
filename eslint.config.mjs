@@ -1,4 +1,4 @@
-// npm run lint: ESLint over the extension (src/), the webview pages (media/), the tests (test/), the CLI sources (cli/)
+// npm run lint: ESLint over the extension (src/), the webview pages (media/), the open page's script (web/), the tests (test/), the CLI sources (cli/)
 // and the build scripts (scripts/). The layer and cycle rule is scripts/check-layers.mjs.
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
@@ -26,7 +26,7 @@ const OPEN_DOCUMENT = {
 }
 
 export default tseslint.config(
-  { ignores: ['out/**', 'node_modules/**', '.vscode-test/**', 'examples/**', 'skills/**', 'cli/understanding.mjs', 'cli/pr-tour.mjs'] },
+  { ignores: ['out/**', 'node_modules/**', '.vscode-test/**', 'examples/**', 'skills/**', 'cli/understanding.mjs', 'cli/pr-tour.mjs', 'docs/open/open.js'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

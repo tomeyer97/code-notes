@@ -1,0 +1,15 @@
+{
+  // The open page's script (web/open/page.ts): type-checked for the browser (scripts/build/openPage.mjs runs it before
+  // esbuild bundles it with src/core/prLink.ts into docs/open/open.js). No Node types: the page runs in a browser only.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "types": [],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["open"]
+}

@@ -1,9 +1,9 @@
-[![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/v<version>/action/tour-badge.svg?sanitize=true)](https://vscode.dev/redirect?url=vscode%3A%2F%2Ftomeyer97.code-notes%2Fpr%3Frepo%3Do%252Fshop%26pr%3D5%26head%3Da1b2c3d444444444444444444444444444444444%26branch%3Dfeat%252Frefunds%26base%3Dmain%26author%3Dada)
+[![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/v<version>/action/tour-badge.svg?sanitize=true)](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
 The tour in `.code-notes/tours/feat-refunds.json` (line 3) can't be read: fix or delete it
 Journeys that walk this code: [Order and payment](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/orders.js#L14-L17) step 4 · [Refunds](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/orders.js#L14-L17) step 2 · [Stock \*levels\*](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/store.js#L19-L24) step 1
 
 <!-- code-notes-pr-tour -->
 --- check run "PR tour" (neutral): Tour can't be read
-[Tour this PR in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Ftomeyer97.code-notes%2Fpr%3Frepo%3Do%252Fshop%26pr%3D5%26head%3Da1b2c3d444444444444444444444444444444444%26branch%3Dfeat%252Frefunds%26base%3Dmain%26author%3Dada)
+[Tour this PR in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
 
 The tour in `.code-notes/tours/feat-refunds.json` (line 3) can't be read: fix or delete it

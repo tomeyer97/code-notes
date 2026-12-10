@@ -1,7 +1,8 @@
 // The pull request link: vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>&…, built by the PR
-// comment (its CLI) and read by the extension's /pr route. Every value comes from a web page, so each is checked here
-// before anything uses it (a git argument, a folder name). No vscode here: the CLI imports it too.
-// docs/pr-tours.md describes the link.
+// comment (its CLI) and read by the extension's /pr route; and its https form, the open page with the same values in
+// its fragment (docs/open/, whose script is bundled from this module: one set of rules). Every value comes from a web
+// page, so each is checked here before anything uses it (a git argument, a folder name). No vscode and no DOM here:
+// the CLI and the page import it too. docs/pr-tours.md describes the link.
 
 /** What a pull request link carries. Nothing secret: the extension reads everything else from git. */
 export interface PrLink {
@@ -33,8 +34,11 @@ export type PrLinkResult = { ok: true; link: PrLink } | { ok: false; error: PrLi
 export const DEFAULT_HOST = 'github.com'
 /** The extension's own URI authority (publisher.name). */
 export const LINK_AUTHORITY = 'tomeyer97.code-notes'
-/** The https page that forwards to a vscode:// link (GitHub keeps only http(s) links in a comment). */
-export const REDIRECT_PAGE = 'https://vscode.dev/redirect'
+/**
+ * The https page a comment links to (GitHub keeps only http(s) links in a comment): it reads the link's values from
+ * its fragment, checks them with parsePrFragment and opens prLinkUri. Served by GitHub Pages from docs/open/.
+ */
+export const OPEN_PAGE = 'https://tomeyer97.github.io/code-notes/open/'
 
 // What each value may look like. GitHub's own rules, a little wider: a link we can't open is worse than one more
 // character allowed, but nothing here can start an option (`-`) or leave a folder (`..`, `/`).
@@ -73,7 +77,10 @@ const REQUIRED: readonly PrLinkParam[] = ['repo', 'pr', 'head']
 /** `v` is a value the link's parameter `k` accepts (the comment's CLI leaves out an optional one that isn't). */
 export const validLinkValue = (k: PrLinkParam, v: string): boolean => CHECKS[k](v)
 
-/** The link's query read and checked; parameters it does not know (the redirect page's `url=`) are ignored. */
+/**
+ * The link's query read and checked; parameters it does not know are ignored (among them the `url=` that the
+ * vscode.dev/redirect page of older comments appended).
+ */
 export function parsePrLink(query: string): PrLinkResult {
   const p = new URLSearchParams(query)
   const got: Partial<Record<PrLinkParam, string>> = {}
@@ -114,8 +121,30 @@ export function prLinkQuery(l: PrLink): string {
 /** vscode://tomeyer97.code-notes/pr?…: the link the extension handles. */
 export const prLinkUri = (l: PrLink) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`
 
-/** The https link a PR comment carries: the redirect page, which forwards to prLinkUri. */
-export const prRedirectUrl = (l: PrLink) => `${REDIRECT_PAGE}?url=${encodeURIComponent(prLinkUri(l))}`
+/**
+ * The https link a PR comment carries: the open page (`page`, an https URL validOpenPage accepted) with the link's
+ * query as its fragment. A fragment never reaches a server: the page's host does not learn which pull request was opened.
+ */
+export const prOpenUrl = (l: PrLink, page: string = OPEN_PAGE) => `${page}#${prLinkQuery(l)}`
+
+/** The open page's fragment (`#repo=…&pr=…`, the `#` optional) read and checked by parsePrLink's rules. */
+export const parsePrFragment = (hash: string): PrLinkResult => parsePrLink(hash.replace(/^#/, ''))
+
+/**
+ * `url` as an open page the comment may link to (the action's `open-page` input: a company's own copy of the page), or
+ * undefined: https only, no user name or password, no fragment of its own (the link's values go there).
+ */
+export function validOpenPage(url: string): string | undefined {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    // Not a URL at all: the caller says so.
+    return undefined
+  }
+  if (u.protocol !== 'https:' || !u.hostname || u.username || u.password || u.hash || url.includes('#')) return undefined
+  return u.href
+}
 
 /** "#42 of owner/name": how messages name the pull request. */
 export const prName = (l: Pick<PrLink, 'pr' | 'repo'>) => `#${l.pr} of ${l.repo}`

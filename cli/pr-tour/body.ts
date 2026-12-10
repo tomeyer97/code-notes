@@ -1,11 +1,11 @@
 // The comment's text and the check run's: a few short lines and the marker that finds the comment again. Pure: the
 // golden tests pin it.
-//   [badge](https redirect to the vscode:// link)
+//   [badge](the open page, which opens the vscode:// link)
 //   Tour by `ada` · 7 steps · for a1b2c3d (2 commits behind)      or      Opens this PR in VS Code · no tour yet
 //   (or why the tour file there can't be used: unreadable, or a newer format)
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
-import { prRedirectUrl, validLinkValue, type PrLink } from '../../src/core/prLink'
+import { prOpenUrl, validLinkValue, type PrLink } from '../../src/core/prLink'
 import type { JourneyPick } from './journeys'
 import { isProblem, type FoundTour, type TourProblem } from './tour'
 
@@ -26,6 +26,8 @@ export interface CommentParts {
   link: PrLink
   /** The ref the action runs from: the badge is read there. */
   ref: string
+  /** The https page the badge links to, the link's values in its fragment. */
+  openPage: string
   tour?: FoundTour
   journeys: JourneyPick[]
   /** A small change: one line, no tour offered. */
@@ -36,7 +38,7 @@ export interface CommentParts {
 }
 
 export function commentBody(p: CommentParts): string {
-  const url = prRedirectUrl(p.link)
+  const url = prOpenUrl(p.link, p.openPage)
   const lines = p.small
     ? [[`[${OPEN_TEXT}](${url})`, ...(p.tour ? [statusLine(p.tour)] : [])].join(' · ')]
     : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)]
@@ -48,7 +50,7 @@ export function commentBody(p: CommentParts): string {
 export interface CheckRunText { title: string; summary: string; conclusion: 'success' | 'neutral'; detailsUrl: string }
 
 export function checkRunText(p: CommentParts): CheckRunText {
-  const detailsUrl = prRedirectUrl(p.link)
+  const detailsUrl = prOpenUrl(p.link, p.openPage)
   const t = p.tour
   const title = isProblem(t) ? (t.problem === 'newer' ? 'Tour needs a newer Code Notes' : 'Tour can\'t be read')
     : t ? `Tour ready · ${count(t.steps, 'step')}` : p.small ? 'Small change' : 'No tour yet'

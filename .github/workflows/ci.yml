@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: npm run build
-      - name: Generated files are up to date (cli/understanding.mjs, cli/pr-tour.mjs)
+      - name: Generated files are up to date (cli/understanding.mjs, cli/pr-tour.mjs, docs/open/open.js)
         run: git diff --exit-code
       - name: Lint (ESLint, layers and import cycles)
         run: npm run lint
@@ -65,3 +65,5 @@ jobs:
         run: npm run test:checkpanel
       - name: Journeys list in the panel, three widths
         run: npm run test:journeylist
+      - name: The page PR tour badges open (docs/open/), two widths, light and dark
+        run: npm run test:openpage

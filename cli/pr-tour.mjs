@@ -10,8 +10,7 @@ import { fileURLToPath } from "node:url";
 
 // src/core/prLink.ts
 var DEFAULT_HOST = "github.com";
-var LINK_AUTHORITY = "tomeyer97.code-notes";
-var REDIRECT_PAGE = "https://vscode.dev/redirect";
+var OPEN_PAGE = "https://tomeyer97.github.io/code-notes/open/";
 var OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 var NAME = /^[A-Za-z0-9._-]{1,100}$/;
 var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
@@ -46,8 +45,17 @@ function prLinkQuery(l) {
   if (l.host !== DEFAULT_HOST) q.set("host", l.host);
   return q.toString();
 }
-var prLinkUri = (l) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`;
-var prRedirectUrl = (l) => `${REDIRECT_PAGE}?url=${encodeURIComponent(prLinkUri(l))}`;
+var prOpenUrl = (l, page = OPEN_PAGE) => `${page}#${prLinkQuery(l)}`;
+function validOpenPage(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return void 0;
+  }
+  if (u.protocol !== "https:" || !u.hostname || u.username || u.password || u.hash || url.includes("#")) return void 0;
+  return u.href;
+}
 
 // cli/pr-tour/api.ts
 var ApiError = class extends Error {
@@ -207,7 +215,7 @@ var NO_TOUR = "Opens this PR in VS Code · no tour yet";
 var CHECK_NAME = "PR tour";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/tomeyer97/code-notes/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
-  const url = prRedirectUrl(p.link);
+  const url = prOpenUrl(p.link, p.openPage);
   const lines = p.small ? [[`[${OPEN_TEXT}](${url})`, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")] : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)];
   if (!p.small && p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`);
   return `${lines.join("\n")}
@@ -216,7 +224,7 @@ ${MARKER}
 `;
 }
 function checkRunText(p) {
-  const detailsUrl = prRedirectUrl(p.link);
+  const detailsUrl = prOpenUrl(p.link, p.openPage);
   const t = p.tour;
   const title = isProblem(t) ? t.problem === "newer" ? "Tour needs a newer Code Notes" : "Tour can't be read" : t ? `Tour ready · ${count(t.steps, "step")}` : p.small ? "Small change" : "No tour yet";
   const status = t ? statusLine(t) : p.small ? "" : NO_TOUR;
@@ -347,6 +355,7 @@ import fs from "node:fs";
 var DEFAULT_JOURNEYS_FOLDER = "journeys";
 var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
 var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
+var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
 var SHA2 = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
 var FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/;
@@ -359,6 +368,9 @@ function readContext(env, version) {
   if (typeof pr === "string") return fail(pr);
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
   if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
+  const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE;
+  const openPage = validOpenPage(page);
+  if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`);
   const web = webOf(env.GITHUB_SERVER_URL);
   if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
   return {
@@ -371,7 +383,8 @@ function readContext(env, version) {
       api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
       token,
       journeysFolder: folder,
-      actionRef: actionRef(env, version)
+      actionRef: actionRef(env, version),
+      openPage
     }
   };
 }
@@ -729,7 +742,8 @@ docs/pr-tours.md)
              or pull_request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
-PR_TOUR_JOURNEYS_FOLDER (default: journeys) and PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}).
+PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
+PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
 Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`;
 async function main(argv, env, print) {
   const [cmd] = argv;
@@ -769,6 +783,7 @@ async function partsFor(gh, ctx) {
   return {
     link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
     ref: ctx.actionRef,
+    openPage: ctx.openPage,
     tour,
     small: changes.size.small,
     journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
@@ -814,6 +829,7 @@ export {
   MIN_LINES,
   MIN_SHARE,
   NO_TOUR,
+  OPEN_PAGE_VAR,
   OPEN_TEXT,
   VERSION,
   actionRef,

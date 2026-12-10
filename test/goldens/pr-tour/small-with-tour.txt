@@ -1,7 +1,7 @@
-[Open in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Ftomeyer97.code-notes%2Fpr%3Frepo%3Do%252Fshop%26pr%3D5%26head%3Da1b2c3d444444444444444444444444444444444%26branch%3Dfeat%252Frefunds%26base%3Dmain%26author%3Dada) · Tour · 2 steps · for a1b2c3d
+[Open in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada) · Tour · 2 steps · for a1b2c3d
 
 <!-- code-notes-pr-tour -->
 --- check run "PR tour" (success): Tour ready · 2 steps
-[Open in VS Code](https://vscode.dev/redirect?url=vscode%3A%2F%2Ftomeyer97.code-notes%2Fpr%3Frepo%3Do%252Fshop%26pr%3D5%26head%3Da1b2c3d444444444444444444444444444444444%26branch%3Dfeat%252Frefunds%26base%3Dmain%26author%3Dada)
+[Open in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
 
 Tour · 2 steps · for a1b2c3d

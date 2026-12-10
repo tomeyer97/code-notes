@@ -1,0 +1,161 @@
+// The open page (docs/open/) in Chromium (Playwright), served over http as GitHub Pages serves it (CSP 'self' needs a
+// real origin): a good fragment opens exactly the vscode:// link the extension's rules build from it (and only that),
+// a bad one shows why and goes nowhere, for every case of test/prLinkCases.ts; the help shows when the page still has
+// the focus 2 s later; Try again opens the link again; no console errors; nothing wider than the window at 375 and
+// 1440 px, light and dark. `npm run build` first (the cases and the rules come from out/). Screenshots go to the
+// folder given (optional).
+// Usage: node test/open-page/check.mjs [screenshot-dir]   (CHROME=<a Chromium binary>, PLAYWRIGHT=… as test/harness)
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { launchChromium } from '../harness/page.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const require = createRequire(import.meta.url)
+const { parsePrLink, prLinkUri, prName } = require(path.join(ROOT, 'out/src/core/prLink.js'))
+const { PARITY_CASES } = require(path.join(ROOT, 'out/test/prLinkCases.js'))
+const OUT = process.argv[2] ? path.resolve(process.argv[2]) : ''
+if (OUT) fs.mkdirSync(OUT, { recursive: true })
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
+/** docs/ under /code-notes/, as https://<owner>.github.io/code-notes/ serves it. */
+function serve() {
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname)
+    const rel = p.replace(/^\/code-notes\//, '').replace(/\/$/, '/index.html')
+    const file = path.join(ROOT, 'docs', rel)
+    if (!p.startsWith('/code-notes/') || !file.startsWith(path.join(ROOT, 'docs')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404).end()
+      return
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
+  })
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)))
+}
+
+const problems = []
+const fail = (what) => problems.push(what)
+
+/**
+ * A page at `width` in `scheme`, recording every navigation it starts to another scheme (vscode://). Chromium hands
+ * those to the system, which has no VS Code here: the request fails and the page stays, as in a browser without it.
+ * Such a navigation never lets page.goto see "load", so pages are opened with `open` (until the response commits).
+ */
+async function newPage(browser, width, scheme) {
+  const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: scheme })
+  const page = await ctx.newPage()
+  const opened = []
+  const errors = []
+  page.on('request', (r) => { if (!r.url().startsWith('http:') && !r.url().startsWith('about:')) opened.push(r.url()) })
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`) })
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  return { page, opened, errors, close: () => ctx.close() }
+}
+
+/**
+ * `url` opened, its script run. First a click, as on the badge: Chromium lets a page start an external app without a
+ * click of its own only after the user did something (one such launch per gesture, browser-wide).
+ */
+async function open(page, url) {
+  await page.goto('about:blank')
+  await page.mouse.click(5, 5)
+  await page.goto(url, { waitUntil: 'commit' })
+  await page.waitForFunction(() => document.readyState !== 'loading' && document.querySelector('h1')?.textContent !== 'Opening in VS Code…')
+}
+
+/** Anything wider than the window (the page scrolls sideways, or an element sticks out). */
+const overflow = (page) => page.evaluate(() => {
+  const w = document.documentElement.clientWidth
+  const out = [...document.querySelectorAll('body *')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > w + 0.5)
+  return [...(document.documentElement.scrollWidth > w ? [`scrollWidth ${document.documentElement.scrollWidth} > ${w}`] : []), ...out.map((e) => `<${e.tagName.toLowerCase()}> sticks out`)]
+})
+
+const visible = (page, sel) => page.locator(sel).isVisible()
+
+async function goodLink(browser, base, width, scheme) {
+  const q = PARITY_CASES[1]
+  const want = parsePrLink(q)
+  const name = `${width}-${scheme}`
+  const { page, opened, errors, close } = await newPage(browser, width, scheme)
+  try {
+    await open(page, `${base}#${q}`)
+    await page.waitForTimeout(300)
+    if (JSON.stringify(opened) !== JSON.stringify([prLinkUri(want.link)])) fail(`${name}: opened ${JSON.stringify(opened)}, not exactly the link`)
+    const title = await page.locator('h1').textContent()
+    if (title !== `Opening pull request ${prName(want.link)} in VS Code…`) fail(`${name}: heading "${title}"`)
+    if (await visible(page, '#help')) fail(`${name}: the help shows before VS Code had its 2 s`)
+    if (OUT) await page.screenshot({ path: path.join(OUT, `opening-${name}.png`), fullPage: true })
+    await page.waitForTimeout(2000)
+    if (!(await page.evaluate(() => document.hasFocus()))) fail(`${name}: the page has no focus in this browser: the help check means nothing`)
+    if (!(await visible(page, '#help'))) fail(`${name}: no help 2.5 s later with the focus still here`)
+    for (const text of ['Nothing happened?', 'Marketplace', 'Open VSX', 'Try again', 'VS Code may be asking for permission: look at its window.']) {
+      if (!(await page.locator('#help').getByText(text, { exact: false }).isVisible())) fail(`${name}: the help has no "${text}"`)
+    }
+    for (const o of await overflow(page)) fail(`${name}: ${o}`)
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+    if (bg !== (scheme === 'dark' ? 'rgb(13, 17, 23)' : 'rgb(255, 255, 255)')) fail(`${name}: background ${bg}`)
+    if (OUT) await page.screenshot({ path: path.join(OUT, `help-${name}.png`), fullPage: true })
+    // Try again: a real button (focusable) that opens the same link again. Headless Chromium takes no more input once
+    // a page has started an external app (its invisible "Open …?" prompt holds it), so the click is dispatched; being
+    // no user gesture, Chromium refuses the launch with a console error, which is expected here and only here.
+    if (!(await page.evaluate(() => { const b = document.getElementById('again'); return b?.tagName === 'BUTTON' && b.tabIndex === 0 && !b.disabled }))) fail(`${name}: Try again is not a focusable button`)
+    const before = errors.length
+    await page.locator('#again').dispatchEvent('click')
+    await page.waitForTimeout(300)
+    if (opened.length !== 2 || opened[1] !== opened[0]) fail(`${name}: Try again opened ${JSON.stringify(opened.slice(1))}`)
+    errors.splice(before, errors.length - before, ...errors.slice(before).filter((e) => !e.includes('because a user gesture is required')))
+    if (errors.length) fail(`${name}: console: ${errors.join(' | ')}`)
+  } finally { await close() }
+}
+
+/** Every case: the extension's answer, and the page's (opened exactly that link, or shown why and opened nothing). */
+async function parity(browser, base) {
+  const { page, opened, errors, close } = await newPage(browser, 375, 'light')
+  try {
+    for (const q of PARITY_CASES) {
+      opened.length = 0
+      await open(page, `${base}#${q}`)
+      await page.waitForTimeout(150)
+      const want = parsePrLink(q)
+      if (want.ok) {
+        if (JSON.stringify(opened) !== JSON.stringify([prLinkUri(want.link)])) fail(`"${q}": opened ${JSON.stringify(opened)}, the extension wants ${prLinkUri(want.link)}`)
+      } else {
+        if (opened.length) fail(`"${q}": a bad link opened ${JSON.stringify(opened)}`)
+        const why = await page.locator('#why').textContent()
+        if (!(await visible(page, '#why')) || why !== `Its "${want.error.param}" value is ${want.error.reason}. Use the link in the pull request again.`) fail(`"${q}": why "${why}"`)
+        if ((await page.locator('h1').textContent()) !== 'This link can\'t be opened') fail(`"${q}": heading`)
+      }
+    }
+    // A bad link never shows the help (nothing was tried), and stays put.
+    await open(page, `${base}#url=https%3A%2F%2Fevil.example.com`)
+    await page.waitForTimeout(2300)
+    if (await visible(page, '#help')) fail('a bad link shows the help')
+    if (!page.url().startsWith(base) || opened.length) fail(`a bad link went somewhere: ${page.url()} ${JSON.stringify(opened)}`)
+    for (const o of await overflow(page)) fail(`bad link at 375: ${o}`)
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'broken-375-light.png'), fullPage: true })
+    // The query is never read: values there are not a link.
+    opened.length = 0
+    await open(page, `${base}?${PARITY_CASES[0]}`)
+    await page.waitForTimeout(150)
+    if (opened.length) fail('values in the query opened a link')
+    if (errors.length) fail(`parity: console: ${errors.join(' | ')}`)
+  } finally { await close() }
+}
+
+const server = await serve()
+const base = `http://127.0.0.1:${server.address().port}/code-notes/open/`
+const browser = await launchChromium()
+try {
+  for (const width of [375, 1440]) for (const scheme of ['light', 'dark']) await goodLink(browser, base, width, scheme)
+  await parity(browser, base)
+} finally {
+  await browser.close()
+  server.close()
+}
+if (problems.length) {
+  console.error(`open page: ${problems.length} problem(s)\n${problems.map((p) => `  - ${p}`).join('\n')}`)
+  process.exit(1)
+}
+console.log(`open page: OK (${PARITY_CASES.length} links, 375 and 1440 px, light and dark)`)

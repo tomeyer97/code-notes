@@ -1777,7 +1777,8 @@
     "test:checktour": "node test/check-tour/shoot.mjs",
     "test:journeylist": "node test/journey-list/shoot.mjs",
     "test:podcast": "node test/journey-podcast/shoot.mjs",
-    "test:grader": "node test/grader/eval.mjs"
+    "test:grader": "node test/grader/eval.mjs",
+    "test:openpage": "node test/open-page/check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

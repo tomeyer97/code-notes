@@ -109,13 +109,14 @@ jobs:
 > workflow. `pull_request_target` is safe here: the action never checks out or runs the pull request's code.
 
 A shared tour is a file on the branch (`.code-notes/tours/`) and stays in the repository after merge, as the change's
-documentation. The action's inputs: `token` (a GitHub App's token posts as that App) and `journeys-folder` (default
-`journeys`). [docs/pr-tours.md](docs/pr-tours.md) describes the whole feature.
+documentation. The action's inputs: `token` (a GitHub App's token posts as that App), `journeys-folder` (default
+`journeys`) and `open-page` (your own https copy of [the open page](https://github.com/tomeyer97/code-notes/tree/main/docs/open) instead of ours). [docs/pr-tours.md](docs/pr-tours.md) describes the whole feature.
 
 ## Open a pull request from a link
 
-A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` (or its https form,
-`https://vscode.dev/redirect?url=<that link, encoded>`, which GitHub keeps clickable) opens the pull request in VS Code:
+A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` opens the pull request in VS Code. The
+comment's badge links to its https form, `https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…` (the values in
+the fragment never reach a server): that page checks them, opens VS Code, and says what to do if nothing happened.
 
 1. Code Notes finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
    earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).

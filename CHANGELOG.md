@@ -15,7 +15,10 @@
   change (docs only, or under 20 code lines) gets one line, **Open in VS Code**. Only GitHub API calls with the
   workflow's token: no server, no model, safe under `pull_request_target`. **Code Notes: Add PR Tours to This Repo**
   writes the workflow and a `.gitattributes` line that collapses shared tours in Files changed, asks first in a
-  repository without a GitHub remote, and offers to update an existing workflow's pin.
+  repository without a GitHub remote, and offers to update an existing workflow's pin. The badge opens a small page
+  (GitHub Pages, `docs/open/`) that opens VS Code and says what to do when nothing happens (install Code Notes, try
+  again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The action's
+  `open-page` input points it at your own copy.
 - **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
   understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
   behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a
