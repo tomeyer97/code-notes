@@ -46,6 +46,8 @@ export interface WorktreeDeps {
   notesFolder?: string
   /** The clock (the kept edits' ref is named by the time). */
   now?: () => Date
+  /** What the worktree's record says (a fork or not, as last decided online), when there is one. */
+  recordedFork?(wt: string): Promise<boolean | undefined>
 }
 
 /** The worktree ready to open: where, at which commit, what was done to it, and what to tell the person. */
@@ -53,8 +55,9 @@ export interface PrWorktree {
   path: string
   head: string
   state: 'created' | 'moved' | 'asIs' | 'current'
-  /** The pull request comes from a fork (its worktree is in the forks' folder). */
-  fork: boolean
+  /** The pull request comes from a fork (its worktree is in the forks' folder); undefined: unknown (offline, and the
+   *  clone has not seen the branch at that commit): no fork's warning, but a new worktree goes in the forks' folder. */
+  fork: boolean | undefined
   /** The network failed: this is the commit on disk (the pull request may have moved on). */
   offline?: boolean
   /** The ref that still holds the person's edits: putting them back conflicted (keptEdits.ts). */
@@ -90,15 +93,19 @@ async function existingWorktree(clone: string, l: PrLink, folders: WorktreeFolde
 }
 
 /**
- * Whether the pull request is a fork's, decided once. One folder for both: no difference to make. An existing worktree:
- * by the folder it is in. A new one: unless the remote has the head branch at the pull request's head; offline (no
- * `head`) or without a branch in the link, it counts as a fork: the safe side.
+ * Whether the pull request is a fork's. One folder for both: no difference to make. Online: unless the remote has the
+ * head branch at the pull request's head (asked again each time: an offline guess never sticks). Offline: not a fork
+ * when the clone last saw the branch at the link's head; else what the worktree's record says; else unknown
+ * (undefined). Without a branch in the link it can't be told: a new worktree counts as a fork (the safe side), an
+ * existing one is what its folder says.
  */
-async function isFork(clone: string, remote: string, l: PrLink, folders: WorktreeFolders, o: { wt?: string; head?: string }): Promise<boolean> {
+async function isFork(clone: string, remote: string, l: PrLink, folders: WorktreeFolders, o: { wt?: string; head?: string }, deps: WorktreeDeps): Promise<boolean | undefined> {
   if (folders.fork === folders.same) return false
-  if (o.wt) return realPath(path.dirname(o.wt)) === realPath(folders.fork)
-  if (!o.head || !l.branch) return true
-  return !(await branchIsHere(clone, remote, l.branch, [o.head]))
+  if (!l.branch) return o.wt ? realPath(path.dirname(o.wt)) === realPath(folders.fork) : true
+  if (o.head) return !(await branchIsHere(clone, remote, l.branch, [o.head]))
+  const seen = await gitTry(clone, ['rev-parse', '-q', '--verify', `refs/remotes/${remote}/${l.branch}^{commit}`])
+  if (seen.ok && seen.out === l.head) return false
+  return o.wt ? deps.recordedFork?.(o.wt) : undefined
 }
 
 /** The edited files of a worktree (git status's paths; the person's notes are not edits). */
@@ -122,7 +129,7 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, deps: Worktree
 }
 
 /** Moves an existing worktree to `head`, or leaves it as it is when it is there already. */
-async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, fork: boolean): Promise<PrWorktree | undefined> {
+async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, fork: boolean | undefined): Promise<PrWorktree | undefined> {
   const at = await git(wt, ['rev-parse', 'HEAD'])
   if (at === head) return { path: wt, head, state: 'current', fork }
   const files = await editedFiles(wt, deps.notesFolder)
@@ -138,7 +145,7 @@ async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, f
 }
 
 /** A new worktree for `l` at `head` in `folder`. */
-async function create(clone: string, l: PrLink, folder: string, head: string, fork: boolean): Promise<PrWorktree> {
+async function create(clone: string, l: PrLink, folder: string, head: string, fork: boolean | undefined): Promise<PrWorktree> {
   const wt = worktreePath(folder, l)
   if (fs.existsSync(wt)) throw new PrFailure('worktreeFolderTaken', `${wt} exists and is not a worktree of ${clone}`, wt)
   fs.mkdirSync(folder, { recursive: true })
@@ -147,7 +154,7 @@ async function create(clone: string, l: PrLink, folder: string, head: string, fo
 }
 
 /** Offline: the worktree as it is, or one made from the link's commit when the clone has it; else the failure. */
-async function offline(clone: string, l: PrLink, o: { wt?: string; fork: boolean; folder: string }, failure: PrFailure, deps: WorktreeDeps): Promise<PrWorktree> {
+async function offline(clone: string, l: PrLink, o: { wt?: string; fork: boolean | undefined; folder: string }, failure: PrFailure, deps: WorktreeDeps): Promise<PrWorktree> {
   const { wt, fork } = o
   deps.log(`pull request #${l.pr}: ${failure.message}; offline: ${wt ? 'opening the worktree as it is' : 'looking for the link\'s commit here'}`)
   if (wt) {
@@ -173,8 +180,9 @@ export async function prepareWorktree(clone: string, remote: string, l: PrLink, 
   // A worktree whose folder was deleted is still registered until pruned: then it can be added again.
   await git(clone, ['worktree', 'prune'])
   const wt = await existingWorktree(clone, l, folders)
-  const fork = await isFork(clone, remote, l, folders, { wt, head })
-  const folder = fork ? folders.fork : folders.same
+  const fork = await isFork(clone, remote, l, folders, { wt, head }, deps)
+  // Unknown: the forks' folder (outside the person's trusted folders), the safe side.
+  const folder = fork === false ? folders.same : folders.fork
   if (!head) return offline(clone, l, { wt, fork, folder }, failure!, deps)
   if (wt) return update(wt, head, l, deps, fork)
   return create(clone, l, folder, head, fork)

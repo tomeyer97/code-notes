@@ -98,9 +98,10 @@ async function openPr(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
     askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
+    recordedFork: async (p) => (await deps.store.read(p))?.fork,
   })
   if (!wt) return false
-  log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : ''}`)
+  log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : wt.fork === undefined ? ' (fork or not: unknown offline)' : ''}`)
   await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date() }))
   const notice = openedNotice(wt)
   await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice })

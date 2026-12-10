@@ -203,3 +203,28 @@ test('the question\'s words: the files (3 named), the new commits or the force-p
   assert.equal(dirtyQuestion('x', { files: ['a', 'b'], rewritten: true, from, to }).detail,
     'The pull request was force-pushed (aaaaaaa → bbbbbbb). Update moves the worktree to the new head and puts your edits back.')
 })
+
+test('offline, a cold open is not called a fork: the clone saw the branch at that head; else unknown, asked again online', async () => {
+  const r = prRepos()
+  const forks = path.join(r.root, 'forks')
+  try {
+    const folders = { same: worktreesFolder(r.clone), fork: forks }
+    r.upstream.git('checkout', '-q', '-b', 'docs/typos')
+    r.upstream.commit('typos', { 'README.md': 'fixed\n' })
+    const head = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('update-ref', 'refs/pull/2/head', head)
+    r.upstream.git('update-ref', 'refs/pull/3/head', head)
+    r.upstream.git('checkout', '-q', 'main')
+    r.inClone('fetch', '-q', 'origin', 'docs/typos:refs/remotes/origin/docs/typos')
+    const url = r.inClone('remote', 'get-url', 'origin')
+    r.inClone('remote', 'set-url', 'origin', 'http://127.0.0.1:9/hello.git')
+    const seen = await prepareWorktree(r.clone, 'origin', link(head, 2, 'docs/typos'), deps(undefined, folders))
+    assert.deepEqual([seen?.fork, path.dirname(seen!.path)], [false, worktreesFolder(r.clone)], 'the clone saw the branch at that head')
+    const unknown = await prepareWorktree(r.clone, 'origin', link(head, 3, 'docs/other'), deps(undefined, folders))
+    assert.deepEqual([unknown?.fork, path.dirname(unknown!.path)], [undefined, forks], 'unknown: no fork, but the safe folder')
+    r.inClone('remote', 'set-url', 'origin', url)
+    r.upstream.git('branch', 'docs/other', head)
+    const online = await prepareWorktree(r.clone, 'origin', link(head, 3, 'docs/other'), deps(undefined, folders))
+    assert.equal(online?.fork, false, 'online: asked again')
+  } finally { r.cleanup() }
+})

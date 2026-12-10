@@ -193,7 +193,9 @@ it on when another window should act on it:
 4. **Worktree**: `git fetch <remote> pull/<n>/head` (works for fork pull requests), then
    `git worktree add --detach <folder>/<repo>-pr-<n> <the fetched commit>`: the name tells windows and Recent apart.
    `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder`. A **fork's** pull request (its
-   branch is not in this repository at that head, `git ls-remote`; unknown counts as a fork) goes to the extension's
+   branch is not in this repository at that head, `git ls-remote`, asked again on every online open; offline, not a
+   fork when the clone last saw the branch at the link's head, else unknown: no fork warning, but a new worktree goes
+   where a fork's would) goes to the extension's
    own storage instead, outside the person's trusted folders: VS Code's Workspace Trust is inherited from a parent
    folder, and a stranger's code must open restricted. Your own checkout is never touched, so a dirty tree is fine.
    Exists already → fetch and move it to the new head, no question when it has no edits; **at that head already:
@@ -203,7 +205,7 @@ it on when another window should act on it:
    `refs/code-notes/kept/pr-<n>-<time>` (never on the stash list: it is the clone's, shared by all its worktrees, and
    the person's own `git stash pop` must never take a pull request's edits), the worktree moves, and they are put back
    with a three-way merge; the ref is deleted once they applied cleanly. A conflict is said with the way back
-   (`git stash apply <ref>`). Notes of the person's are never edits (step 6). **Offline**: the worktree at the
+   (`git stash apply <ref>`). Notes of the person's are never edits (below). **Offline**: the worktree at the
    link's head opens as it is; behind it, it opens with "Offline: showing a1b2c3d; the pull request may have moved
    on."; no worktree but the clone has the link's commit: made from it. git never prompts for credentials here.
 5. **Open** it: in this window when it is the worktree's, in the review window (switched to it), or in a new window.
