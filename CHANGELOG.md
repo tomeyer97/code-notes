@@ -8,11 +8,14 @@
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/pr-<n>`) and opens that in a new window. Your own checkout is never touched. **Code Notes:
   Remove Pull Request Worktrees** cleans them up.
-- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment on every pull
-  request: a **Tour this PR in VS Code** badge that opens it from that link, whether the pull request has a tour yet
-  (who, how many steps, for which commit, how far behind), and the repository's journeys that walk the changed code.
-  Only GitHub API calls with the workflow's token: no server, no model, safe under `pull_request_target`. **Code
-  Notes: Add PR Tours to This Repo** writes the one workflow file.
+- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment and a "PR tour"
+  check run (merge box, Checks tab) on every pull request: a **Tour this PR in VS Code** badge that opens it from that
+  link, whether the pull request has a tour yet (who committed it, how many steps, for which commit, how far behind,
+  or why its file can't be read), and links to the repository's journeys that walk the most changed lines. A small
+  change (docs only, or under 20 code lines) gets one line, **Open in VS Code**. Only GitHub API calls with the
+  workflow's token: no server, no model, safe under `pull_request_target`. **Code Notes: Add PR Tours to This Repo**
+  writes the workflow and a `.gitattributes` line that collapses shared tours in Files changed, asks first in a
+  repository without a GitHub remote, and offers to update an existing workflow's pin.
 - **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
   understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
   behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a

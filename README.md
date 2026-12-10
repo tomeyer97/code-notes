@@ -73,24 +73,27 @@ checks that file on the merge request. How to use it, its settings and the CI re
 
 ## PR tours
 
-A comment on every pull request with a **Tour this PR in VS Code** badge. One click opens the pull request in VS Code,
-in a worktree next to your own checkout (below). The comment also says whether the pull request has a tour yet
-(who wrote it, how many steps, for which commit) and lists the repository's journeys that walk the changed code.
+Every pull request gets a **Tour this PR in VS Code** link, as a comment and as a "PR tour" check (merge box, Checks
+tab). One click opens the pull request in VS Code, in a worktree next to your own checkout (below). The comment says
+whether it has a tour yet (who committed it, how many steps, for which commit) and links the repository's journeys
+that walk the changed code. A small change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 
-Setup is one file in the repository: **Code Notes: Add PR Tours to This Repo** writes it (pinned to this version) and
-opens it; commit it, and every new pull request gets the badge. Or copy it,
-`.github/workflows/pr-tour.yml`:
+Setup: **Code Notes: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
+a `.gitattributes` line that collapses shared tours in Files changed. Merge both into the default branch: GitHub runs
+this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs on
+their next push. Or copy it:
 
 ```yaml
-# Code Notes PR tours: a "Tour this PR in VS Code" comment on every pull request (docs/pr-tours.md).
-# pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API, it never checks
-# out or runs the pull request's code.
+# Code Notes PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# (docs/pr-tours.md). pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API,
+# it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
 name: PR tour
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 permissions:
   pull-requests: write
+  checks: write
   contents: read
 jobs:
   comment:
@@ -100,10 +103,14 @@ jobs:
       - uses: tomeyer97/code-notes/action@v0.27.0
 ```
 
-No server, no model and no secret: it uses the workflow's own token and posts as `github-actions` (pass a GitHub
-App's token as the action's `token` input to post as that App; `journeys-folder` names a journeys folder other than
-`journeys`). It only reads GitHub's API, never the pull request's code. Each reviewer needs Code Notes installed for
-the badge to open VS Code. [docs/pr-tours.md](docs/pr-tours.md) describes the whole feature.
+> **Roll out.** Cost: a few seconds of Actions per push; no model, no server, no secret. A tour is written only when a
+> reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code Notes; writing a tour needs
+> an agent CLI, sharing one VS Code's GitHub sign-in. Many repositories: an organisation ruleset that requires this
+> workflow. `pull_request_target` is safe here: the action never checks out or runs the pull request's code.
+
+A shared tour is a file on the branch (`.code-notes/tours/`) and stays in the repository after merge, as the change's
+documentation. The action's inputs: `token` (a GitHub App's token posts as that App) and `journeys-folder` (default
+`journeys`). [docs/pr-tours.md](docs/pr-tours.md) describes the whole feature.
 
 ## Open a pull request from a link
 
