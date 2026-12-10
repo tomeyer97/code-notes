@@ -10,14 +10,14 @@ import { fireAndForget, showError } from '../platform/run'
 import { folderName } from '../notes/notesFolder'
 import { inspectClone, realPath } from './cloneGit'
 import { cleanupRow } from './cleanupRows'
+import { isOpenHere, openFolders } from './openFolders'
 import { atRiskLine, hasWork, listPrWorktrees, removalSummary, removePrWorktrees, type ListedWorktree } from './prWorktrees'
 import type { ReviewStore } from './prRecords'
 
 /** The clones of this window's folders, each once. */
 async function openClones(): Promise<string[]> {
   const roots = new Set<string>()
-  for (const f of vscode.workspace.workspaceFolders ?? []) {
-    if (f.uri.scheme === 'untitled') continue
+  for (const f of openFolders()) {
     const info = await inspectClone(f.uri.fsPath)
     if (info) roots.add(info.root)
   }
@@ -39,11 +39,10 @@ const tell = (text: string) => fireAndForget(vscode.window.showInformationMessag
 
 /** The rows to pick from: every open clone's pull request worktrees but those open in this window. */
 async function worktreeRows(store: ReviewStore): Promise<Row[]> {
-  const here = new Set((vscode.workspace.workspaceFolders ?? []).map((f) => realPath(f.uri.fsPath)))
   const elsewhere = new Set((await store.openWindows()).map((w) => realPath(w.worktree)))
   const rows: Row[] = []
   for (const clone of await openClones()) {
-    const listed = (await listPrWorktrees(clone, folderName())).filter((wt) => !here.has(realPath(wt.path)))
+    const listed = (await listPrWorktrees(clone, folderName())).filter((wt) => !isOpenHere(wt.path))
     const recs = await Promise.all(listed.map((wt) => store.refresh(wt.path)))
     listed.forEach((wt, i) => {
       const rec = recs[i]

@@ -17,9 +17,9 @@ import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { refreshJourney } from '../write/refreshJourney'
 import { ChangeMarks } from './changeMarks'
-import { realPath } from './cloneGit'
 import { githubLogins } from './github'
 import type { PrIntent } from './intent'
+import { openFolderAt } from './openFolders'
 import { savePersonalTour } from './personalTour'
 import type { ReviewStore } from './prRecords'
 import { PrPage } from './prPage'
@@ -27,7 +27,7 @@ import { refreshed } from './refreshTour'
 import { planText, refusalText, sharedText, shareTour, type SharePlan } from './shareTour'
 import { otherLabel, standing, stepsOnChange } from './tourBar'
 import { branchIsHere, committedHere, diffHunks, headOf, prDiff, remoteOf, type PrDiff } from './tourGit'
-import { findPrTour, passedOverLine, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
+import { findPrTour, otherTour, passedOverLine, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
 
 /** What the tour needs of the other features, and where it keeps its files. */
 export interface PrTourPorts {
@@ -69,11 +69,10 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
   get pr(): PrIntent { return this.intent }
   /** The tour shown, if any, and the others found. */
   get tour(): FoundTour | undefined { return this.shown }
-  get others(): FoundTour[] { return this.tours.all.filter((t) => t !== this.shown) }
+  get other(): FoundTour | undefined { return this.shown && otherTour(this.shown, this.tours.all) }
   /** The worktree's workspace folder (the window was opened on it). */
   get folder(): vscode.WorkspaceFolder | undefined {
-    const all = vscode.workspace.workspaceFolders ?? []
-    return all.find((f) => realPath(f.uri.fsPath) === realPath(this.intent.worktree)) ?? all[0]
+    return openFolderAt(this.intent.worktree) ?? vscode.workspace.workspaceFolders?.[0]
   }
   get wt(): string { return this.folder?.uri.fsPath ?? this.intent.worktree }
   private get ref(): Pick<PrRef, 'host' | 'repo' | 'number'> { return { host: this.intent.host, repo: this.intent.repo, number: this.n } }
@@ -185,7 +184,7 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
 
   /** The other tour of the pull request (yours, the author's). */
   async openOther(): Promise<void> {
-    const other = this.others.find((t) => (t.source === 'personal') !== (this.shown?.source === 'personal'))
+    const other = this.other
     if (other) await this.open(other)
   }
 

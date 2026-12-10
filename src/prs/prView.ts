@@ -6,11 +6,20 @@ import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
 import { atCommit } from './diffView'
 import type { PrTour } from './prTour'
+import { stepCount, type FoundTour } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
 type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]> }
+
+/** Show Pull Request's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
+export interface ShowPrArg { which: 'other' }
+export const OTHER_TOUR: ShowPrArg = { which: 'other' }
+type ShowPrArgs = [] | [ShowPrArg]
+export const isOtherTour = (arg: unknown): boolean => (arg as Partial<ShowPrArg> | undefined)?.which === 'other'
+
+const tourLabel = (t: FoundTour) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
 
 export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private readonly changes = new vscode.EventEmitter<void>()
@@ -39,24 +48,23 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     return { item }
   }
 
+  /** The tour shown (click: it again) and the other one (click: it opens instead); none yet: the page. */
   private tourRows(t: PrTour): Row[] {
     const shown = t.tour
-    if (!shown) {
-      const item = new vscode.TreeItem('No tour yet')
-      item.iconPath = new vscode.ThemeIcon('map')
-      item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
-      return [{ item }]
-    }
-    const label = (s: string) => (s === 'personal' ? 'Your tour' : 'Author\'s tour')
-    const steps = (x: { tour: Record<string, unknown> }) => (Array.isArray(x.tour.steps) ? x.tour.steps.length : 0)
-    const rows = [shown, ...t.others.filter((o) => (o.source === 'personal') !== (shown.source === 'personal'))].map((x, i) => {
-      const item = new vscode.TreeItem(label(x.source))
-      item.description = `${steps(x)} steps${i === 0 ? ' · shown' : ''}`
-      item.iconPath = new vscode.ThemeIcon('map')
-      item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: i === 0 ? [] : ['other'] }
-      return { item }
-    })
-    return rows
+    if (!shown) return [this.tourRow('No tour yet', undefined, [])]
+    const other = t.other
+    return [
+      this.tourRow(tourLabel(shown), `${stepCount(shown)} steps · shown`, []),
+      ...(other ? [this.tourRow(tourLabel(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : []),
+    ]
+  }
+
+  private tourRow(label: string, description: string | undefined, args: ShowPrArgs): Row {
+    const item = new vscode.TreeItem(label)
+    if (description) item.description = description
+    item.iconPath = new vscode.ThemeIcon('map')
+    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: args }
+    return { item }
   }
 
   private filesRow(t: PrTour): Row {

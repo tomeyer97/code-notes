@@ -7,7 +7,7 @@ import { behindText, tourByline, type TourBehind } from '../core/prTour'
 import type { LoadedJourney } from '../journeys/steps'
 import { fileOf } from '../journeys/steps'
 import { commitsBehind, diffHunks, headOf, lastAuthor } from './tourGit'
-import type { FoundTour } from './tourLookup'
+import { otherTour, stepCount, type FoundTour } from './tourLookup'
 
 /** What the bar knows of a tour before it is shown. */
 export interface TourStanding { by: string; behind?: TourBehind; behindText: string; head?: string }
@@ -36,12 +36,9 @@ export async function stepsOnChange(wt: string, from: string, lj: LoadedJourney)
 
 /** The other tour's label: yours beside the author's, the author's beside yours. */
 export function otherLabel(shown: FoundTour, all: readonly FoundTour[]): string | undefined {
-  const other = all.find((t) => t !== shown && (t.source === 'personal') !== (shown.source === 'personal'))
+  const other = otherTour(shown, all)
   if (!other) return undefined
-  return other.source === 'personal' ? `Your tour (${steps(other)})` : `Author's tour (${steps(other)})`
-}
-
-const steps = (t: FoundTour) => {
-  const n = Array.isArray(t.tour.steps) ? t.tour.steps.length : 0
-  return `${n} step${n === 1 ? '' : 's'}`
+  const n = stepCount(other)
+  const steps = `${n} step${n === 1 ? '' : 's'}`
+  return other.source === 'personal' ? `Your tour (${steps})` : `Author's tour (${steps})`
 }

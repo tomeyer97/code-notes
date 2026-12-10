@@ -17,11 +17,12 @@ import { registerCommands } from '../platform/registerCommands'
 import { fireAndForget } from '../platform/run'
 import { addPrToursCommand } from './addWorkflowCommand'
 import { registerDiffView } from './diffView'
+import { openFolders } from './openFolders'
 import { intentOf, takeIntent, type PrIntent } from './intent'
 import { openPrLink, type OpenPrDeps } from './openPr'
 import { usePrTourPanel } from '../journeys/panel/features/prTour'
 import { PrTour, type PrTourPorts } from './prTour'
-import { PR_VIEW, PrView } from './prView'
+import { isOtherTour, PR_VIEW, PrView } from './prView'
 import { removePrWorktreesCommand, removeThisWorktree } from './removeCommand'
 import { prInfo } from './github'
 import { recordOf, ReviewStore } from './prRecords'
@@ -66,8 +67,7 @@ async function fromRecord(store: ReviewStore, folder: string): Promise<PrIntent 
 export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTourPorts, 'storage' | 'store' | 'skills'>): PrsFeature {
   const storage = context.globalStorageUri.fsPath
   const session = vscode.env.sessionId
-  const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme !== 'untitled')
-  const folder = folders[0]?.uri.fsPath
+  const folder = openFolders()[0]?.uri.fsPath
   const store = new ReviewStore(storage, prInfo)
   const tourPorts: PrTourPorts = { ...ports, storage, store, skills: path.join(context.extensionPath, 'skills') }
   // This window's pull request: the one its link opened it for, else the one its worktree is (a reload).
@@ -134,7 +134,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
     [Cmd.addPrTours]: () => addPrToursCommand(version),
     [Cmd.showPullRequest]: async (arg?: unknown) => {
       if (!current) { fireAndForget(vscode.window.showInformationMessage('This window is not on a pull request\'s worktree.'), 'prs: tell'); return }
-      await (arg === 'other' ? current.openOther() : current.show())
+      await (isOtherTour(arg) ? current.openOther() : current.show())
       view.refresh()
     },
     [Cmd.removeThisPrWorktree]: () => (current ? removeThisWorktree(current.wt, store) : undefined),

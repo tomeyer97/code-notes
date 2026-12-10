@@ -95,5 +95,13 @@ export async function findPrTour(i: LookupInput): Promise<LookupResult> {
   return { ...(all[0] ? { found: all[0] } : {}), all, passedOver }
 }
 
+/** The other tour of the pull request beside `shown`: yours beside the author's (shared or in the check file), the
+ *  author's beside yours. */
+export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTour | undefined =>
+  all.find((t) => t !== shown && (t.source === 'personal') !== (shown.source === 'personal'))
+
+/** How many steps a tour has (0 when its steps can't be counted). */
+export const stepCount = (t: Pick<FoundTour, 'tour'>): number => (Array.isArray(t.tour.steps) ? t.tour.steps.length : 0)
+
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
 export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`

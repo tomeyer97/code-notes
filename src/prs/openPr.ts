@@ -12,9 +12,10 @@ import { showError } from '../platform/run'
 import { STATE } from '../platform/state'
 import { worktreeName } from '../platform/prWorktreeFolder'
 import { askForClone } from './askClone'
-import { inspectClone, realPath } from './cloneGit'
+import { inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
+import { isOpenHere, openFolders } from './openFolders'
 import { dirtyQuestion, openedNotice } from './openTexts'
 import { recordOf, type ReviewStore } from './prRecords'
 import { expandHome, pathKey } from './prVocab'
@@ -54,7 +55,7 @@ const cloneId = (clone: string) => `${path.basename(clone)}-${pathKey(clone, 8)}
 function cloneSources(l: PrLink): CloneSources {
   const clones = stored().record(STATE.prClones)
   return {
-    openFolders: () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme !== 'untitled').map((f) => f.uri.fsPath),
+    openFolders: () => openFolders().map((f) => f.uri.fsPath),
     inspect: inspectClone,
     remembered: (key) => clones.get(key),
     remember: (key, dir) => clones.set(key, dir),
@@ -72,7 +73,7 @@ async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undef
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
 function folderUri(p: string): vscode.Uri {
-  const remote = vscode.workspace.workspaceFolders?.find((f) => f.uri.scheme !== 'file' && f.uri.scheme !== 'untitled')
+  const remote = openFolders().find((f) => f.uri.scheme !== 'file')
   return remote ? remote.uri.with({ path: p }) : vscode.Uri.file(p)
 }
 
@@ -85,8 +86,7 @@ async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
 /** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
  *  review window per repository), or in its own window (VS Code focuses the window that has it open already). */
 async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
-  const here = (vscode.workspace.workspaceFolders ?? []).some((f) => realPath(f.uri.fsPath) === realPath(wt.path))
-  if (here) return deps.takeHere(wt.path)
+  if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
   const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps))
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse ? { forceReuseWindow: true } : { forceNewWindow: true })
 }
