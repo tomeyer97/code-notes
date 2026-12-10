@@ -14,9 +14,12 @@ import type { PrTourPanel } from '../../journeys/panel/features/pullRequest'
 import { fileOf, type LoadedJourney } from '../../journeys/steps'
 import type { PrOfferAction, PrTourAction, PrTourInfo } from '../../protocol/map'
 import { log } from '../../platform/host'
-import { fireAndForget } from '../../platform/run'
+import { fireAndForget, showError } from '../../platform/run'
 import { refreshJourney } from '../../write/refreshJourney'
-import { openChanges } from './diffView'
+import { openChanges, openDiffAt } from './diffView'
+import { ADD_STEPS_ESTIMATE, addStepsChange, addStepsTarget } from './addSteps'
+import { writePrTour } from '../page/writePrTour'
+import { shortSha } from '../../core/prLink'
 import type { PrIntent } from '../window/intent'
 import { hasOwn, isOwn, isRecorded, recordedTour } from './ownTour'
 import { PrContext, type ChangedFileDiff, type PrTourPorts } from './prContext'
@@ -162,7 +165,10 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       by: st.by,
       behind: st.behindText || undefined,
       missed: st.behind?.count ? true : undefined,
-      refresh: !!st.behindText || lj.at.some((a) => a.stale),
+      // Behind by new commits: the agent adds steps for them (a Refresh would only re-anchor). Refresh: steps that lost
+      // their lines, or a tour whose commit was rewritten.
+      addSteps: st.behind?.count ? { estimate: ADD_STEPS_ESTIMATE } : undefined,
+      refresh: (!!st.behindText && !st.behind?.count) || lj.at.some((a) => a.stale),
       // Write my own: only while the person has none (a second run would replace theirs; theirs is the other tour).
       own: !isOwn(now) && !hasOwn(this.tours.all),
       other: otherLabel(now, this.tours.all),
@@ -191,10 +197,10 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     const diff = await this.ctx.change()
     if (diff) {
       this.bar.changed = await stepsOnChange(this.worktree, diff.from, lj)
-      const files = await uncoveredBy(this.worktree, lj, diff.from, 'HEAD')
-      if (files?.length && !this.bar.notCovered) {
-        this.gaps = { from: diff.from, files }
-        this.bar.notCovered = notInTourLine(files, 'opened')
+      const gaps = await uncoveredBy(this.worktree, lj, diff.from, 'HEAD')
+      if (gaps?.length && !this.bar.notCovered) {
+        this.gaps = { from: diff.from, gaps }
+        this.bar.notCovered = notInTourLine(gaps, 'opened')
       }
     }
     const offer = isOwn(found) && !!found.pr && (await mayShare(this.ctx, found.pr, diff))
@@ -230,7 +236,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     // The tour's line. Back: over the tour, its page; over another journey, the tour.
     back: ({ lj }) => (lj?.key === this.loaded?.key ? this.showPage({ passedOver: this.tours.passedOver }) : this.show()),
     missed: () => this.showChanges(this.shown && writtenFor(this.shown)),
-    uncovered: () => this.showChanges(this.gaps?.from, this.gaps?.files),
+    uncovered: () => this.showGap(),
+    addSteps: () => this.addSteps(),
     refresh: async ({ lj }) => lj && this.refresh(lj),
     own: () => this.showPage({ asked: true, passedOver: [] }),
     other: () => this.openOther(),
@@ -256,6 +263,49 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private async showChanges(from: string | undefined, files?: readonly string[]): Promise<void> {
     const since = newCommits(from, await headOf(this.worktree))
     if (since) await openChanges(this.worktree, since.from, since.to, this.ctx.prNumber, files)
+  }
+
+  /** The first change no step covers, in its diff (from where the gaps are counted to the head), at its line. */
+  private async showGap(): Promise<void> {
+    const g = this.gaps
+    const head = await headOf(this.worktree)
+    if (g?.gaps[0] && head) await openDiffAt(this.worktree, g.from, head, g.gaps[0], this.ctx.prNumber)
+  }
+
+  /** Add steps for the new changes (addSteps.ts): the agent's run; the tour it wrote opens (yours, or your copy of the
+   *  author's), no longer behind. A failure says so, with Try again. */
+  private async addSteps(): Promise<void> {
+    const shown = this.shown, folder = this.ctx.folder
+    if (!shown || !folder || this.bar.addSteps?.adding) return
+    for (;;) {
+      this.setAddSteps(true)
+      const outcome = await this.runAddSteps(shown, folder)
+      this.setAddSteps(false)
+      if (outcome === undefined) return
+      this.ctx.say(`the steps were not added: ${outcome}`)
+      if (!(await showError('Couldn\'t add the steps.', 'Try again'))) return
+    }
+  }
+
+  /** One run: undefined when it is over (the tour opened, or nothing to run), else why it failed. */
+  private async runAddSteps(shown: FoundTour, folder: vscode.WorkspaceFolder): Promise<string | undefined> {
+    const diff = await this.ctx.change()
+    const head = await headOf(this.worktree)
+    const change = diff && head ? addStepsChange(shown, diff, { ...this.ctx.ref, head }) : undefined
+    if (!change || !head) return undefined
+    const target = addStepsTarget(shown, this.ctx)
+    this.ctx.say(`adding steps for the new commits (${shortSha(change.since!.commit)}..${shortSha(head)}) to ${isOwn(shown) ? 'your tour' : 'your copy of the author\'s tour'}`)
+    const out = await writePrTour(folder, change, target.file, this.page.skillFolder(), target.keep)
+    if (out.kind === 'failed') return out.why
+    if (out.kind !== 'written') return undefined
+    const t = (await this.ctx.lookup()).all.find((x) => x.file === target.file)
+    return t && (await this.open(t)) ? undefined : 'the tour could not be read'
+  }
+
+  private setAddSteps(adding: boolean): void {
+    if (!this.bar.addSteps) return
+    this.bar.addSteps = { estimate: ADD_STEPS_ESTIMATE, ...(adding ? { adding } : {}) }
+    this.ports.mapPanel.update()
   }
 
   /** The other tour of the pull request (yours, the author's). */

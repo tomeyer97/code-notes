@@ -296,24 +296,30 @@ a1b2c3d" (your refreshed copy of it: "Your tour", or "Your refreshed tour" besid
 it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
 one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
-history it says "written before a force-push", not a count (the PR comment's words too: `behindText`). Its links: **Refresh** (any tour; a shared one is copied
-first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
-author's tour until the author shares a newer one), **Write my own** (a shared one, while you have no tour of your
+history it says "written before a force-push", not a count (the PR comment's words too: `behindText`). Its links:
+**Add steps for the new changes · about 1 min** (a tour behind by new commits: your agent, run as Write runs it, gets
+the tour and only the new commits and adds steps for them; the tour is then written for the head and no longer
+behind), **Refresh** (steps that lost their lines, or a tour written before a force-push; a shared one is copied
+first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy, and what Add steps
+writes for an author's tour, is yours and stands in for the author's tour until the author shares a newer one),
+**Write my own** (a shared one, while you have no tour of your
 own), the other tour. The status item says "3/7 · behind" too (the panel is often closed): both read the one
 standing worked out when the tour opens, so a worktree moved to a head the tour is current for loses "behind" in
 both. After a reload the tour you were reading opens again (yours or the author's, kept in the worktree's record). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
 doesn't fit beside 80 columns (that rule also runs again when the window is resized).
 
-**What the tour leaves out** is said when it opens: the changed files with a hunk no step covers, "Not in the tour:
-prLink.ts and askClone.ts · Show" (their diff; Code Journeys' own files, a shared tour among them, never count).
+**What the tour leaves out** is said when it opens, hunk by hunk: "Not in the tour: prLink.ts line 12 and askClone.ts
+line 40 · Show" (a file with a step on one hunk is named at the hunk it misses, never as a whole; Show opens the first
+one's diff at its line; Code Journeys' own files, a shared tour among them, never count).
 
 **The change is marked**: the lines the pull request added or changed against its merge base get a bar where the
 gutter is (and on the overview ruler), and a step on code the change didn't touch is tagged "context" (the others, the
 usual case, carry no tag). Both read the pull request's head commit, not the reader's own edits. Steps whose
 lines new commits rewrote follow them to their new place (git's diff from the tour's commit), instead of "can't find
-these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run), then compares the new commits with
-the steps: changes no step covers are listed ("Not in the tour: new changes in a.js · Show", the diff), and the tour
-is not called current; else it records the new head. In a review window the header never says "‹ Journeys": over the
+these lines". **Refresh** on a tour behind its head only does that again (the steps follow the new code) and lists
+what the new commits change that no step covers ("Not in the tour: new changes at a.js line 3 · Show"); it never
+calls the tour current: nobody read the new commits into it. "Behind" stays until Add steps for the new changes has
+covered them. On a tour at its head, Refresh rewrites the steps whose lines are gone (Refresh Journey's run). In a review window the header never says "‹ Journeys": over the
 tour it says "‹ PR #n" (the pull request's page, which leads back with "‹ Your tour (7 steps)"; the walk ends there,
 its place kept), over a journey of the repository a See-also step led to "‹ PR #n tour". Show the PR Tour, the
 sidebar and the status item bring the tour back from anywhere, the Journeys list too.
@@ -340,7 +346,8 @@ out, as the comment leaves them out: `src/core/ownFiles.ts`; no step on a shared
 the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
 the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for
-any agent on the clipboard: the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
+any agent on the clipboard: first the folder to work in (the review worktree at the pull request's head: an agent in
+your own clone would read your branch's files), the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
 paths** (the agent may not have the skill installed), the exact path of (c) and the `pr` field to add; the page
 watches that path and opens the tour when it is there. "Ask" on a step says it runs Claude ("Enter asks Claude ·
 about 30 s").

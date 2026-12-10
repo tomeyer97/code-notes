@@ -13,12 +13,15 @@ import { stepCountProblem, tourCheckProblems } from './stagedTour'
 
 export type WriteOutcome = { kind: 'written' } | { kind: 'not-started' } | { kind: 'cancelled' } | { kind: 'failed'; why: string }
 
-/** Writes the tour of `change` with Claude Code into `output` (the personal tour's absolute path). `skill`: the skill's
- *  folder a copied prompt names (without Claude Code, the prompt goes on the clipboard). */
-export async function writePrTour(folder: vscode.WorkspaceFolder, change: PrChange, output: string, skill: string): Promise<WriteOutcome> {
+/** Writes the tour of `change` with Claude Code into `output` (the personal tour's absolute path, or the person's copy
+ *  of the author's tour). `skill`: the skill's folder a copied prompt names (without Claude Code, the prompt goes on
+ *  the clipboard). `keep`: fields the tour keeps whatever the agent wrote (a copy's `copyOf`, who shared it). */
+export async function writePrTour(
+  folder: vscode.WorkspaceFolder, change: PrChange, output: string, skill: string, keep: Record<string, unknown> = {},
+): Promise<WriteOutcome> {
   const ready = await prepareJourneyRun(folder, {
     what: 'write tours',
-    ownAgent: { prompt: copyPrompt({ ...change, output, skill }), notice: 'Copied a prompt for your agent to write the tour' },
+    ownAgent: { prompt: copyPrompt({ ...change, output, skill, cwd: folder.uri.fsPath }), notice: 'Copied a prompt for your agent to write the tour' },
   })
   if (!ready.ok) {
     reportNotReady(ready)
@@ -26,20 +29,22 @@ export async function writePrTour(folder: vscode.WorkspaceFolder, change: PrChan
   }
   const n = change.ref.number
   const job = journeyJob(ready, 'write', `Tour of pull request #${n}`)
-  log().info(`pull request #${n}: Claude (${job.model}) is writing its tour (${change.steps.join('-')} steps)`)
+  const doing = change.since ? 'adding steps for the new changes to its tour' : 'writing its tour'
+  log().info(`pull request #${n}: Claude (${job.model}) is ${doing} (${change.steps.join('-')} steps)`)
   const prompt = writePrompt({ ...change, skill: ready.skill, bundled: ready.bundled, stage: ready.staging.stage })
-  const res = await runJourneySkill(job, `Writing the tour of #${n}`, ready, { prompt })
+  const title = change.since ? `Adding steps to the tour of #${n}` : `Writing the tour of #${n}`
+  const res = await runJourneySkill(job, title, ready, { prompt })
   try {
     if (res.cancelled) return { kind: 'cancelled' }
     if (res.error) return { kind: 'failed', why: res.error.split('\n')[0].slice(0, 160) }
-    return await keepStaged(ready, change, output, job.model)
+    return await keepStaged(ready, change, output, job.model, keep)
   } finally {
     ready.staging.cleanup()
   }
 }
 
 /** The staged tour, stamped with the model, checked, then saved with its `pr` at `output`. */
-async function keepStaged(r: JourneyRunReady, change: PrChange, output: string, model: string): Promise<WriteOutcome> {
+async function keepStaged(r: JourneyRunReady, change: PrChange, output: string, model: string, keep: Record<string, unknown>): Promise<WriteOutcome> {
   const staged = path.join(r.staging.dir, `${TOUR_SLUG}.json`)
   let tour: Record<string, unknown>
   try { tour = JSON.parse(await fs.promises.readFile(staged, 'utf8')) } catch { return { kind: 'failed', why: 'Claude wrote no tour' } }
@@ -52,6 +57,6 @@ async function keepStaged(r: JourneyRunReady, change: PrChange, output: string, 
   const steps = Array.isArray(tour.steps) ? tour.steps.length : 0
   const count = stepCountProblem(steps, change.steps)
   if (count) return { kind: 'failed', why: count }
-  await savePersonalTour(output, withPr({ ...tour, model, createdAt: new Date().toISOString() }, change.ref))
+  await savePersonalTour(output, withPr({ ...tour, ...keep, model, createdAt: new Date().toISOString() }, change.ref))
   return { kind: 'written' }
 }

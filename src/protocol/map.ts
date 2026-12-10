@@ -116,8 +116,9 @@ export interface CheckInfo {
 /** What a pull request tour's line does: Refresh (any tour; a shared one is copied first), Write my own, the other tour
  *  (yours, the author's), Add this tour to the pull request; `back`: the header's crumb (over the tour: the pull
  *  request's page; over another journey: back to the tour); `missed`: the diff since the tour's commit; `uncovered`: the
- *  diff of the changed files no step covers; `openFile`: the author's tour that can't be read. */
-export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update' | 'openFile'
+ *  diff of the first change no step covers; `openFile`: the author's tour that can't be read; `addSteps`: the agent adds
+ *  steps for the commits the tour is behind. */
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update' | 'openFile' | 'addSteps'
 
 /** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Tour by Ann
  *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
@@ -132,8 +133,11 @@ export interface PrTourInfo {
     behind?: string
     /** What the tour misses can be shown (`missed`: the diff from its commit to the head). */
     missed?: boolean
-    /** Show Refresh (a flag: the label is the page's). */
+    /** Show Refresh (a flag: the label is the page's): steps lost their lines, or the tour's commit was rewritten. */
     refresh?: boolean
+    /** The tour is behind: "Add steps for the new changes · about 1 min" (`adding` while the agent runs). Behind stays
+     *  until they are added (a Refresh only re-anchors the steps). */
+    addSteps?: { estimate: string; adding?: boolean }
     /** Show Write my own (a flag: the label is the page's). */
     own?: boolean
     /** The other tour of the pull request: both the button's label ("Your tour", "Author's tour") and whether it is
@@ -141,8 +145,8 @@ export interface PrTourInfo {
     other?: string
     /** The steps on lines the pull request changed (the others show context). */
     changed?: number[]
-    /** The changed files no step covers ("Not in the tour: a.js, b.js"; after a Refresh "… new changes in a.js"): Show
-     *  opens their diff. */
+    /** The changes no step covers ("Not in the tour: a.js line 12 and b.js line 3"; after a Refresh "… new changes at
+     *  a.js line 3"): Show opens the first one's diff at its line. */
     notCovered?: string
     /** The author's tour is there but needs a newer Code Journeys (beside your own): said, with Update. */
     newer?: boolean

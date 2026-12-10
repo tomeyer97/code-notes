@@ -139,7 +139,7 @@ export class PrPage {
     const folder = this.ctx.folder, change = this.change
     if (!folder || !change || this.offer?.state?.kind === 'writing' || !(await this.forkOk())) return undefined
     this.setState({ kind: 'writing' })
-    const out = await writePrTour(folder, change, this.ctx.personalFile, this.skill())
+    const out = await writePrTour(folder, change, this.ctx.personalFile, this.skillFolder())
     if (out.kind === 'failed') return out.why
     if (out.kind !== 'written') {
       this.setState(undefined)
@@ -157,7 +157,7 @@ export class PrPage {
   }
 
   /** The code-journey skill's folder to name in a copied prompt: the one Claude Code would use, else the extension's. */
-  private skill(): string {
+  skillFolder(): string {
     const folder = this.ctx.folder
     return (folder && journeySkill(folder)) ?? path.join(this.ctx.ports.skills, 'code-journey')
   }
@@ -167,7 +167,7 @@ export class PrPage {
   async copy(): Promise<string | undefined> {
     if (!this.change) return undefined
     const output = this.ctx.personalFile
-    await vscode.env.clipboard.writeText(copyPrompt({ ...this.change, output, skill: this.skill() }))
+    await vscode.env.clipboard.writeText(copyPrompt({ ...this.change, output, skill: this.skillFolder(), cwd: this.ctx.worktree }))
     this.setState({ kind: 'copied', path: output })
     return output
   }
