@@ -1,10 +1,12 @@
 // What the comment is about, read from the workflow's environment: the event file GitHub writes, the repository, the
-// token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs. The event is a
-// pull request's (opened, reopened, ready for review), or a push that changed a shared tour: then the pull request is
-// the open one of the pushed branch, which the caller looks up (main.ts, pullOfPush) and passes to contextFromPull.
+// token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs (ACTION_VARS, the
+// one list of them: the CLI's help prints it). The event is a pull request's (opened, reopened, ready for review), or a
+// push that changed a shared tour: then the pull request is the open one of the pushed branch (resolveContext looks it
+// up through the pulls API).
 import fs from 'node:fs'
 import { isCommitSha, OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
 import { releaseTag } from '../../src/core/prTourRecipe'
+import { github, type Github } from './api'
 
 /** The pull request and where to reach GitHub: everything the comment needs. */
 export interface PrContext {
@@ -52,6 +54,14 @@ export const JOURNEYS_VAR = 'PR_TOUR_JOURNEYS_FOLDER'
 export const ACTION_REF_VAR = 'PR_TOUR_ACTION_REF'
 /** The variable the action sets from its `open-page` input; empty means Code Journeys' own page. */
 export const OPEN_PAGE_VAR = 'PR_TOUR_OPEN_PAGE'
+
+/** The variables action/action.yml sets for the CLI, what each is and its default (for `version`): read here, listed
+ *  in the CLI's help, and test/prTourRecipe.test.ts checks action.yml sets exactly these. */
+export const actionVars = (version: string): { name: string; what: string; fallback: string }[] => [
+  { name: JOURNEYS_VAR, what: 'the journeys folder', fallback: DEFAULT_JOURNEYS_FOLDER },
+  { name: ACTION_REF_VAR, what: 'the badge\'s ref', fallback: releaseTag(version) },
+  { name: OPEN_PAGE_VAR, what: 'the https page the badge links to', fallback: OPEN_PAGE },
+]
 
 /** A git ref as a URL path: a tag, a branch (with slashes) or a commit; nothing that leaves the path. */
 const REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/
@@ -145,3 +155,31 @@ function webOf(server: string | undefined): { host: string; origin: string } | u
 }
 
 const fail = (why: string): Resolved => ({ kind: 'error', why })
+
+// ---------- a push: its branch's open pull request ----------
+
+/**
+ * The pull request this run is about: the event's; on a push that changed a shared tour, the pushed branch's open pull
+ * request (`no-pull`: it has none). Throws an ApiError when GitHub refuses the lookup.
+ */
+export async function resolveContext(env: NodeJS.ProcessEnv, version: string): Promise<Resolved | { kind: 'no-pull'; branch: string }> {
+  const read = readContext(env, version)
+  if (read.kind !== 'push') return read
+  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch)
+  return pull ? contextFromPull(read.base, pull) : { kind: 'no-pull', branch: read.branch }
+}
+
+/** A pull request as the pulls API lists it: the fields pullOfPush reads. */
+interface ListedPull { head?: { ref?: string; repo?: { full_name?: string } | null } }
+
+/** The pull request's head is `branch` of `repo` itself (a fork's branch of the same name is someone else's). */
+const isBranchOf = (repo: string, branch: string) => (p: ListedPull | null | undefined) =>
+  p?.head?.ref === branch && p?.head?.repo?.full_name === repo
+
+/** The open pull request whose head is `branch` of `repo` itself (a fork's branch is not pushed here), if any. */
+async function pullOfPush(gh: Github, repo: string, branch: string): Promise<ListedPull | undefined> {
+  const owner = repo.split('/')[0]
+  const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, per_page: '10' })
+  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`)
+  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : undefined
+}

@@ -201,7 +201,7 @@ test('journeys-folder: another folder is read; one outside the repository is ref
 
 test('an API error: exit 2 with one line naming the call; the comment is left as it was', async () => {
   for (const refuse of ['POST /repos/o/shop/issues/5/comments', 'GET /repos/o/shop/pulls/5/files', 'GET /repos/o/shop/contents/journeys']) {
-    await withApi({ refuse }, async (api) => {
+    await withApi({ refuse, prFiles: PR_FILES }, async (api) => {
       const r = await runComment(cli, prEnv(api.url))
       assert.equal(r.code, 2, refuse)
       assert.equal(r.lines.length, 1)
@@ -228,4 +228,11 @@ test('outside a pull request workflow: exit 2 with the reason', async () => {
   for (const [e, why] of cases) assert.deepEqual(await runComment(cli, e), { code: 2, lines: [`✗ PR tour: ${why}`] })
   assert.equal((await cli.main(['nonsense'], env, () => {})), 2)
   assert.equal((await cli.main(['help'], env, () => {})), 0)
+})
+
+test('a small change reads no journeys: it names none', async () => {
+  await withApi({ prFiles: SMALL_FILES, trees: { [BASE]: JOURNEYS } }, async (api) => {
+    await runComment(cli, prEnv(api.url))
+    assert.ok(!api.calls.some((c) => c.path.includes('/contents/journeys')), 'no call for the base\'s journeys')
+  })
 })

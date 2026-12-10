@@ -14,9 +14,9 @@ inputs:
     required: false
     default: ''
   open-page:
-    description: The https page the badge opens (it reads the pull request from the link's fragment and opens VS Code). Host your own copy of docs/open/ to use it instead.
+    description: The https page the badge opens (it reads the pull request from the link's fragment and opens VS Code). Empty means Code Journeys' own page. Host your own copy of docs/open/ to use it instead.
     required: false
-    default: https://tomeyer97.github.io/code-notes/open/
+    default: ''
 runs:
   using: composite
   steps:

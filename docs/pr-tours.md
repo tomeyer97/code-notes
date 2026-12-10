@@ -89,8 +89,8 @@ documentation.
 The action (`action/action.yml`, a composite action) runs `cli/pr-tour.mjs comment` of the same ref with the runner's
 Node. Inputs: `token` (default the workflow's token, posting as `github-actions`; a GitHub App's token, e.g. from
 `actions/create-github-app-token`, posts as that App), `journeys-folder` (default `journeys`, the default of
-`codeNotes.journeys.folder`) and `open-page` (default `https://tomeyer97.github.io/code-notes/open/`; a company's own
-copy of `docs/open/`, https only, refused otherwise). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one
+`codeNotes.journeys.folder`) and `open-page` (empty by default: Code Journeys' own page,
+`https://tomeyer97.github.io/code-notes/open/`; a company's own copy of `docs/open/`, https only, refused otherwise). `cli/pr-tour.mjs` is built from `cli/pr-tour/*.ts` into one
 file with no dependencies (Node 18 or later), like `cli/understanding.mjs`, and committed. A release tag must hold `action/action.yml`,
 `cli/pr-tour.mjs` and `action/tour-badge.svg` (test/prTourRecipe.test.ts, run by CI on the tag).
 

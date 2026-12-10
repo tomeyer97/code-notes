@@ -715,6 +715,11 @@ var DEFAULT_JOURNEYS_FOLDER = "journeys";
 var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
 var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
 var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
+var actionVars = (version) => [
+  { name: JOURNEYS_VAR, what: "the journeys folder", fallback: DEFAULT_JOURNEYS_FOLDER },
+  { name: ACTION_REF_VAR, what: "the badge's ref", fallback: releaseTag(version) },
+  { name: OPEN_PAGE_VAR, what: "the https page the badge links to", fallback: OPEN_PAGE }
+];
 var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
 function isFolderInside(folder) {
   return folder.split("/").every((part) => /^[\w.-]+$/.test(part) && part !== "." && part !== "..");
@@ -788,6 +793,19 @@ function webOf(server) {
   }
 }
 var fail = (why) => ({ kind: "error", why });
+async function resolveContext(env, version) {
+  const read = readContext(env, version);
+  if (read.kind !== "push") return read;
+  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch);
+  return pull ? contextFromPull(read.base, pull) : { kind: "no-pull", branch: read.branch };
+}
+var isBranchOf = (repo, branch) => (p) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo;
+async function pullOfPush(gh, repo, branch) {
+  const owner = repo.split("/")[0];
+  const query = new URLSearchParams({ state: "open", head: `${owner}:${branch}`, per_page: "10" });
+  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`);
+  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : void 0;
+}
 
 // cli/pr-tour/journeys.ts
 var MAX_JOURNEYS = 50;
@@ -842,6 +860,7 @@ var VERSION = true ? "0.27.0" : "0.0.0";
 
 // cli/pr-tour/main.ts
 var EXIT = { ok: 0, failed: 2 };
+var varsText = () => actionVars(VERSION).map((v) => `${v.name} (${v.what}; default: ${v.fallback})`).join(",\n");
 var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Journeys,
 docs/pr-tours.md)
 
@@ -849,26 +868,17 @@ docs/pr-tours.md)
              the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
-PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
-PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
+and what the action sets:
+${varsText()}.
 Exit 0: done; 2: the comment couldn't be updated (one line says why).`;
 async function main(argv, env, print) {
   const [cmd] = argv;
-  if (cmd === "comment") return comment(env, print);
+  if (cmd === "comment") return comment(env, print).catch((e) => refused2(e, print));
   print(HELP);
   return cmd === void 0 || cmd === "help" ? EXIT.ok : EXIT.failed;
 }
 async function comment(env, print) {
-  const refused2 = (e) => onApiError(e, (err) => {
-    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(err.message)}`);
-    return EXIT.failed;
-  });
-  let r;
-  try {
-    r = await resolveContext(env);
-  } catch (e) {
-    return refused2(e);
-  }
+  const r = await resolveContext(env, VERSION);
   if (r.kind === "no-pull") {
     print(`PR tour: no open pull request from ${r.branch}; nothing to update.`);
     return EXIT.ok;
@@ -878,34 +888,20 @@ async function comment(env, print) {
     return EXIT.failed;
   }
   const gh = github(r.ctx.api, r.ctx.token);
-  try {
-    const body = commentBody(await partsFor(gh, r.ctx));
-    print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
-  } catch (e) {
-    return refused2(e);
-  }
+  const body = commentBody(await partsFor(gh, r.ctx));
+  print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
   return EXIT.ok;
 }
-function onApiError(e, handle) {
+function refused2(e, print) {
   if (!(e instanceof ApiError)) throw e;
-  return handle(e);
-}
-async function resolveContext(env) {
-  const read = readContext(env, VERSION);
-  if (read.kind !== "push") return read;
-  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch);
-  return pull ? contextFromPull(read.base, pull) : { kind: "no-pull", branch: read.branch };
-}
-var isBranchOf = (repo, branch) => (p) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo;
-async function pullOfPush(gh, repo, branch) {
-  const owner = repo.split("/")[0];
-  const query = new URLSearchParams({ state: "open", head: `${owner}:${branch}`, per_page: "10" });
-  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`);
-  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : void 0;
+  print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`);
+  return EXIT.failed;
 }
 var oneLine = (s) => s.replace(/\s+/g, " ").trim();
 async function partsFor(gh, ctx) {
-  const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)]);
+  const changed = pullChanges(gh, ctx);
+  const picks = changed.then(async (c) => c.size.small ? [] : rankJourneys(await baseJourneys(gh, ctx), c.files, c.total));
+  const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), changed, picks]);
   return {
     link: {
       repo: ctx.repo,
@@ -917,7 +913,7 @@ async function partsFor(gh, ctx) {
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files, changes.total),
+    journeys,
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha
