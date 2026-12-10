@@ -1,10 +1,10 @@
 // What a pull request changes, from its files API (nothing is checked out): the lines it changes on the base side
 // (journeys are read from the base branch, so their steps' lines are the base's), each weighted by how many changed
 // lines sit there, how many lines it changes in all (new files too), and the change's size (src/core/prSize.ts: a small
-// change gets a one-line comment). Code Journeys' own files (a shared tour, the check file) count for neither.
+// change gets a one-line comment). Code Journeys' own files (src/core/ownFiles.ts: a shared tour, the check file) count for neither.
 import { hunksOf, type LineRange } from '../../src/core/prDiffMap'
+import { isOwnFile } from '../../src/core/ownFiles'
 import { changeSize, type ChangeSize } from '../../src/core/prSize'
-import { own } from '../understanding/changeFiles'
 import type { Github } from './api'
 import type { PrContext } from './env'
 
@@ -36,15 +36,21 @@ export async function pullChanges(gh: Github, ctx: PrContext): Promise<PullChang
 
 /** The changed base files (added files have no base lines; a file without a patch is too big), the total and the size. */
 export function changesOf(all: PullFile[]): PullChanges {
-  const pull = all.filter((f) => !own(f.filename))
+  const pull = all.filter((f) => !isOwnFile(f.filename))
   const files: FileChange[] = []
   for (const f of pull) {
-    if (f.status === 'added' || typeof f.patch !== 'string') continue
-    const weights = changedWeights(f.patch)
+    const patch = f.patch
+    const tooBig = typeof patch !== 'string'
+    if (f.status === 'added' || tooBig) continue
+    const weights = changedWeights(patch)
     if (!weights.size) continue
-    files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights })
+    files.push({ file: f.previous_filename ?? f.filename, spans: spansOf(weights), weights })
   }
-  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }))
+  const sizes = pull.map((f) => ({
+    path: f.filename,
+    added: Number(f.additions) || 0,
+    removed: Number(f.deletions) || 0,
+  }))
   const size = changeSize(sizes)
   const total = sizes.reduce((n, f) => n + f.added + f.removed, 0)
   return { files, total, size }
@@ -54,9 +60,7 @@ export function changesOf(all: PullFile[]): PullChanges {
  * The base lines a unified diff's patch changes: each removed line, and for added lines the base line just above
  * them (the code they were added into).
  */
-export function changedLines(patch: string): LineRange[] {
-  return toRanges(sortedLines(changedWeights(patch)))
-}
+export const changedLines = (patch: string): LineRange[] => spansOf(changedWeights(patch))
 
 /** The base lines a patch changes (as changedLines), each with how many changed lines sit there. */
 export function changedWeights(patch: string): Map<number, number> {
@@ -74,7 +78,8 @@ export function changedWeights(patch: string): Map<number, number> {
   return weights
 }
 
-const sortedLines = (weights: Map<number, number>) => [...weights.keys()].sort((a, b) => a - b)
+/** The weighted lines as runs of consecutive lines. */
+const spansOf = (weights: Map<number, number>) => toRanges([...weights.keys()].sort((a, b) => a - b))
 
 /** Sorted line numbers as runs of consecutive lines. */
 function toRanges(sorted: number[]): LineRange[] {

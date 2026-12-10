@@ -645,23 +645,26 @@ function changeSize(files) {
   return { codeLines, docsOnly, small: docsOnly || codeLines < TINY_CODE_LINES };
 }
 
-// cli/understanding/changeFiles.ts
-var own = isOwnFile;
-
 // cli/pr-tour/changes.ts
 async function pullChanges(gh, ctx) {
   return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`));
 }
 function changesOf(all) {
-  const pull = all.filter((f) => !own(f.filename));
+  const pull = all.filter((f) => !isOwnFile(f.filename));
   const files = [];
   for (const f of pull) {
-    if (f.status === "added" || typeof f.patch !== "string") continue;
-    const weights = changedWeights(f.patch);
+    const patch = f.patch;
+    const tooBig = typeof patch !== "string";
+    if (f.status === "added" || tooBig) continue;
+    const weights = changedWeights(patch);
     if (!weights.size) continue;
-    files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights });
+    files.push({ file: f.previous_filename ?? f.filename, spans: spansOf(weights), weights });
   }
-  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
+  const sizes = pull.map((f) => ({
+    path: f.filename,
+    added: Number(f.additions) || 0,
+    removed: Number(f.deletions) || 0
+  }));
   const size = changeSize(sizes);
   const total = sizes.reduce((n, f) => n + f.added + f.removed, 0);
   return { files, total, size };
@@ -679,7 +682,7 @@ function changedWeights(patch) {
   }
   return weights;
 }
-var sortedLines = (weights) => [...weights.keys()].sort((a, b) => a - b);
+var spansOf = (weights) => toRanges([...weights.keys()].sort((a, b) => a - b));
 function toRanges(sorted) {
   const ranges = [];
   for (const n of sorted) {
@@ -837,22 +840,25 @@ function rankJourneys(journeys, changes, total = baseTotal(changes), max = MAX_P
     return { title: journey.title, step: step + 1, file, range: { start, end } };
   });
 }
+function linesByFile(changes) {
+  const out = /* @__PURE__ */ new Map();
+  for (const c of changes) out.set(c.file, [...out.get(c.file) ?? [], ...c.weights]);
+  return out;
+}
 function coverage(journey, changes) {
-  const covered = /* @__PURE__ */ new Map();
+  const byFile = linesByFile(changes);
+  const distinct = /* @__PURE__ */ new Map();
   let best = { step: 0, lines: 0 };
   for (const [step, place] of journey.steps.entries()) {
-    let here = 0;
-    for (const change of changes) {
-      if (change.file !== place.file) continue;
-      for (const [line2, weight] of change.weights) {
-        if (line2 < place.start || line2 > place.end) continue;
-        here += weight;
-        covered.set(`${place.file}:${line2}`, weight);
-      }
+    let perStep = 0;
+    for (const [line2, weight] of byFile.get(place.file) ?? []) {
+      if (line2 < place.start || line2 > place.end) continue;
+      perStep += weight;
+      distinct.set(`${place.file}:${line2}`, weight);
     }
-    if (here > best.lines) best = { step, lines: here };
+    if (perStep > best.lines) best = { step, lines: perStep };
   }
-  return { lines: sum(covered.values()), step: best.step };
+  return { lines: sum(distinct.values()), step: best.step };
 }
 
 // cli/pr-tour/version.ts

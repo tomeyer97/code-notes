@@ -1,5 +1,7 @@
 // The repository's journeys that walk the changed code: the base branch's journeys folder (read through the contents
 // API), the ones whose steps cover a clear share of the pull request's changed lines, ranked by how many they cover.
+// The PR comment's alone: VS Code's PR page marks steps on changed lines (src/core/prDiffMap.ts) but names no journeys
+// to start with, so there is nothing for it to disagree with.
 import { parseJourney, type Journey } from '../../src/core/format/journeyModel'
 import type { LineRange, StepPlace } from '../../src/core/prDiffMap'
 import { contentsPath, type Github } from './api'
@@ -60,7 +62,12 @@ const baseTotal = (changes: FileChange[]) => sum(changes.map((change) => sum(cha
  * at its step covering the most of them; a journey covering fewer than MIN_SHARE of `total` (all the changed lines,
  * added files' too; default: the base files' alone) and fewer than MIN_LINES is not named.
  */
-export function rankJourneys(journeys: JourneySteps[], changes: FileChange[], total = baseTotal(changes), max = MAX_PICKS): JourneyPick[] {
+export function rankJourneys(
+  journeys: JourneySteps[],
+  changes: FileChange[],
+  total = baseTotal(changes),
+  max = MAX_PICKS,
+): JourneyPick[] {
   const enough = Math.min(MIN_LINES, total * MIN_SHARE)
   return journeys
     .map((journey, order) => ({ journey, order, ...coverage(journey, changes) }))
@@ -73,21 +80,27 @@ export function rankJourneys(journeys: JourneySteps[], changes: FileChange[], to
     })
 }
 
+/** The changed lines and their weights, by file. */
+function linesByFile(changes: FileChange[]): Map<string, [number, number][]> {
+  const out = new Map<string, [number, number][]>()
+  for (const c of changes) out.set(c.file, [...(out.get(c.file) ?? []), ...c.weights])
+  return out
+}
+
 /** How many changed lines a journey's steps cover (each line once), and its step covering the most (0-based). */
 export function coverage(journey: JourneySteps, changes: FileChange[]): { lines: number; step: number } {
-  const covered = new Map<string, number>()
+  const byFile = linesByFile(changes)
+  /** Every changed line a step covers, across steps (a line two steps cover counts once): file:line -> weight. */
+  const distinct = new Map<string, number>()
   let best = { step: 0, lines: 0 }
   for (const [step, place] of journey.steps.entries()) {
-    let here = 0
-    for (const change of changes) {
-      if (change.file !== place.file) continue
-      for (const [line, weight] of change.weights) {
-        if (line < place.start || line > place.end) continue
-        here += weight
-        covered.set(`${place.file}:${line}`, weight)
-      }
+    let perStep = 0
+    for (const [line, weight] of byFile.get(place.file) ?? []) {
+      if (line < place.start || line > place.end) continue
+      perStep += weight
+      distinct.set(`${place.file}:${line}`, weight)
     }
-    if (here > best.lines) best = { step, lines: here }
+    if (perStep > best.lines) best = { step, lines: perStep }
   }
-  return { lines: sum(covered.values()), step: best.step }
+  return { lines: sum(distinct.values()), step: best.step }
 }
