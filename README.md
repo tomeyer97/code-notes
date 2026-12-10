@@ -4,7 +4,7 @@ Three things for understanding code you did not write, in VS Code:
 
 - **Notes**: leave a question or a remark on any lines of code. Your coding agent answers in the thread; replies show
   up as unread.
-- **Code Journeys**: an answer to "how does X work?" as a small map of the parts involved and a storyline of steps
+- **Journeys**: an answer to "how does X work?" as a small map of the parts involved and a storyline of steps
   through the real code. You walk it step by step; a step can play as a short animation.
 - **Understanding check**: before you merge a change (yours, or your agent's), answer a few short questions about
   it next to the code. A merge request check makes sure it was done.
@@ -22,7 +22,7 @@ Three things for understanding code you did not write, in VS Code:
 - **Notes follow the code.** If the lines move, the note moves with them. If they change or disappear, the note is
   marked stale where the code is now, with **Keep here** and **Move**.
 
-## Code Journeys
+## Journeys
 
 A journey is one JSON file in your repository (`journeys/` by default), reviewed in pull requests like code. Open one
 from the **Journeys** view in the Code Journeys sidebar, or run **Ask a Question About the Code…** and have Claude Code
