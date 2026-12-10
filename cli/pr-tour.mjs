@@ -865,7 +865,5 @@ export {
   EXIT,
   MARKER,
   VERSION,
-  actionRef,
-  badgeUrl,
   main
 };

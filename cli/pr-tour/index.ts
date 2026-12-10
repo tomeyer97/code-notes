@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { main } from './main'
 
 export { main, EXIT } from './main'
-export { actionRef } from './env'
-export { badgeUrl, MARKER } from './body'
+export { MARKER } from './body'
 export { VERSION } from './version'
 
 /** This file is the command being run (by real path: a symlink to it counts), not a module someone imported. */
