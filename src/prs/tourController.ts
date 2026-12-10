@@ -311,8 +311,12 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private async refreshOwn(lj: LoadedJourney, head: string): Promise<void> {
     const shown = this.shown
     if (!shown) return
+    const copyOf = shown.copy ? shown.tour.copyOf : undefined
     if (lj.at.some((a) => a.stale) && !(await refreshJourney(lj.key))) return
-    const raw = await readJsonFile(lj.uri.fsPath)
+    const read = await readJsonFile(lj.uri.fsPath)
+    // A copy of the author's tour keeps saying which tour it is of, whatever the rewrite kept.
+    const raw = read && typeof read === 'object' && copyOf ? { ...read, copyOf } : read
+    if (copyOf && raw && typeof raw === 'object' && (read as Record<string, unknown>).copyOf !== copyOf) await savePersonalTour(lj.uri.fsPath, raw as Record<string, unknown>)
     if (!raw || typeof raw !== 'object' || !shown.pr) return
     const r = await refreshed({ wt: this.worktree, lj: this.loaded ?? lj, written: shown.pr.head, head })
     if (r.notCovered) {

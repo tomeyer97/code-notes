@@ -270,7 +270,7 @@ export class PanelLayout {
 
   private watchForRoom(): void {
     if (!this.d.reopen || this.roomWatch) return
-    this.roomWatch = setInterval(() => { void this.roomBack() }, ROOM_POLL_MS)
+    this.roomWatch = setInterval(() => { this.roomBack().catch((e) => this.d.log.warn(`layout: ${e}`)) }, ROOM_POLL_MS)
     this.roomWatch.unref?.()
   }
 
