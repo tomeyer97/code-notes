@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { Check } from '../cli/understanding/types'
-import { GENERATED_LINE, planText, pushRefusal, refusalText, SHARE_COMMIT, sharedText, shareTarget, shareTour, withGeneratedLine } from '../src/prs/shareTour'
+import { GENERATED_LINE, planText, pushRefusal, refusalText, SHARE_COMMIT, shareFailureText, sharedText, shareTarget, shareTour, withGeneratedLine } from '../src/prs/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'
@@ -109,6 +109,8 @@ test('push refusals in words', () => {
   assert.equal(pushRefusal('remote: error: GH006: Protected branch update failed'), 'denied')
   assert.equal(pushRefusal('fatal: could not read Username for \'https://github.com\': terminal prompts disabled'), 'denied')
   assert.equal(pushRefusal('fatal: unable to access: Could not resolve host'), 'other')
+  assert.equal(shareFailureText({ ok: false, step: 'commit', detail: 'error: one\nerror: two' }, 'feat'), 'Couldn\'t commit the tour: error: one')
+  assert.equal(shareFailureText({ ok: false, step: 'push', refusal: 'behind', detail: '' }, 'feat'), refusalText('behind', 'feat'))
   assert.match(refusalText('behind', BRANCH), /^feat\/refunds has commits this worktree hasn't/)
   assert.match(refusalText('denied', BRANCH), /^You can't push to feat\/refunds/)
 })
