@@ -9,7 +9,7 @@
 // vscode here (unit-tested).
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
-import { journeyProblem, readPrTour, sharedTourPath, type PrRef } from '../core/prTour'
+import { readPrTour, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
 import { readJson } from '../platform/jsonFile'
 
 export type TourSource = 'check' | 'shared' | 'personal'
@@ -42,20 +42,23 @@ export interface LookupInput {
 type Seen = FoundTour | Omit<PassedOver, 'source'> | undefined
 type Place = { source: TourSource; at: (i: LookupInput) => Promise<Seen> }
 
-/** A problem with a tour file, classified. */
-const problem = (file: string, why: string, line?: number): Omit<PassedOver, 'source'> =>
-  ({ file, why, kind: /newer than this extension/.test(why) ? 'newer' : 'broken', ...(line ? { line } : {}) })
+/** A tour file passed over: `p` says why, and whether a newer Code Notes would read it. */
+const problem = (file: string, p: TourProblem, line?: number): Omit<PassedOver, 'source'> =>
+  ({ file, why: p.why, kind: p.kind, ...(line ? { line } : {}) })
+
+/** A file that isn't JSON. */
+const notJson = (r: { why: string }): TourProblem => ({ kind: 'broken', why: r.why })
 
 const inCheckFile: Place['at'] = async (i) => {
   if (!i.branch) return undefined
   const file = path.join(i.worktree, fileFor(i.branch))
   const r = await readJson(file)
   if (!r) return undefined
-  if ('why' in r) return problem(file, r.why, r.line)
+  if (!r.ok) return problem(file, notJson(r), r.line)
   const journey = (r.json as { journey?: unknown } | null)?.journey
   if (journey === undefined || journey === null) return undefined
-  const why = journeyProblem(journey)
-  return why ? problem(file, why) : { source: 'check', file, tour: journey as Record<string, unknown> }
+  const p = tourProblem(journey)
+  return p ? problem(file, p) : { source: 'check', file, tour: journey as Record<string, unknown> }
 }
 
 /** A tour file of the pull request's own: shared on the branch, or personal. Either must be of this pull request. */
@@ -64,9 +67,9 @@ const tourFile = (source: 'shared' | 'personal', at: (i: LookupInput) => string 
   if (!file) return undefined
   const read = await readJson(file)
   if (!read) return undefined
-  if ('why' in read) return problem(file, read.why, read.line)
+  if (!read.ok) return problem(file, notJson(read), read.line)
   const t = readPrTour(read.json)
-  if (!t.ok) return problem(file, t.why)
+  if (!t.ok) return problem(file, t)
   if (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number) {
     return { file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: 'other' }
   }

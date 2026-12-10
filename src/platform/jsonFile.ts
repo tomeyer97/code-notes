@@ -15,7 +15,7 @@ export function jsonErrorLine(text: string, e: unknown): number | undefined {
 }
 
 /** A JSON file read: its value, or why it is not JSON (and the line, when the parser says). */
-export type JsonRead = { json: unknown } | { why: string; line?: number; error: unknown }
+export type JsonRead = { ok: true; json: unknown } | { ok: false; why: string; line?: number; error: unknown }
 
 /** The JSON in `file`: undefined when there is no such file (or it can't be read: `unreadable` hears why); else its
  *  value, or why it is not JSON. */
@@ -25,9 +25,9 @@ export async function readJson(file: string, unreadable?: (e: unknown) => void):
     unreadable?.(e)
     return undefined
   }
-  try { return { json: JSON.parse(text) } } catch (e) {
+  try { return { ok: true, json: JSON.parse(text) } } catch (e) {
     const line = jsonErrorLine(text, e)
-    return { why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}), error: e }
+    return { ok: false, why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}), error: e }
   }
 }
 
@@ -35,14 +35,14 @@ export async function readJson(file: string, unreadable?: (e: unknown) => void):
 export async function readJsonFile(file: string): Promise<unknown> {
   const what = { what: `read ${file}` }
   const r = await readJson(file, (e) => { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') report(e, what) })
-  if (r && 'why' in r) report(r.error, what)
-  return r && 'json' in r ? r.json : undefined
+  if (r && !r.ok) report(r.error, what)
+  return r?.ok ? r.json : undefined
 }
 
 /** The file's JSON as the extension wrote it (its own small files); undefined when it is missing or not JSON. */
 export async function readOwnJson<T>(file: string): Promise<T | undefined> {
   const r = await readJson(file)
-  return r && 'json' in r ? (r.json as T) : undefined
+  return r?.ok ? (r.json as T) : undefined
 }
 
 /** `v` as JSON with two spaces, through a temporary file renamed over `file` (its folder made). */
