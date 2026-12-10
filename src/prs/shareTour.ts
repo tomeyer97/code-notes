@@ -62,10 +62,29 @@ export function withGeneratedLine(attrs: string): string | undefined {
 /** Why a push was refused, as the person can act on it. */
 export type PushRefusal = 'behind' | 'denied' | 'other'
 
+/** git push's words when the branch has commits the push hasn't. */
+const BEHIND = [
+  /\[rejected\]/i, //            ! [rejected]        HEAD -> feat/x (fetch first)
+  /non-fast-forward/i, //        ! [rejected]        HEAD -> feat/x (non-fast-forward)
+  /fetch first/i, //             ! [rejected]        HEAD -> feat/x (fetch first)
+  /\(stale info\)/i, //          ! [rejected]        HEAD -> feat/x (stale info)
+]
+
+/** git push's (or the server's) words when the person may not push to the branch. */
+const DENIED = [
+  /permission/i, //              remote: Permission to octo/shop.git denied to ann.
+  /denied/i, //                  ERROR: Permission to octo/shop.git denied to deploy key
+  /\b403\b/, //                  The requested URL returned error: 403
+  /not allowed/i, //             remote: error: … You're not allowed to push code to protected branches on this project.
+  /protected branch/i, //        remote: error: GH006: Protected branch update failed for refs/heads/main.
+  /authentication failed/i, //   fatal: Authentication failed for 'https://github.com/octo/shop.git/'
+  /could not read username/i, // fatal: could not read Username for 'https://github.com': terminal prompts disabled
+]
+
 /** git push's error output read as a refusal. */
 export function pushRefusal(err: string): PushRefusal {
-  if (/\[rejected\]|non-fast-forward|fetch first|\(stale info\)/i.test(err)) return 'behind'
-  if (/permission|denied|\b403\b|not allowed|protected branch|authentication failed|could not read username/i.test(err)) return 'denied'
+  if (BEHIND.some((p) => p.test(err))) return 'behind'
+  if (DENIED.some((p) => p.test(err))) return 'denied'
   return 'other'
 }
 
@@ -85,10 +104,24 @@ export interface SharePlan { added: number; collapsed: boolean; branch: string }
 export const planText = (p: SharePlan) =>
   `Adds 1 commit (+${p.added} line${p.added === 1 ? '' : 's'}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
 
+/** A commit or push that failed. */
+export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
+
 export type ShareResult =
   | { ok: true; target: ShareTarget['kind']; file: string; commit: string; where: 'clone' | 'worktree' }
-  | { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
+  | ShareFailure
   | { ok: false; step: 'cancelled' }
+
+/** What the person is told when adding the tour to `branch` failed: the commit's first line of git's words, or the
+ *  push's refusal. */
+export const shareFailureText = (r: ShareFailure, branch: string) =>
+  r.step === 'commit' ? `Couldn't commit the tour: ${r.detail.split('\n')[0]}` : refusalText(r.refusal ?? 'other', branch)
+
+/** The repository's .gitattributes (at `file`) with GENERATED_LINE, for a shared tour when it lacks it; else undefined. */
+function attrsUpdate(file: string, kind: ShareTarget['kind']): string | undefined {
+  if (kind !== 'shared') return undefined
+  return withGeneratedLine(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')
+}
 
 /** The person's own clone of the worktree `wt` when it has `branch` checked out at `head` (else undefined). */
 export async function ownCheckout(wt: string, branch: string, head: string): Promise<string | undefined> {
@@ -114,7 +147,7 @@ export async function shareTour(o: {
   const dir = clone ?? o.wt
   const target = shareTarget(dir, o.branch, o.tour, o.ref, o.now)
   const attrsFile = path.join(dir, '.gitattributes')
-  const attrs = target.kind === 'shared' ? withGeneratedLine(fs.existsSync(attrsFile) ? fs.readFileSync(attrsFile, 'utf8') : '') : undefined
+  const attrs = attrsUpdate(attrsFile, target.kind)
   const plan = { added: target.added + (attrs ? 1 : 0), collapsed: target.kind === 'shared', branch: o.branch }
   if (o.confirm && !(await o.confirm(plan))) return { ok: false, step: 'cancelled' }
   target.write(path.join(dir, target.file))

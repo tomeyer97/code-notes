@@ -4,6 +4,7 @@
 // as a link when the pull request has a tour this Code Notes can't open (it says why, with what to do). No vscode here
 // (unit-tested).
 import { groupChangedFiles } from '../core/changedFiles'
+import { definedOnly } from '../core/objects'
 import { DEFAULT_HOST } from '../core/prLink'
 import { changeSize, type ChangedFile } from '../core/prSize'
 import { writeEstimate } from '../core/prTour'
@@ -58,29 +59,40 @@ function tourNotes(i: PageInput): PrOfferNote[] {
   return notes
 }
 
+/** "Merged into main", "Closed without merging"; undefined while it is open (or GitHub didn't say). */
+function closedLine(i: PageInput): string | undefined {
+  if (i.info?.state === 'merged') return `Merged into ${i.info.base ?? i.base ?? 'the base branch'}`
+  if (i.info?.state === 'closed') return 'Closed without merging'
+  return undefined
+}
+
+/** How the page offers to write a tour: as its main button, as a link (a tour it can't open is there), or not. */
+function writeOffer(offered: boolean, cli: boolean, blocked: boolean): PrOffer['write'] {
+  if (!offered || !cli) return 'none'
+  return blocked ? 'link' : 'main'
+}
+
 /** The page. */
 export function pageOf(i: PageInput): PrOffer {
-  const closed = i.info?.state === 'merged' ? `Merged into ${i.info.base ?? i.base ?? 'the base branch'}`
-    : i.info?.state === 'closed' ? 'Closed without merging' : undefined
+  const closed = closedLine(i)
   const small = !!i.diff && changeSize(i.diff.numstat).small && !i.asked
   const blocked = tourNotes(i)
-  const notes = [
-    ...blocked,
-    ...(i.fork && !closed ? [{ text: 'From a fork: its files may carry instructions aimed at your agent.', warn: true }] : []),
-    ...(small && !closed ? [{ text: smallLine(i.diff!.numstat) }] : []),
-  ]
+  const notes: PrOfferNote[] = [...blocked]
+  if (i.fork && !closed) notes.push({ text: 'From a fork: its files may carry instructions aimed at your agent.', warn: true })
+  if (small && !closed) notes.push({ text: smallLine(i.diff!.numstat) })
   const offer = !closed && !small
-  const write: PrOffer['write'] = !offer || !i.cli ? 'none' : blocked.length ? 'link' : 'main'
+  const write = writeOffer(offer, i.cli, blocked.length > 0)
   const repo = i.host === DEFAULT_HOST ? i.repo : `${i.host}/${i.repo}`
-  return {
+  return definedOnly({
     title: i.info?.title ? `#${i.n} · ${i.info.title}` : `Pull request #${i.n}`,
     sub: [repo, i.branch && i.base ? `${i.branch} → ${i.base}` : i.branch].filter(Boolean).join(' · '),
-    ...(closed ? { closed, remove: true } : {}),
-    ...(i.diff ? { files: groupChangedFiles(i.diff.files) } : {}),
-    ...(notes.length ? { notes } : {}),
+    closed,
+    remove: closed ? true : undefined,
+    files: i.diff ? groupChangedFiles(i.diff.files) : undefined,
+    notes: notes.length ? notes : undefined,
     write,
-    ...(write !== 'none' ? { estimate: writeEstimate(i.steps[1]) } : {}),
+    estimate: write !== 'none' ? writeEstimate(i.steps[1]) : undefined,
     copy: offer,
-    ...(offer && !i.cli ? { why: NO_CLI } : {}),
-  }
+    why: offer && !i.cli ? NO_CLI : undefined,
+  })
 }

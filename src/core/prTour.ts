@@ -1,7 +1,7 @@
 // A pull request's tour (docs/pr-tours.md, "Where the tour comes from"): a journey of the change (journey format v2)
 // plus `"pr": {host, repo, number, head}`, the pull request and the commit it was written for. Where such a tour is
 // kept, how it is read and checked, and the few words and rules about it. No vscode here (unit-tested).
-import { readJourney } from './format/journeyModel'
+import { FORMAT_VERSION, readJourney } from './format/journeyModel'
 import { isCommitSha, shortSha, validLinkValue, validRepo } from './prLink'
 
 /** The pull request a tour is of, and the head commit it was written for. */
@@ -32,26 +32,35 @@ export function readPrRef(v: unknown): PrRef | string {
   return { host: p.host, repo: p.repo, number: p.number as number, head: p.head }
 }
 
-export type PrTourRead = { ok: true; tour: Record<string, unknown>; pr: PrRef } | { ok: false; why: string }
+export type PrTourRead = { ok: true; tour: Record<string, unknown>; pr: PrRef } | ({ ok: false } & TourProblem)
 
 /**
  * A pull request's tour file checked like a check's tour (the journey reader leaves no step out, at least one step)
  * plus its `pr` field.
  */
 export function readPrTour(v: unknown): PrTourRead {
-  const problem = journeyProblem(v)
-  if (problem) return { ok: false, why: problem }
+  const problem = tourProblem(v)
+  if (problem) return { ok: false, ...problem }
   const pr = readPrRef((v as Record<string, unknown>).pr)
-  return typeof pr === 'string' ? { ok: false, why: pr } : { ok: true, tour: v as Record<string, unknown>, pr }
+  return typeof pr === 'string' ? { ok: false, kind: 'broken', why: pr } : { ok: true, tour: v as Record<string, unknown>, pr }
 }
 
+/** Why a tour can't be walked, and of which kind: `newer` (a later format: a newer Code Notes reads it), `broken`. */
+export interface TourProblem { kind: 'newer' | 'broken'; why: string }
+
 /** Why `v` is no tour to walk (a journey the reader refuses, steps it leaves out, no steps), else undefined. */
-export function journeyProblem(v: unknown): string | undefined {
+export function tourProblem(v: unknown): TourProblem | undefined {
   const read = readJourney(v, 'tour')
-  if (!read.ok) return read.why
-  if (read.value.stepsLeftOut.length) return read.value.stepsLeftOut[0]
-  return read.value.journey.steps.length ? undefined : 'the tour has no steps'
+  if (!read.ok) {
+    const version = (v as { version?: unknown } | null)?.version
+    return { kind: typeof version === 'number' && version > FORMAT_VERSION ? 'newer' : 'broken', why: read.why }
+  }
+  if (read.value.stepsLeftOut.length) return { kind: 'broken', why: read.value.stepsLeftOut[0] }
+  return read.value.journey.steps.length ? undefined : { kind: 'broken', why: 'the tour has no steps' }
 }
+
+/** tourProblem's words only. */
+export const journeyProblem = (v: unknown): string | undefined => tourProblem(v)?.why
 
 /** How a tour stands against the worktree's head: N commits behind, or its commit rewritten (a force-push). */
 export interface TourBehind { count: number; rewritten: boolean }

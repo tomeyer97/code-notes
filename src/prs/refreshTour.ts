@@ -1,16 +1,15 @@
 // What a Refresh of a pull request's tour finds in the new commits: the changes since the head it was written for that
 // no step covers. Those are listed, and the tour is not marked current (its new code would silently stay out of it).
+import { baseName, shortList } from '../core/changedFiles'
 import { uncoveredFiles } from '../core/prDiffMap'
 import type { LoadedJourney } from '../journeys/steps'
 import { stepRanges } from './tourBar'
 import { diffHunks } from './tourGit'
 
-/** "Not in the tour: new changes in a.js, b.js", undefined when every change is on a step. */
+/** "Not in the tour: new changes in a.js and b.js", undefined when every change is on a step. */
 export function notCoveredLine(files: readonly string[]): string | undefined {
   if (!files.length) return undefined
-  const names = files.map((f) => f.split('/').pop())
-  const shown = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
-  return `Not in the tour: new changes in ${shown}`
+  return `Not in the tour: new changes in ${shortList(files.map(baseName))}`
 }
 
 /** The new commits (`written`..`head`) against the tour's steps. */

@@ -1,99 +1,112 @@
 // The pull request's page in the journey panel, when no tour is shown (none yet, or "Write my own"): its title and
 // state, the changed files (each opens its diff), and the offer to write a tour when one is worth it (pageModel.ts):
 // Write a tour of this PR (Claude Code, writePrTour.ts; a fork's pull request asks first) or Copy the prompt for any
-// agent, then the page watches for the file. A small change opens its diff at once. Never written on its own.
+// agent. A small change opens its diff at once. Never written on its own. What an action leads to (a tour to open, a
+// file to watch for) is its result, for the controller (tourController.ts) to act on.
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { copyPrompt, type PrChange } from '../core/prTourPrompt'
 import type { PrOffer, PrOfferAction } from '../protocol/map'
 import { agentRunner } from '../platform/agent/runner'
-import { log } from '../platform/host'
-import { fireAndForget, showError } from '../platform/run'
+import { showError } from '../platform/run'
 import { journeySkill } from '../write/claudeRun'
 import { openDiff } from './diffView'
-import { prInfo } from './github'
-import type { PrIntent } from './intent'
 import { pageOf } from './pageModel'
-import type { PrTourPorts } from './prTour'
+import type { PrContext } from './prContext'
 import { removeThisWorktree } from './removeCommand'
-import { keepRecord } from './reviewWindows'
-import { headOf, tourShape, type PrDiff } from './tourGit'
-import type { FoundTour, LookupResult, PassedOver } from './tourLookup'
+import { headOf, tourShape } from './tourGit'
+import type { FoundTour, PassedOver } from './tourLookup'
 import { writePrTour } from './writePrTour'
 
-/** What the page needs of the pull request's tour. */
-export interface PageCtx {
-  intent: PrIntent
-  ports: PrTourPorts
-  wt(): string
-  folder(): vscode.WorkspaceFolder | undefined
-  diff(): Promise<PrDiff | undefined>
-  /** The personal tour's file (where a written or copied tour is saved). */
-  personal(): string
-  lookup(): Promise<LookupResult>
-  /** A tour is there: it opens (false: it can't be walked). */
-  opened(found: FoundTour): Promise<boolean>
-}
+/** The tour's step range when git can't read the change (no base branch): a code change of any size. */
+const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
 
-export class PrPage implements vscode.Disposable {
+/** What a page action leads to: a tour written (undefined: it can't be found to walk), or the copied prompt's file to
+ *  watch for the tour an agent writes. */
+export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | undefined
+
+export class PrPage {
   private offer: PrOffer | undefined
   private change: PrChange | undefined
   private passedOver: readonly PassedOver[] = []
-  /** After Copy the prompt: the watch for the file the agent writes. */
-  private watcher: vscode.Disposable | undefined
 
-  constructor(private readonly c: PageCtx) {}
+  constructor(private readonly ctx: PrContext) {}
 
-  private get n(): number { return this.c.intent.pr }
-  private say(s: string): void { log().info(`pull request #${this.n} of ${this.c.intent.repo}: ${s}`) }
+  private get prNumber(): number { return this.ctx.prNumber }
 
-  /** The page in the panel. `asked`: "Write my own" (the offer even for a small change). */
-  async show(o: { asked?: boolean; passedOver: readonly PassedOver[] }): Promise<void> {
-    const { intent } = this.c
-    const wt = this.c.wt()
+  /** The page, built for the panel. `asked`: "Write my own" (the offer even for a small change). */
+  async build(o: { asked?: boolean; passedOver: readonly PassedOver[] }): Promise<PrOffer> {
+    const { intent } = this.ctx
+    const wt = this.ctx.worktree
     this.passedOver = o.passedOver
-    const diff = await this.c.diff()
-    const ref = { host: intent.host, repo: intent.repo, number: this.n, head: (await headOf(wt)) ?? intent.head }
-    const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: [2, 10] as [number, number] }
+    const diff = await this.ctx.change()
+    const ref = { ...this.ctx.ref, head: (await headOf(wt)) ?? intent.head }
+    const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: UNKNOWN_CHANGE_STEPS }
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
-    const [cli, info] = await Promise.all([agentRunner().cli(), prInfo(ref)])
-    if (info) fireAndForget(keepRecord(this.c.ports.storage, { worktree: wt, ...info }).then(() => undefined), 'pull request: record')
+    const [cli, info] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref)])
     this.offer = pageOf({
-      n: this.n, repo: intent.repo, host: intent.host, branch: intent.branch, base: diff?.base ?? intent.base, info,
-      ...(diff ? { diff } : {}), steps: shape.steps, cli: !!cli && !!this.change, fork: !!intent.fork,
-      passedOver: o.passedOver, rel: (f) => path.relative(wt, f).split(path.sep).join('/'), asked: o.asked,
+      n: this.prNumber,
+      repo: intent.repo,
+      host: intent.host,
+      branch: intent.branch,
+      base: diff?.base ?? intent.base,
+      info,
+      diff,
+      steps: shape.steps,
+      cli: !!cli && !!this.change,
+      fork: !!intent.fork,
+      passedOver: o.passedOver,
+      rel: (f) => path.relative(wt, f).split(path.sep).join('/'),
+      asked: o.asked,
     })
-    this.c.ports.mapPanel.showOffer(this.offer, (a, p) => fireAndForget(this.act(a, p), `pull request: ${a}`, 'toast'))
-    // A small change: the diff is the review; it opens at once.
+    return this.offer
+  }
+
+  /** A small change: the diff is the review; its first file opens at once (not when the person asked for the offer). */
+  async openSmallChange(o: { asked?: boolean }): Promise<void> {
+    const diff = await this.ctx.change()
     const first = diff?.files[0]
-    if (diff && first && !this.offer.copy && !this.offer.closed && !o.asked) await openDiff(wt, diff.from, first, this.n)
+    if (diff && first && this.offer && !this.offer.copy && !this.offer.closed && !o.asked) {
+      await openDiff(this.ctx.worktree, diff.from, first, this.prNumber)
+    }
   }
 
   private setState(state: PrOffer['state']): void {
     if (!this.offer) return
     this.offer = { ...this.offer, state }
-    this.c.ports.mapPanel.updateOffer(this.offer)
+    this.ctx.ports.mapPanel.updateOffer(this.offer)
   }
 
-  private async act(a: PrOfferAction, p?: string): Promise<void> {
-    const wt = this.c.wt()
+  /** A button of the page. */
+  async act(a: PrOfferAction, p?: string): Promise<PageResult | void> {
     switch (a) {
       case 'write': return this.write()
       case 'copy': return this.copy()
-      case 'diff': { const d = await this.c.diff(); if (d && p) await openDiff(wt, d.from, p, this.n); return }
+      case 'diff': return this.openChangedFile(p)
       case 'files': return this.pickFile()
-      case 'remove': return removeThisWorktree(wt, this.c.ports.storage)
-      case 'update': await vscode.commands.executeCommand('extension.open', 'tomeyer97.code-notes'); return
+      case 'remove': return removeThisWorktree(this.ctx.worktree, this.ctx.ports.store)
+      case 'update': return this.openExtensionPage()
       case 'openFile': return this.openBroken()
     }
   }
 
+  /** A changed file's diff. */
+  private async openChangedFile(rel: string | undefined): Promise<void> {
+    const d = await this.ctx.change()
+    if (d && rel) await openDiff(this.ctx.worktree, d.from, rel, this.prNumber)
+  }
+
   /** Every changed file, to pick one and see its diff. */
   private async pickFile(): Promise<void> {
-    const d = await this.c.diff()
+    const d = await this.ctx.change()
     if (!d) return
-    const picked = await vscode.window.showQuickPick(d.files, { title: `Pull request #${this.n}: changed files`, placeHolder: 'Open its diff' })
-    if (picked) await openDiff(this.c.wt(), d.from, picked, this.n)
+    const picked = await vscode.window.showQuickPick(d.files, { title: `Pull request #${this.prNumber}: changed files`, placeHolder: 'Open its diff' })
+    if (picked) await openDiff(this.ctx.worktree, d.from, picked, this.prNumber)
+  }
+
+  /** Update (a tour needs a newer Code Notes): the extension's page. */
+  private async openExtensionPage(): Promise<void> {
+    await vscode.commands.executeCommand('extension.open', this.ctx.ports.extensionId)
   }
 
   /** The tour file that can't be read, at the line it fails on. */
@@ -106,69 +119,54 @@ export class PrPage implements vscode.Disposable {
 
   /** A fork's pull request: its files may carry instructions for the agent that reads them. Asked once per write. */
   private async forkOk(): Promise<boolean> {
-    if (!this.c.intent.fork) return true
+    if (!this.ctx.intent.fork) return true
     const yes = 'Write Anyway'
-    const a = await vscode.window.showWarningMessage(`Pull request #${this.n} is from a fork.`, {
+    const a = await vscode.window.showWarningMessage(`Pull request #${this.prNumber} is from a fork.`, {
       modal: true, detail: 'Its files may carry instructions aimed at your agent, which runs with your access. Read the change first.',
     }, yes)
     return a === yes
   }
 
-  /** Write a tour of this PR: Claude Code writes it (one notification), then it opens; a failure offers Try again. */
-  private async write(): Promise<void> {
-    const folder = this.c.folder(), change = this.change
-    if (!folder || !change || this.offer?.state?.kind === 'writing' || !(await this.forkOk())) return
-    this.setState({ kind: 'writing' })
-    const out = await writePrTour(folder, change, this.c.personal(), this.skill())
-    if (out.kind === 'written') {
-      const r = await this.c.lookup()
-      const mine = r.all.find((t) => t.source === 'personal')
-      if (mine && (await this.c.opened(mine))) return
+  /** Write a tour of this PR: Claude Code writes it (one notification); the tour written is the result. A failure
+   *  offers Try again, as many times as the person asks. */
+  async write(): Promise<PageResult> {
+    for (;;) {
+      const folder = this.ctx.folder, change = this.change
+      if (!folder || !change || this.offer?.state?.kind === 'writing' || !(await this.forkOk())) return undefined
+      this.setState({ kind: 'writing' })
+      const out = await writePrTour(folder, change, this.ctx.personalFile, this.skill())
+      switch (out.kind) {
+        case 'written': return { kind: 'written', tour: await this.ctx.personal() }
+        case 'cancelled':
+        case 'not-started':
+          this.setState(undefined)
+          return undefined
+        case 'failed':
+          if (!(await this.tryAgain(out.why))) return undefined
+      }
     }
-    if (out.kind === 'cancelled' || out.kind === 'not-started') return this.setState(undefined)
-    this.say(`the tour was not written: ${out.kind === 'failed' ? out.why : 'it could not be read'}`)
+  }
+
+  /** The tour was not written (`why`): said, and the page shows it failed; true when the person asks to try again. */
+  async tryAgain(why: string): Promise<boolean> {
+    this.ctx.say(`the tour was not written: ${why}`)
     this.setState({ kind: 'failed' })
-    const again = await showError('Couldn\'t write the tour.', 'Try again')
-    if (again) await this.write()
+    return !!(await showError('Couldn\'t write the tour.', 'Try again'))
   }
 
   /** The code-journey skill's folder to name in a copied prompt: the one Claude Code would use, else the extension's. */
   private skill(): string {
-    const folder = this.c.folder()
-    return (folder && journeySkill(folder)) ?? path.join(this.c.ports.skills, 'code-journey')
+    const folder = this.ctx.folder
+    return (folder && journeySkill(folder)) ?? path.join(this.ctx.ports.skills, 'code-journey')
   }
 
-  /** Copy the prompt: for any agent, naming the change, the skill by its path and where to save the tour; the page
-   *  opens the tour once it is there. */
-  private async copy(): Promise<void> {
-    if (!this.change) return
-    const output = this.c.personal()
+  /** Copy the prompt: for any agent, naming the change, the skill by its path and where to save the tour (the file
+   *  to watch for). */
+  private async copy(): Promise<PageResult> {
+    if (!this.change) return undefined
+    const output = this.ctx.personalFile
     await vscode.env.clipboard.writeText(copyPrompt({ ...this.change, output, skill: this.skill() }))
     this.setState({ kind: 'copied', path: output })
-    this.watch(output)
+    return { kind: 'copied', file: output }
   }
-
-  /** Watches `file`; when a usable tour is there, it opens. */
-  private watch(file: string): void {
-    if (this.watcher) return
-    const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)))
-    const seen = () => fireAndForget(this.openWritten(), 'pull request: the copied prompt\'s tour')
-    this.watcher = vscode.Disposable.from(w, w.onDidCreate(seen), w.onDidChange(seen))
-  }
-
-  /** The agent saved the tour: it opens (one still being written, or broken, waits for the next save). */
-  private async openWritten(): Promise<void> {
-    const r = await this.c.lookup()
-    const mine = r.all.find((t) => t.source === 'personal')
-    if (mine) await this.c.opened(mine)
-    else if (r.passedOver.length) this.say(`not yet a tour: ${r.passedOver.map((p) => p.why).join('; ')}`)
-  }
-
-  /** A tour opened: the page's watch ends. */
-  stop(): void {
-    this.watcher?.dispose()
-    this.watcher = undefined
-  }
-
-  dispose(): void { this.stop() }
 }

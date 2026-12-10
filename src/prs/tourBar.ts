@@ -2,12 +2,13 @@
 // written with what, for which commit, how it stands against the worktree (behind, rewritten), which steps are on
 // the change, and whether the other tour of the pull request (yours, the author's) is there too.
 import * as path from 'path'
+import { definedOnly } from '../core/objects'
 import { changedRanges, changedSteps, type LineRange } from '../core/prDiffMap'
 import { behindText, tourByline, type TourBehind } from '../core/prTour'
 import type { LoadedJourney } from '../journeys/steps'
 import { fileOf } from '../journeys/steps'
 import { commitsBehind, diffHunks, headOf, lastAuthor } from './tourGit'
-import type { FoundTour } from './tourLookup'
+import { otherTour, stepCount, type FoundTour } from './tourLookup'
 
 /** What the bar knows of a tour before it is shown. */
 export interface TourStanding { by: string; behind?: TourBehind; behindText: string; head?: string }
@@ -18,8 +19,8 @@ export async function standing(wt: string, found: FoundTour, author?: string): P
   const written = found.pr?.head
   const behind = written && head && written !== head ? await commitsBehind(wt, written, head) : undefined
   const sharer = found.source === 'personal' ? undefined : (await lastAuthor(wt, path.relative(wt, found.file))) ?? author
-  const by = tourByline({ source: found.source, ...(sharer ? { by: sharer } : {}), model: found.tour.model, ...(written ? { head: written } : {}), ...(behind ? { behind } : {}) })
-  return { by, ...(behind ? { behind } : {}), behindText: behindText(behind), ...(head ? { head } : {}) }
+  const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined, behind }))
+  return definedOnly({ by, behind, behindText: behindText(behind), head: head || undefined })
 }
 
 /** The steps where they are now, as ranges with their file. */
@@ -36,12 +37,9 @@ export async function stepsOnChange(wt: string, from: string, lj: LoadedJourney)
 
 /** The other tour's label: yours beside the author's, the author's beside yours. */
 export function otherLabel(shown: FoundTour, all: readonly FoundTour[]): string | undefined {
-  const other = all.find((t) => t !== shown && (t.source === 'personal') !== (shown.source === 'personal'))
+  const other = otherTour(shown, all)
   if (!other) return undefined
-  return other.source === 'personal' ? `Your tour (${steps(other)})` : `Author's tour (${steps(other)})`
-}
-
-const steps = (t: FoundTour) => {
-  const n = Array.isArray(t.tour.steps) ? t.tour.steps.length : 0
-  return `${n} step${n === 1 ? '' : 's'}`
+  const n = stepCount(other)
+  const steps = `${n} step${n === 1 ? '' : 's'}`
+  return other.source === 'personal' ? `Your tour (${steps})` : `Author's tour (${steps})`
 }

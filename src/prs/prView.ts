@@ -5,18 +5,27 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
 import { atCommit } from './diffView'
-import type { PrTour } from './prTour'
-import type { PrRecord } from './reviewWindows'
+import type { PrTourController } from './tourController'
+import { stepCount, type FoundTour } from './tourLookup'
+import { isDone, type PrRecord } from './prRecords'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
 type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]> }
 
+/** Show Pull Request's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
+export interface ShowPrArg { which: 'other' }
+export const OTHER_TOUR: ShowPrArg = { which: 'other' }
+type ShowPrArgs = [] | [ShowPrArg]
+export const isOtherTour = (arg: unknown): boolean => (arg as Partial<ShowPrArg> | undefined)?.which === 'other'
+
+const tourLabel = (t: FoundTour) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
+
 export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private readonly changes = new vscode.EventEmitter<void>()
   readonly onDidChangeTreeData = this.changes.event
 
-  constructor(private readonly pr: () => PrTour | undefined, private readonly record: () => Promise<PrRecord | undefined>) {}
+  constructor(private readonly pr: () => PrTourController | undefined, private readonly record: () => Promise<PrRecord | undefined>) {}
 
   refresh(): void { this.changes.fire() }
 
@@ -27,50 +36,51 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     const t = this.pr()
     if (!t) return []
     const rec = await this.record()
-    return [this.head(t, rec), ...this.tourRows(t), this.filesRow(t), ...(rec?.state === 'merged' || rec?.state === 'closed' ? [this.removeRow()] : [])]
+    return [this.head(t, rec), ...this.tourRows(t), this.filesRow(t), ...(isDone(rec) ? [this.removeRow()] : [])]
   }
 
-  private head(t: PrTour, rec: PrRecord | undefined): Row {
-    const item = new vscode.TreeItem(`#${t.n}${rec?.title ? ` · ${rec.title}` : ''}`)
-    item.description = [rec?.state, t.pr.fork ? 'fork' : ''].filter(Boolean).join(' · ')
-    item.tooltip = `${t.pr.repo}${t.pr.branch ? ` · ${t.pr.branch}` : ''}`
+  private head(t: PrTourController, rec: PrRecord | undefined): Row {
+    const { intent } = t.ctx
+    const item = new vscode.TreeItem(`#${intent.pr}${rec?.title ? ` · ${rec.title}` : ''}`)
+    item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
+    item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')
     item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
     return { item }
   }
 
-  private tourRows(t: PrTour): Row[] {
-    const shown = t.tour
-    if (!shown) {
-      const item = new vscode.TreeItem('No tour yet')
-      item.iconPath = new vscode.ThemeIcon('map')
-      item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
-      return [{ item }]
-    }
-    const label = (s: string) => (s === 'personal' ? 'Your tour' : 'Author\'s tour')
-    const steps = (x: { tour: Record<string, unknown> }) => (Array.isArray(x.tour.steps) ? x.tour.steps.length : 0)
-    const rows = [shown, ...t.others.filter((o) => (o.source === 'personal') !== (shown.source === 'personal'))].map((x, i) => {
-      const item = new vscode.TreeItem(label(x.source))
-      item.description = `${steps(x)} steps${i === 0 ? ' · shown' : ''}`
-      item.iconPath = new vscode.ThemeIcon('map')
-      item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: i === 0 ? [] : ['other'] }
-      return { item }
-    })
-    return rows
+  /** The tour shown (click: it again) and the other one (click: it opens instead); none yet: the page. */
+  private tourRows(t: PrTourController): Row[] {
+    const shown = t.shownTour
+    if (!shown) return [this.tourRow('No tour yet', undefined, [])]
+    const other = t.other
+    return [
+      this.tourRow(tourLabel(shown), `${stepCount(shown)} steps · shown`, []),
+      ...(other ? [this.tourRow(tourLabel(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : []),
+    ]
   }
 
-  private filesRow(t: PrTour): Row {
+  private tourRow(label: string, description: string | undefined, args: ShowPrArgs): Row {
+    const item = new vscode.TreeItem(label)
+    if (description) item.description = description
+    item.iconPath = new vscode.ThemeIcon('map')
+    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: args }
+    return { item }
+  }
+
+  private filesRow(t: PrTourController): Row {
     const item = new vscode.TreeItem('Changed files', vscode.TreeItemCollapsibleState.Collapsed)
     item.iconPath = new vscode.ThemeIcon('diff')
     return {
       item,
       kids: async () => {
-        const d = await t.change()
+        const d = await t.ctx.change()
+        const wt = t.ctx.worktree
         return (d?.files ?? []).map((f) => {
           const file = new vscode.TreeItem(path.basename(f))
           file.description = path.dirname(f) === '.' ? '' : path.dirname(f)
-          file.resourceUri = vscode.Uri.file(path.join(t.wt, f))
-          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(t.wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.n}, changes)`] }
+          file.resourceUri = vscode.Uri.file(path.join(wt, f))
+          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
           return { item: file }
         })
       },

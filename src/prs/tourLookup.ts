@@ -7,10 +7,10 @@
 // The first is shown; the others found stay reachable (the author's tour and your own, both). A file that is there
 // but can't be walked is passed over and said why: a newer format, or a file that can't be read (with its line). No
 // vscode here (unit-tested).
-import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
-import { journeyProblem, readPrTour, sharedTourPath, type PrRef } from '../core/prTour'
+import { readPrTour, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
+import { readJson } from '../platform/jsonFile'
 
 export type TourSource = 'check' | 'shared' | 'personal'
 
@@ -38,43 +38,27 @@ export interface LookupInput {
   ref: Pick<PrRef, 'host' | 'repo' | 'number'>
 }
 
-/** The line a JSON.parse error points at in `text` (from its position), when it says. */
-export function jsonErrorLine(text: string, e: unknown): number | undefined {
-  const msg = e instanceof Error ? e.message : ''
-  const line = /line (\d+)/.exec(msg)
-  if (line) return Number(line[1])
-  const pos = /position (\d+)/.exec(msg)
-  return pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
-}
-
-/** The JSON in `file`: undefined when there is no such file. */
-async function readJson(file: string): Promise<{ json: unknown } | { why: string; line?: number } | undefined> {
-  let text: string
-  try { text = await fs.promises.readFile(file, 'utf8') } catch { return undefined }
-  try { return { json: JSON.parse(text) } } catch (e) {
-    const line = jsonErrorLine(text, e)
-    return { why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}) }
-  }
-}
-
 /** What a place found: nothing, a tour, or a file passed over. */
 type Seen = FoundTour | Omit<PassedOver, 'source'> | undefined
 type Place = { source: TourSource; at: (i: LookupInput) => Promise<Seen> }
 
-/** A problem with a tour file, classified. */
-const problem = (file: string, why: string, line?: number): Omit<PassedOver, 'source'> =>
-  ({ file, why, kind: /newer than this extension/.test(why) ? 'newer' : 'broken', ...(line ? { line } : {}) })
+/** A tour file passed over: `p` says why, and whether a newer Code Notes would read it. */
+const problem = (file: string, p: TourProblem, line?: number): Omit<PassedOver, 'source'> =>
+  ({ file, why: p.why, kind: p.kind, ...(line ? { line } : {}) })
+
+/** A file that isn't JSON. */
+const notJson = (r: { why: string }): TourProblem => ({ kind: 'broken', why: r.why })
 
 const inCheckFile: Place['at'] = async (i) => {
   if (!i.branch) return undefined
   const file = path.join(i.worktree, fileFor(i.branch))
   const r = await readJson(file)
   if (!r) return undefined
-  if ('why' in r) return problem(file, r.why, r.line)
+  if (!r.ok) return problem(file, notJson(r), r.line)
   const journey = (r.json as { journey?: unknown } | null)?.journey
   if (journey === undefined || journey === null) return undefined
-  const why = journeyProblem(journey)
-  return why ? problem(file, why) : { source: 'check', file, tour: journey as Record<string, unknown> }
+  const p = tourProblem(journey)
+  return p ? problem(file, p) : { source: 'check', file, tour: journey as Record<string, unknown> }
 }
 
 /** A tour file of the pull request's own: shared on the branch, or personal. Either must be of this pull request. */
@@ -83,9 +67,9 @@ const tourFile = (source: 'shared' | 'personal', at: (i: LookupInput) => string 
   if (!file) return undefined
   const read = await readJson(file)
   if (!read) return undefined
-  if ('why' in read) return problem(file, read.why, read.line)
+  if (!read.ok) return problem(file, notJson(read), read.line)
   const t = readPrTour(read.json)
-  if (!t.ok) return problem(file, t.why)
+  if (!t.ok) return problem(file, t)
   if (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number) {
     return { file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: 'other' }
   }
@@ -113,6 +97,14 @@ export async function findPrTour(i: LookupInput): Promise<LookupResult> {
   }
   return { ...(all[0] ? { found: all[0] } : {}), all, passedOver }
 }
+
+/** The other tour of the pull request beside `shown`: yours beside the author's (shared or in the check file), the
+ *  author's beside yours. */
+export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTour | undefined =>
+  all.find((t) => t !== shown && (t.source === 'personal') !== (shown.source === 'personal'))
+
+/** How many steps a tour has (0 when its steps can't be counted). */
+export const stepCount = (t: Pick<FoundTour, 'tour'>): number => (Array.isArray(t.tour.steps) ? t.tour.steps.length : 0)
 
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
 export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`

@@ -9,6 +9,7 @@ import { fillReadme, folderProblem } from '../core/format/noteModel'
 import { fileName, readText } from '../platform/jsonFolder'
 import { cfg } from '../platform/settings'
 import { exists } from '../platform/exists'
+import { isPrWorktreeFolder } from '../platform/prWorktreeFolder'
 import { wfs } from '../platform/workspaceFs'
 
 /** A folder setting as read: the folder used, and when the one set can't be used, what was set and why. */
@@ -50,8 +51,10 @@ export function agentReadme(person: string, folder: string): string {
 
 const encoder = new TextEncoder()
 
-/** The README (the format, for agents, naming `person`), written when it says something else. */
+/** The README (the format, for agents, naming `person`), written when it says something else. Never in a pull
+ *  request's worktree: opening one must leave it clean (its notes folder came with the branch). */
 export async function writeReadme(folder: vscode.WorkspaceFolder, person: string): Promise<void> {
+  if (isPrWorktreeFolder(folder.uri.fsPath)) return
   const u = vscode.Uri.joinPath(notesDir(folder), 'README.md')
   const want = agentReadme(person, folderName())
   const have = (await readText(u)) ?? '' // none yet: ''

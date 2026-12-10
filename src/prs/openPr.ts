@@ -3,8 +3,6 @@
 // worktree made or updated, the window opened, switched to it (one review window per repository), or focused. One
 // progress notification while it works; a failure is one error in words (failureMessage), git's own output in the log.
 // docs/pr-tours.md describes it.
-import * as crypto from 'crypto'
-import * as os from 'os'
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { brokenLinkMessage, failureMessage, prLabel, PrFailure } from '../core/prFailure'
@@ -12,20 +10,24 @@ import { DEFAULT_HOST, parsePrLink, type PrLink } from '../core/prLink'
 import { log, stored } from '../platform/host'
 import { showError } from '../platform/run'
 import { STATE } from '../platform/state'
+import { worktreeName } from '../platform/prWorktreeFolder'
 import { askForClone } from './askClone'
-import { inspectClone, realPath } from './cloneGit'
+import { inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
+import { isOpenHere, openFolders } from './openFolders'
 import { dirtyQuestion, openedNotice } from './openTexts'
-import { keepRecord, openWindows, repoKeyOf, sendRequest, taken, targetWindow, type WindowMode } from './reviewWindows'
-import { prepareWorktree, worktreeName, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './worktree'
+import { recordOf, type ReviewStore } from './prRecords'
+import { expandHome, pathKey } from './prVocab'
+import { repoKeyOf, targetWindow, type WindowMode } from './reviewWindows'
+import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './worktree'
 
 /** How long a window has to take a link handed to it before this window acts on it itself. */
 const HANDOFF_WAIT_MS = 3000
 
 /** What the flow needs of the window it runs in. */
 export interface OpenPrDeps {
-  storage: string
+  store: ReviewStore
   /** This window's session (vscode.env.sessionId). */
   session: string
   /** The worktree is open in this window already: it takes the intent itself. */
@@ -42,16 +44,18 @@ export const windowMode = (): WindowMode => (setting<string>('window', 'reuse') 
 /** Where the clone's pull request worktrees go: the setting's folder, else beside the clone; forks' in the extension's
  *  storage (outside the person's own trusted folders: Workspace Trust is inherited from a parent folder). */
 export function worktreeFolders(clone: string, storage: string): WorktreeFolders {
-  const set = setting<string>('worktreeFolder', '').trim().replace(/^~(?=$|[\\/])/, os.homedir())
-  const id = `${path.basename(clone)}-${crypto.createHash('sha256').update(path.resolve(clone)).digest('hex').slice(0, 8)}`
-  return { same: set && path.isAbsolute(set) ? set : worktreesFolder(clone), fork: path.join(storage, 'pr-worktrees', id) }
+  const set = expandHome(setting<string>('worktreeFolder', '').trim())
+  return { same: set && path.isAbsolute(set) ? set : worktreesFolder(clone), fork: path.join(storage, 'pr-worktrees', cloneId(clone)) }
 }
+
+/** A clone's own name for folders kept about it: "shop-1a2b3c4d" (its name and its path's key). */
+const cloneId = (clone: string) => `${path.basename(clone)}-${pathKey(clone, 8)}`
 
 /** The extension's sources of a clone: the open folders, the remembered clones, the person. */
 function cloneSources(l: PrLink): CloneSources {
   const clones = stored().record(STATE.prClones)
   return {
-    openFolders: () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme !== 'untitled').map((f) => f.uri.fsPath),
+    openFolders: () => openFolders().map((f) => f.uri.fsPath),
     inspect: inspectClone,
     remembered: (key) => clones.get(key),
     remember: (key, dir) => clones.set(key, dir),
@@ -59,31 +63,36 @@ function cloneSources(l: PrLink): CloneSources {
   }
 }
 
+/** The buttons of the question about edits, and the answer each one is. */
+const DIRTY_CHOICES: readonly [label: string, answer: DirtyAnswer][] = [
+  ['Update, Keep My Edits', 'keep'],
+  ['Open as Is', 'asIs'],
+  ['Discard My Edits', 'discard'],
+]
+
 /** Edits in the worktree and the pull request moved on: the person decides (a modal; closing it cancels). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
-  const keep = 'Update, Keep My Edits', asIs = 'Open as Is', discard = 'Discard My Edits'
   const q = dirtyQuestion(worktreeName(l), info)
-  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, keep, asIs, discard)
-  return a === keep ? 'keep' : a === asIs ? 'asIs' : a === discard ? 'discard' : undefined
+  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, ...DIRTY_CHOICES.map(([label]) => label))
+  return DIRTY_CHOICES.find(([label]) => label === a)?.[1]
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
 function folderUri(p: string): vscode.Uri {
-  const remote = vscode.workspace.workspaceFolders?.find((f) => f.uri.scheme !== 'file' && f.uri.scheme !== 'untitled')
+  const remote = openFolders().find((f) => f.uri.scheme !== 'file')
   return remote ? remote.uri.with({ path: p }) : vscode.Uri.file(p)
 }
 
 /** This window's folder is a review window of the same repository: it switches to the new worktree ("reuse"). */
 async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
-  const mine = (await openWindows(deps.storage, Date.now())).find((w) => w.session === deps.session)
+  const mine = (await deps.store.openWindows()).find((w) => w.session === deps.session)
   return !!mine && mine.repoKey === repoKeyOf(l)
 }
 
 /** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
  *  review window per repository), or in its own window (VS Code focuses the window that has it open already). */
 async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
-  const here = (vscode.workspace.workspaceFolders ?? []).some((f) => realPath(f.uri.fsPath) === realPath(wt.path))
-  if (here) return deps.takeHere(wt.path)
+  if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
   const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps))
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse ? { forceReuseWindow: true } : { forceNewWindow: true })
 }
@@ -94,16 +103,13 @@ async function openPr(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   if (!clone) return false
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
-    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.storage),
+    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage),
   })
   if (!wt) return false
   log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : ''}`)
-  await keepRecord(deps.storage, {
-    worktree: wt.path, host: l.host, repo: l.repo, pr: l.pr, fork: wt.fork, seen: new Date().toISOString(),
-    ...(l.branch ? { branch: l.branch } : {}), ...(l.base ? { base: l.base } : {}), ...(l.author ? { author: l.author } : {}),
-  })
+  await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date() }))
   const notice = openedNotice(wt)
-  await writeIntent(deps.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, ...(notice ? { notice } : {}) })
+  await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice })
   await openWindow(l, wt, deps)
   return true
 }
@@ -123,10 +129,10 @@ async function hostAllowed(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
 /** Another window has this pull request (or is the repository's review window): it takes the link; true when it did
  *  (and it is brought to the front). */
 async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<boolean> {
-  const target = targetWindow(await openWindows(deps.storage, Date.now()), { repoKey: repoKeyOf(l), pr: l.pr, mode: windowMode() })
+  const target = targetWindow(await deps.store.openWindows(), { repoKey: repoKeyOf(l), pr: l.pr, mode: windowMode() })
   if (!target || target.session === deps.session) return false
-  await sendRequest(deps.storage, target.session, query, Date.now())
-  if (!(await taken(deps.storage, target.session, HANDOFF_WAIT_MS))) {
+  await deps.store.sendRequest(target.session, query)
+  if (!(await deps.store.taken(target.session, HANDOFF_WAIT_MS))) {
     log().info(`pull request ${prLabel(l)}: the window on ${target.worktree} did not answer; opening it from here`)
     return false
   }
@@ -147,8 +153,8 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   try {
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => openPr(l, deps))
   } catch (e) {
-    const kind = e instanceof PrFailure ? e.kind : 'git'
+    const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
-    await showError(failureMessage(kind, l))
+    await showError(failureMessage(f?.kind ?? 'git', l, f?.folder))
   }
 }
