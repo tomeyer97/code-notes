@@ -18,7 +18,10 @@ import { checkedOut, inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
 import { isOpenHere, openFolders } from './openFolders'
-import { dirtyQuestion, fileList, openedNotice } from './openTexts'
+import {
+  checkedOutHere, dirtyQuestion, hostQuestion, KEEP_EDITS, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
+  ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, switchQuestion,
+} from './openTexts'
 import { recordOf, type ReviewStore } from './prRecords'
 import { expandHome, pathKey, prWebUrl } from './prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from './reviewWindows'
@@ -79,8 +82,7 @@ function cloneSources(l: PrLink): CloneSources {
 /** Edits in the worktree and the pull request moved on: update keeping them, or cancel (a modal). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
   const q = dirtyQuestion(worktreeName(l), info)
-  const yes = 'Update, Keep My Edits'
-  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, yes)) === yes ? 'keep' : undefined
+  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, KEEP_EDITS)) === KEEP_EDITS ? 'keep' : undefined
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
@@ -100,12 +102,11 @@ async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
 async function mayLeave(l: PrLink): Promise<'reuse' | 'new' | undefined> {
   const dirty = vscode.workspace.textDocuments.filter((d) => d.isDirty)
   if (!dirty.length) return 'reuse'
-  const save = 'Save and Switch', apart = 'Open in a New Window'
-  const names = fileList(dirty.map((d) => d.uri.path))
-  const a = await vscode.window.showWarningMessage(`Switch this window to pull request #${l.pr}?`, { modal: true, detail: `${names} ${dirty.length === 1 ? 'has' : 'have'} unsaved changes.` }, save, apart)
-  if (a === save && (await vscode.workspace.saveAll(true)) && !vscode.workspace.textDocuments.some((d) => d.isDirty)) return 'reuse'
-  if (a === apart) return 'new'
-  fireAndForget(vscode.window.showInformationMessage(`Pull request #${l.pr} was not opened.`), 'pull request: not opened')
+  const q = switchQuestion(l.pr, dirty.map((d) => d.uri.path))
+  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, SAVE_AND_SWITCH, NEW_WINDOW)
+  if (a === SAVE_AND_SWITCH && (await vscode.workspace.saveAll(true)) && !vscode.workspace.textDocuments.some((d) => d.isDirty)) return 'reuse'
+  if (a === NEW_WINDOW) return 'new'
+  fireAndForget(vscode.window.showInformationMessage(notOpened(l.pr)), 'pull request: not opened')
   return undefined
 }
 
@@ -124,12 +125,10 @@ async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<
  *  cancelled); false: on to the review worktree. */
 async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
   if (!l.branch || !(await checkedOut(clone, l.branch))) return false
-  const there = 'Open There', review = 'Review Worktree'
-  const a = await vscode.window.showInformationMessage(`Your clone has ${l.branch} checked out.`, {
-    modal: true, detail: `Open pull request #${l.pr} there, on your branch, or in a review worktree (a separate copy at its head)?`,
-  }, there, review)
-  if (a !== there) return a === undefined
-  if (isOpenHere(clone)) fireAndForget(vscode.window.showInformationMessage(`${l.branch} is checked out in this window.`), 'pull request: own branch')
+  const q = ownCheckoutQuestion(l.branch, l.pr)
+  const a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, OPEN_THERE, REVIEW_WORKTREE)
+  if (a !== OPEN_THERE) return a === undefined
+  if (isOpenHere(clone)) fireAndForget(vscode.window.showInformationMessage(checkedOutHere(l.branch)), 'pull request: own branch')
   else await vscode.commands.executeCommand('vscode.openFolder', folderUri(clone), { forceNewWindow: true })
   return true
 }
@@ -159,11 +158,9 @@ async function openPr(link: PrLink, deps: OpenPrDeps): Promise<boolean> {
 /** A host other than github.com: asked once ("only if your team uses it"); false: not opened. */
 async function hostAllowed(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   if (l.host === DEFAULT_HOST || deps.hosts.known(l.host)) return true
-  const yes = `Open from ${l.host}`
-  const a = await vscode.window.showWarningMessage(`Open pull requests from ${l.host}?`, {
-    modal: true, detail: `This link is to ${l.host}/${l.repo}, not github.com. Open it only if your team uses ${l.host}: its code will be fetched from there.`,
-  }, yes)
-  if (a !== yes) return false
+  const q = hostQuestion(l)
+  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, q.yes)
+  if (a !== q.yes) return false
   await deps.hosts.approve(l.host)
   return true
 }
@@ -187,9 +184,8 @@ async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<bool
 
 /** A pull request that couldn't be opened, said in `message`; `onGitHub`: with Open on GitHub (its page there). */
 export async function showPrFailure(message: string, l: Pick<PrLink, 'host' | 'repo' | 'pr'>, onGitHub: boolean): Promise<void> {
-  const button = 'Open on GitHub'
-  const a = await showError(message, ...(onGitHub ? [button] : []))
-  if (onGitHub && a === button) await vscode.env.openExternal(vscode.Uri.parse(prWebUrl(l)))
+  const a = await showError(message, ...(onGitHub ? [ON_GITHUB] : []))
+  if (onGitHub && a === ON_GITHUB) await vscode.env.openExternal(vscode.Uri.parse(prWebUrl(l)))
 }
 
 /** The /pr link: opened, with progress; a failure shown once, in words. `handed`: another window handed it here. */
@@ -199,9 +195,8 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   const l = parsed.link
   if (!(await hostAllowed(l, deps))) return
   if (!handed && (await handOff(l, query, deps))) return
-  const title = `Opening pull request ${prLabel(l)}…`
   try {
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => openPr(l, deps))
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: openingTitle(l) }, () => openPr(l, deps))
   } catch (e) {
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
