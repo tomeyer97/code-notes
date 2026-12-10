@@ -7,10 +7,10 @@
 // The first is shown; the others found stay reachable (the author's tour and your own, both). A file that is there
 // but can't be walked is passed over and said why: a newer format, or a file that can't be read (with its line). No
 // vscode here (unit-tested).
-import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
 import { journeyProblem, readPrTour, sharedTourPath, type PrRef } from '../core/prTour'
+import { readJson } from '../platform/jsonFile'
 
 export type TourSource = 'check' | 'shared' | 'personal'
 
@@ -36,25 +36,6 @@ export interface LookupInput {
   /** The folder of personal tours (absolute, outside the worktree: a worktree is thrown away). */
   personalDir: string
   ref: Pick<PrRef, 'host' | 'repo' | 'number'>
-}
-
-/** The line a JSON.parse error points at in `text` (from its position), when it says. */
-export function jsonErrorLine(text: string, e: unknown): number | undefined {
-  const msg = e instanceof Error ? e.message : ''
-  const line = /line (\d+)/.exec(msg)
-  if (line) return Number(line[1])
-  const pos = /position (\d+)/.exec(msg)
-  return pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
-}
-
-/** The JSON in `file`: undefined when there is no such file. */
-async function readJson(file: string): Promise<{ json: unknown } | { why: string; line?: number } | undefined> {
-  let text: string
-  try { text = await fs.promises.readFile(file, 'utf8') } catch { return undefined }
-  try { return { json: JSON.parse(text) } } catch (e) {
-    const line = jsonErrorLine(text, e)
-    return { why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}) }
-  }
 }
 
 /** What a place found: nothing, a tour, or a file passed over. */

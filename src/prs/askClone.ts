@@ -10,6 +10,7 @@ import type { PrLink } from '../core/prLink'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { repoName } from '../platform/prWorktreeFolder'
 import { inspectClone } from './cloneGit'
+import { expandHome } from './prVocab'
 import { cloneParent, locateRefusal } from './clones'
 
 /** One folder, picked in the system dialog, starting in `start`. */
@@ -27,7 +28,7 @@ const shown = (p: string) => (p.startsWith(os.homedir() + path.sep) ? `~${p.slic
 /** VS Code's own setting for where clones go, when set. */
 function defaultCloneDir(): string | undefined {
   const d = vscode.workspace.getConfiguration('git').get<string>('defaultCloneDirectory')
-  return d ? d.replace(/^~(?=$|[\\/])/, os.homedir()) : undefined
+  return d ? expandHome(d) : undefined
 }
 
 /** Clones the repository into `parent`/<name>; the clone's folder. */

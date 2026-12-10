@@ -2,10 +2,12 @@
 // (in the extension's global storage, a file keyed by the worktree's path); the new window reads and deletes it when
 // it starts. An intent older than ten minutes is stale (the window it was for never came): ignored and deleted. No
 // vscode here (unit-tested).
-import { createHash } from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
+import { definedOnly } from '../core/objects'
 import type { PrLink } from '../core/prLink'
+import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
+import { pathKey } from './prVocab'
 
 /** What the new window is for: the pull request, the commit its worktree is at, and when that was asked. */
 export interface PrIntent {
@@ -34,33 +36,38 @@ const FOLDER = 'pr-intents'
 
 /** The intent file of the worktree at `worktree` (one per worktree: a second link replaces the first). */
 export function intentFile(storage: string, worktree: string): string {
-  const key = createHash('sha256').update(path.resolve(worktree)).digest('hex').slice(0, 32)
-  return path.join(storage, FOLDER, `${key}.json`)
+  return path.join(storage, FOLDER, `${pathKey(worktree)}.json`)
+}
+
+/** What a link, an intent and a worktree's record all say of the pull request. */
+export type PrFields = Pick<PrLink, 'host' | 'repo' | 'pr' | 'branch' | 'base' | 'author'>
+
+/** The intent of the pull request `p` (a link, or a worktree's record) for the worktree at `o.worktree`. */
+export function intentOf(p: PrFields, o: { worktree: string; head: string; now: Date } & Pick<PrIntent, 'fork' | 'notice'>): PrIntent {
+  return definedOnly({
+    repo: p.repo, pr: p.pr, head: o.head, host: p.host, worktree: path.resolve(o.worktree), createdAt: o.now.toISOString(),
+    branch: p.branch || undefined,
+    base: p.base || undefined,
+    author: p.author || undefined,
+    fork: o.fork || undefined,
+    notice: o.notice || undefined,
+  })
 }
 
 /** Leaves the intent for the window that will open `worktree`. */
 export async function writeIntent(storage: string, worktree: string, l: PrLink, head: string, now: Date, extra: Pick<PrIntent, 'fork' | 'notice'> = {}): Promise<PrIntent> {
-  const intent: PrIntent = {
-    repo: l.repo, pr: l.pr, head, host: l.host, worktree: path.resolve(worktree), createdAt: now.toISOString(),
-    ...(l.branch ? { branch: l.branch } : {}), ...(l.base ? { base: l.base } : {}), ...(l.author ? { author: l.author } : {}),
-    ...(extra.fork ? { fork: true } : {}), ...(extra.notice ? { notice: extra.notice } : {}),
-  }
-  const file = intentFile(storage, worktree)
-  await fs.promises.mkdir(path.dirname(file), { recursive: true })
-  await fs.promises.writeFile(file, JSON.stringify(intent, null, 2))
+  const intent = intentOf(l, { worktree, head, now, ...extra })
+  await writeJsonFile(intentFile(storage, worktree), intent)
   return intent
 }
 
 /** The intent left for `worktree` (deleted as it is read); undefined when there is none, it is stale or unreadable. */
 export async function takeIntent(storage: string, worktree: string, now: Date): Promise<PrIntent | undefined> {
   const file = intentFile(storage, worktree)
-  let text: string
-  try { text = await fs.promises.readFile(file, 'utf8') } catch { return undefined }
+  const intent = await readOwnJson<PrIntent | null>(file)
   await fs.promises.rm(file, { force: true })
-  try {
-    const intent = JSON.parse(text) as PrIntent
-    const age = now.getTime() - Date.parse(intent.createdAt)
-    const mine = intent.worktree === path.resolve(worktree)
-    return mine && age >= 0 && age <= INTENT_TTL_MS ? intent : undefined
-  } catch { return undefined }
+  if (!intent || typeof intent !== 'object') return undefined
+  const age = now.getTime() - Date.parse(intent.createdAt)
+  const mine = intent.worktree === path.resolve(worktree)
+  return mine && age >= 0 && age <= INTENT_TTL_MS ? intent : undefined
 }

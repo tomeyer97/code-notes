@@ -10,9 +10,8 @@ import { fireAndForget, showError } from '../platform/run'
 import { folderName } from '../notes/notesFolder'
 import { inspectClone, realPath } from './cloneGit'
 import { cleanupRow } from './cleanupRows'
-import { prInfo } from './github'
 import { atRiskLine, hasWork, listPrWorktrees, removalSummary, removePrWorktrees, type ListedWorktree } from './prWorktrees'
-import { forgetRecord, keepRecord, openWindows, readRecord, type PrRecord } from './reviewWindows'
+import type { ReviewStore } from './prRecords'
 
 /** The clones of this window's folders, each once. */
 async function openClones(): Promise<string[]> {
@@ -38,22 +37,14 @@ type Row = vscode.QuickPickItem & { wt: ListedWorktree; clone: string; open: boo
 /** A message nobody waits on. */
 const tell = (text: string) => fireAndForget(vscode.window.showInformationMessage(text), 'pull request worktrees: tell')
 
-/** The record of a worktree with GitHub's state brought up to date (when GitHub can be asked). */
-async function freshRecord(storage: string, wt: string): Promise<PrRecord | undefined> {
-  const rec = await readRecord(storage, wt)
-  if (!rec || rec.state === 'merged' || rec.state === 'closed') return rec
-  const info = await prInfo({ host: rec.host, repo: rec.repo, number: rec.pr })
-  return info ? (await keepRecord(storage, { worktree: wt, ...info })) ?? rec : rec
-}
-
 /** The rows to pick from: every open clone's pull request worktrees but those open in this window. */
-async function worktreeRows(storage: string): Promise<Row[]> {
+async function worktreeRows(store: ReviewStore): Promise<Row[]> {
   const here = new Set((vscode.workspace.workspaceFolders ?? []).map((f) => realPath(f.uri.fsPath)))
-  const elsewhere = new Set((await openWindows(storage, Date.now())).map((w) => realPath(w.worktree)))
+  const elsewhere = new Set((await store.openWindows()).map((w) => realPath(w.worktree)))
   const rows: Row[] = []
   for (const clone of await openClones()) {
     const listed = (await listPrWorktrees(clone, folderName())).filter((wt) => !here.has(realPath(wt.path)))
-    const recs = await Promise.all(listed.map((wt) => freshRecord(storage, wt.path)))
+    const recs = await Promise.all(listed.map((wt) => store.refresh(wt.path)))
     listed.forEach((wt, i) => {
       const rec = recs[i]
       const seen = rec?.seen ? Date.parse(rec.seen) : fs.statSync(wt.path, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()
@@ -65,8 +56,8 @@ async function worktreeRows(storage: string): Promise<Row[]> {
 }
 
 /** The command: pick, confirm the ones with something to lose, remove, say what happened. */
-export async function removePrWorktreesCommand(storage: string): Promise<void> {
-  const rows = await worktreeRows(storage)
+export async function removePrWorktreesCommand(store: ReviewStore): Promise<void> {
+  const rows = await worktreeRows(store)
   if (!rows.length) { tell('No pull request worktrees to remove for the open folders.'); return }
   const picked = await vscode.window.showQuickPick(rows, { canPickMany: true, title: 'Remove pull request worktrees', placeHolder: 'Done ones are picked' })
   if (!picked?.length) return
@@ -78,7 +69,7 @@ export async function removePrWorktreesCommand(storage: string): Promise<void> {
   for (const clone of new Set(go.map((r) => r.clone))) {
     const r = await removePrWorktrees(clone, go.filter((p) => p.clone === clone).map((p) => p.wt), async () => true)
     removed.push(...r.removed)
-    for (const p of go.filter((x) => x.clone === clone && r.removed.includes(x.wt.pr))) await forgetRecord(storage, p.wt.path)
+    for (const p of go.filter((x) => x.clone === clone && r.removed.includes(x.wt.pr))) await store.forget(p.wt.path)
     for (const f of r.failed) fireAndForget(showError(`Couldn't remove the worktree of pull request #${f.pr}: ${f.why}`), 'pull request worktrees: tell')
   }
   log().info(`pull request worktrees: removed ${removed.map((n) => `#${n}`).join(', ') || 'none'}`)
@@ -88,7 +79,7 @@ export async function removePrWorktreesCommand(storage: string): Promise<void> {
 
 /** Remove This Worktree (from its own window): asked first (with what would be lost), then removed and the window
  *  closed. */
-export async function removeThisWorktree(wt: string, storage: string): Promise<void> {
+export async function removeThisWorktree(wt: string, store: ReviewStore): Promise<void> {
   const info = await inspectClone(wt)
   if (!info) return
   const me = (await listPrWorktrees(info.root, folderName())).find((w) => realPath(w.path) === realPath(wt))
@@ -99,7 +90,7 @@ export async function removeThisWorktree(wt: string, storage: string): Promise<v
   if (a !== yes) return
   const r = await removePrWorktrees(info.root, [me], async () => true)
   if (r.failed.length) { fireAndForget(showError(`Couldn't remove the worktree: ${r.failed[0].why}`), 'pull request worktrees: tell'); return }
-  await forgetRecord(storage, wt)
+  await store.forget(wt)
   log().info(`pull request worktree ${wt}: removed from its window`)
   await vscode.commands.executeCommand('workbench.action.closeWindow')
 }

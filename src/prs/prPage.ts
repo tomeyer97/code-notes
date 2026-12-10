@@ -11,12 +11,10 @@ import { log } from '../platform/host'
 import { fireAndForget, showError } from '../platform/run'
 import { journeySkill } from '../write/claudeRun'
 import { openDiff } from './diffView'
-import { prInfo } from './github'
 import type { PrIntent } from './intent'
 import { pageOf } from './pageModel'
 import type { PrTourPorts } from './prTour'
 import { removeThisWorktree } from './removeCommand'
-import { keepRecord } from './reviewWindows'
 import { headOf, tourShape, type PrDiff } from './tourGit'
 import type { FoundTour, LookupResult, PassedOver } from './tourLookup'
 import { writePrTour } from './writePrTour'
@@ -56,8 +54,7 @@ export class PrPage implements vscode.Disposable {
     const ref = { host: intent.host, repo: intent.repo, number: this.n, head: (await headOf(wt)) ?? intent.head }
     const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: [2, 10] as [number, number] }
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
-    const [cli, info] = await Promise.all([agentRunner().cli(), prInfo(ref)])
-    if (info) fireAndForget(keepRecord(this.c.ports.storage, { worktree: wt, ...info }).then(() => undefined), 'pull request: record')
+    const [cli, info] = await Promise.all([agentRunner().cli(), this.c.ports.store.learn(wt, ref)])
     this.offer = pageOf({
       n: this.n, repo: intent.repo, host: intent.host, branch: intent.branch, base: diff?.base ?? intent.base, info,
       ...(diff ? { diff } : {}), steps: shape.steps, cli: !!cli && !!this.change, fork: !!intent.fork,
@@ -82,7 +79,7 @@ export class PrPage implements vscode.Disposable {
       case 'copy': return this.copy()
       case 'diff': { const d = await this.c.diff(); if (d && p) await openDiff(wt, d.from, p, this.n); return }
       case 'files': return this.pickFile()
-      case 'remove': return removeThisWorktree(wt, this.c.ports.storage)
+      case 'remove': return removeThisWorktree(wt, this.c.ports.store)
       case 'update': await vscode.commands.executeCommand('extension.open', 'tomeyer97.code-notes'); return
       case 'openFile': return this.openBroken()
     }

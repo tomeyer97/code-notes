@@ -6,7 +6,7 @@ import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
 import { atCommit } from './diffView'
 import type { PrTour } from './prTour'
-import type { PrRecord } from './reviewWindows'
+import { isDone, type PrRecord } from './prRecords'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
@@ -27,7 +27,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     const t = this.pr()
     if (!t) return []
     const rec = await this.record()
-    return [this.head(t, rec), ...this.tourRows(t), this.filesRow(t), ...(rec?.state === 'merged' || rec?.state === 'closed' ? [this.removeRow()] : [])]
+    return [this.head(t, rec), ...this.tourRows(t), this.filesRow(t), ...(isDone(rec) ? [this.removeRow()] : [])]
   }
 
   private head(t: PrTour, rec: PrRecord | undefined): Row {

@@ -17,13 +17,15 @@ import { registerCommands } from '../platform/registerCommands'
 import { fireAndForget } from '../platform/run'
 import { addPrToursCommand } from './addWorkflowCommand'
 import { registerDiffView } from './diffView'
-import { takeIntent, type PrIntent } from './intent'
+import { intentOf, takeIntent, type PrIntent } from './intent'
 import { openPrLink, type OpenPrDeps } from './openPr'
 import { usePrTourPanel } from '../journeys/panel/features/prTour'
 import { PrTour, type PrTourPorts } from './prTour'
 import { PR_VIEW, PrView } from './prView'
 import { removePrWorktreesCommand, removeThisWorktree } from './removeCommand'
-import { HEARTBEAT_MS, keepRecord, readRecord, repoKeyOf, sayClosed, sayOpen, takeRequest } from './reviewWindows'
+import { prInfo } from './github'
+import { recordOf, ReviewStore } from './prRecords'
+import { HEARTBEAT_MS, repoKeyOf } from './reviewWindows'
 import { headOf } from './tourGit'
 
 export type { PrIntent } from './intent'
@@ -54,26 +56,24 @@ async function take(storage: string, folder: string): Promise<PrIntent | undefin
 }
 
 /** The pull request of a window reloaded on its worktree (no intent left): from the worktree's record. */
-async function fromRecord(storage: string, folder: string): Promise<PrIntent | undefined> {
-  const r = await readRecord(storage, folder)
+async function fromRecord(store: ReviewStore, folder: string): Promise<PrIntent | undefined> {
+  const r = await store.read(folder)
   const head = r && (await headOf(folder))
   if (!r || !head) return undefined
-  return {
-    repo: r.repo, pr: r.pr, head, host: r.host, worktree: folder, createdAt: new Date().toISOString(),
-    ...(r.branch ? { branch: r.branch } : {}), ...(r.base ? { base: r.base } : {}), ...(r.author ? { author: r.author } : {}), ...(r.fork ? { fork: true } : {}),
-  }
+  return { ...intentOf(r, { worktree: folder, head, now: new Date(), fork: r.fork }), worktree: folder }
 }
 
-export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTourPorts, 'storage' | 'skills'>): PrsFeature {
+export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTourPorts, 'storage' | 'store' | 'skills'>): PrsFeature {
   const storage = context.globalStorageUri.fsPath
   const session = vscode.env.sessionId
   const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme !== 'untitled')
   const folder = folders[0]?.uri.fsPath
-  const tourPorts: PrTourPorts = { ...ports, storage, skills: path.join(context.extensionPath, 'skills') }
+  const store = new ReviewStore(storage, prInfo)
+  const tourPorts: PrTourPorts = { ...ports, storage, store, skills: path.join(context.extensionPath, 'skills') }
   // This window's pull request: the one its link opened it for, else the one its worktree is (a reload).
-  const taken = (async () => (folder ? (await take(storage, folder).catch(() => undefined)) ?? (await fromRecord(storage, folder)) : undefined))()
+  const taken = (async () => (folder ? (await take(storage, folder).catch(() => undefined)) ?? (await fromRecord(store, folder)) : undefined))()
   let current: PrTour | undefined
-  const view = new PrView(() => current, async () => (current ? readRecord(storage, current.pr.worktree) : undefined))
+  const view = new PrView(() => current, async () => (current ? store.read(current.pr.worktree) : undefined))
   /** The tour of `intent`, in place of the last one. */
   const tourOf = async (intent: PrIntent) => {
     current?.dispose()
@@ -89,7 +89,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
     approve: (h: string) => stored().set(STATE.prHosts, [...stored().get(STATE.prHosts), h]),
   }
   const deps: OpenPrDeps = {
-    storage, session, hosts,
+    store, session, hosts,
     // The worktree is open here already: this window takes the intent and shows the tour itself.
     takeHere: async (wt) => {
       const intent = await take(storage, wt)
@@ -101,24 +101,24 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
    *  links handed to it, shows its sidebar section, and leaves out the author's understanding check. */
   let registered = false
   async function becomeReviewWindow(intent: PrIntent): Promise<void> {
-    await keepRecord(storage, { worktree: intent.worktree, host: intent.host, repo: intent.repo, pr: intent.pr, seen: new Date().toISOString(), ...(intent.fork ? { fork: true } : {}) })
+    await store.keep(recordOf(intent, { worktree: intent.worktree, fork: intent.fork, now: new Date() }))
     if (registered) return
     registered = true
     hideInReviewWindow()
     fireAndForget(setCtx('codeNotes.prWindow', true), 'prs: context')
-    const say = () => fireAndForget(sayOpen(storage, { session, worktree: intent.worktree, repoKey: repoKeyOf(intent), pr: intent.pr, at: Date.now() }), 'prs: say open')
+    const say = () => fireAndForget(store.sayOpen({ session, worktree: intent.worktree, repoKey: repoKeyOf(intent), pr: intent.pr, at: Date.now() }), 'prs: say open')
     say()
     const beat = setInterval(say, HEARTBEAT_MS)
     let busy = false
     const poll = setInterval(() => {
       if (busy) return
       busy = true
-      takeRequest(storage, session)
+      store.takeRequest(session)
         .then((r) => (r ? openPrLink(r.query, deps, true) : undefined))
         .catch((e) => log().warn(`prs: a handed link: ${e}`))
         .finally(() => { busy = false })
     }, REQUEST_POLL_MS)
-    context.subscriptions.push({ dispose: () => { clearInterval(beat); clearInterval(poll); fireAndForget(sayClosed(storage, session), 'prs: say closed') } })
+    context.subscriptions.push({ dispose: () => { clearInterval(beat); clearInterval(poll); fireAndForget(store.sayClosed(session), 'prs: say closed') } })
   }
 
   context.subscriptions.push(
@@ -130,14 +130,14 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
   )
   const version = String(context.extension.packageJSON.version)
   registerCommands(context, {
-    [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(storage),
+    [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(store),
     [Cmd.addPrTours]: () => addPrToursCommand(version),
     [Cmd.showPullRequest]: async (arg?: unknown) => {
       if (!current) { fireAndForget(vscode.window.showInformationMessage('This window is not on a pull request\'s worktree.'), 'prs: tell'); return }
       await (arg === 'other' ? current.openOther() : current.show())
       view.refresh()
     },
-    [Cmd.removeThisPrWorktree]: () => (current ? removeThisWorktree(current.wt, storage) : undefined),
+    [Cmd.removeThisPrWorktree]: () => (current ? removeThisWorktree(current.wt, store) : undefined),
   })
   return {
     openLink: (query) => openPrLink(query, deps),

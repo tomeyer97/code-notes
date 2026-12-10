@@ -21,6 +21,7 @@ import { realPath } from './cloneGit'
 import { githubLogins } from './github'
 import type { PrIntent } from './intent'
 import { savePersonalTour } from './personalTour'
+import type { ReviewStore } from './prRecords'
 import { PrPage } from './prPage'
 import { refreshed } from './refreshTour'
 import { planText, refusalText, sharedText, shareTour, type SharePlan } from './shareTour'
@@ -35,6 +36,8 @@ export interface PrTourPorts {
   tour: Pick<TourApi, 'walkJourney'>
   /** The extension's global storage folder (personal tours are kept there, never in the worktree). */
   storage: string
+  /** The worktrees' records (and what GitHub says of their pull requests). */
+  store: ReviewStore
   /** The extension's own skills folder (the copied prompt names the code-journey skill there). */
   skills: string
 }

@@ -1,14 +1,14 @@
 // The windows of pull request worktrees (src/prs/reviewWindows.ts): which window takes a link (the one on that pull
-// request; else, reusing, the repository's review window; none: a new one), a link handed over and taken, records.
+// request; else, reusing, the repository's review window; none: a new one), a link handed over and taken, and the
+// worktrees' records (src/prs/prRecords.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import {
-  forgetRecord, keepRecord, openWindows, readRecord, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow,
-  WINDOW_TTL_MS, type ReviewWindow,
-} from '../src/prs/reviewWindows'
+import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type ReviewWindow } from '../src/prs/reviewWindows'
+import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/prRecords'
+import { intentOf } from '../src/prs/intent'
 
 const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cn-review-'))
 const win = (session: string, pr: number, at = 1000, repoKey = 'github.com/octo/shop'): ReviewWindow => ({ session, worktree: `/wt/shop-pr-${pr}`, repoKey, pr, at })
@@ -57,5 +57,28 @@ test('records: kept per worktree, merged with what was known, forgotten', async 
     assert.equal(await keepRecord(s, { worktree: '/wt/unknown', title: 'x' }), undefined, 'no record without its pull request')
     await forgetRecord(s, '/wt/shop-pr-1')
     assert.equal(await readRecord(s, '/wt/shop-pr-1'), undefined)
+  } finally { fs.rmSync(s, { recursive: true, force: true }) }
+})
+
+test('a record from a link or an intent, an intent from a record: the same fields each way; done is merged or closed', () => {
+  const link = { repo: 'octo/shop', pr: 4, head: 'a'.repeat(40), host: 'github.com', branch: 'feat/x', author: 'ann' }
+  const now = new Date('2026-01-01T00:00:00Z')
+  const rec = recordOf(link, { worktree: '/wt/shop-pr-4', fork: false, now })
+  assert.deepEqual(rec, { worktree: '/wt/shop-pr-4', host: 'github.com', repo: 'octo/shop', pr: 4, seen: now.toISOString(), branch: 'feat/x', author: 'ann', fork: false })
+  const intent = intentOf(rec, { worktree: rec.worktree, head: link.head, now, fork: rec.fork })
+  assert.deepEqual(intent, { repo: 'octo/shop', pr: 4, head: link.head, host: 'github.com', worktree: path.resolve('/wt/shop-pr-4'), createdAt: now.toISOString(), branch: 'feat/x', author: 'ann' })
+  assert.deepEqual(recordOf(intent, { worktree: intent.worktree, fork: false, now }), { ...rec, worktree: path.resolve('/wt/shop-pr-4') })
+  assert.deepEqual([isDone(undefined), isDone({ state: 'open' }), isDone({ state: 'merged' }), isDone({ state: 'closed' })], [false, false, true, true])
+})
+
+test('the store: GitHub\'s word kept in the record; a done pull request is not asked again', async () => {
+  const s = store()
+  const asked: number[] = []
+  const st = new ReviewStore(s, async (ref) => { asked.push(ref.number); return { title: 'Refunds', state: 'merged' } })
+  try {
+    await st.keep({ worktree: '/wt/shop-pr-1', host: 'github.com', repo: 'octo/shop', pr: 1, seen: 'x' })
+    assert.deepEqual((await st.refresh('/wt/shop-pr-1'))?.state, 'merged')
+    assert.deepEqual((await st.refresh('/wt/shop-pr-1'))?.title, 'Refunds')
+    assert.deepEqual(asked, [1], 'merged: not asked again')
   } finally { fs.rmSync(s, { recursive: true, force: true }) }
 })
