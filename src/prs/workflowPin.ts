@@ -49,26 +49,40 @@ const withNewline = (t: string) => (t.endsWith('\n') ? t : `${t}\n`)
 /** A `permissions:` block without `checks: write`: an older setup's grant for the check run (gone), harmless. */
 const withoutChecks = (block: string) => block.replace(/^[ \t]+checks:[ \t]*write[ \t]*\n/m, '')
 
-/** The workflow runs when this version's recipe does, with its permissions, at this version (a sha pin noted as it). */
-export function workflowIsCurrent(text: string, version: string): boolean {
+/** What of a workflow is not this version's: the pin, the triggers (`on:`), the permissions. */
+export type WorkflowPart = 'pin' | 'triggers' | 'permissions'
+
+/** The parts of the workflow (one that uses the action) that differ from this version's recipe, in that order. */
+export function outdatedParts(text: string, version: string): WorkflowPart[] {
   const pin = actionPin(text)
-  if (!pin || !pinIsCurrent(pin, version)) return false
+  if (!pin) return []
   const t = withNewline(text)
   const recipe = recipeBlocks(version)
-  return ON.exec(t)?.[0] === recipe.on && withoutChecks(PERMISSIONS.exec(t)?.[0] ?? '') === recipe.permissions
+  const parts: WorkflowPart[] = []
+  if (!pinIsCurrent(pin, version)) parts.push('pin')
+  if (ON.exec(t)?.[0] !== recipe.on) parts.push('triggers')
+  if (withoutChecks(PERMISSIONS.exec(t)?.[0] ?? '') !== recipe.permissions) parts.push('permissions')
+  return parts
 }
 
+/** The workflow runs when this version's recipe does, with its permissions, at this version (a sha pin noted as it). */
+export const workflowIsCurrent = (text: string, version: string): boolean =>
+  !!actionPin(text) && !outdatedParts(text, version).length
+
 /**
- * The workflow brought to this version's recipe: its triggers (`on:`) and `permissions:` replaced by the recipe's
- * (older ones ran on every push), and its pin moved to `v<version>`. A commit pin is left as it is (its new sha can't
- * be known here: the message asks for it). Everything else (the job, its name, `with:` inputs, comments) is kept.
+ * The workflow brought to this version's recipe: the parts that differ (outdatedParts) replaced by the recipe's: its
+ * triggers (`on:`; older ones ran on every push), its `permissions:`, and its pin moved to `v<version>`. A commit pin is
+ * left as it is (its new sha can't be known here: the message asks for it). Everything else (the job, its name, `with:`
+ * inputs, comments) is kept.
  */
 export function updatePin(text: string, version: string): string {
   const recipe = recipeBlocks(version)
+  const parts = outdatedParts(text, version)
   let out = withNewline(text)
   const pin = actionPin(out)
-  if (pin && !isShaPin(pin)) out = out.replace(USES, (_all, head: string) => `${head}v${version}`)
-  if (ON.test(out)) out = out.replace(ON, recipe.on)
+  if (parts.includes('pin') && pin && !isShaPin(pin)) out = out.replace(USES, (_all, head: string) => `${head}v${version}`)
+  if (parts.includes('triggers') && ON.test(out)) out = out.replace(ON, recipe.on)
+  if (!parts.includes('permissions')) return out
   if (PERMISSIONS.test(out)) out = out.replace(PERMISSIONS, recipe.permissions)
   else if (ON.test(out)) out = out.replace(ON, (on) => `${on}${recipe.permissions}`)
   return out

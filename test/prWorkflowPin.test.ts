@@ -3,8 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
-import { actionPin, isShaPin, pinIsCurrent, updatePin, workflowIsCurrent } from '../src/prs/workflowPin'
-import { OLD_SETUP } from './helpers/prWorkflows'
+import { actionPin, isShaPin, outdatedParts, pinIsCurrent, updatePin, workflowIsCurrent } from '../src/prs/workflowPin'
+import { OLD_SETUP, OLD_WIDE } from './helpers/prWorkflows'
 
 test('the pin of an existing workflow: a tag, a branch, a commit with its version noted', () => {
   assert.deepEqual(actionPin(prTourWorkflow('1.2.3')), { ref: 'v1.2.3' })
@@ -58,4 +58,16 @@ test('a workflow that still grants checks: write (for the check run an older ver
   const w = prTourWorkflow('1.2.3').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n')
   assert.ok(w.includes('checks: write'))
   assert.equal(workflowIsCurrent(w, '1.2.3'), true)
+})
+
+test('outdatedParts: the pin, triggers and permissions that differ; Update changes only those', () => {
+  assert.deepEqual(outdatedParts(OLD_SETUP, '1.2.3'), ['pin', 'triggers'])
+  assert.deepEqual(outdatedParts(OLD_WIDE, '1.2.3'), ['pin', 'triggers', 'permissions'])
+  assert.match(updatePin(OLD_WIDE, '1.2.3'), /^permissions:\n {2}pull-requests: write\n {2}contents: read\n/m)
+  assert.deepEqual(outdatedParts(prTourWorkflow('1.0.0'), '1.2.3'), ['pin'])
+  assert.deepEqual(outdatedParts(prTourWorkflow('1.2.3'), '1.2.3'), [])
+  assert.deepEqual(outdatedParts('# mine\n', '1.2.3'), [], 'not a workflow of the action')
+  // A pin-only update keeps the old grant of checks: write (harmless) as it was.
+  const withChecks = prTourWorkflow('1.0.0').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n')
+  assert.equal(updatePin(withChecks, '1.2.3'), prTourWorkflow('1.2.3').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n'))
 })
