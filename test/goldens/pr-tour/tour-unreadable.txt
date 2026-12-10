@@ -3,7 +3,3 @@ The tour in `.code-notes/tours/feat-refunds.json` (line 3) can't be read: fix or
 Journeys that walk this code: [Order and payment](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/orders.js#L14-L17) step 4 · [Refunds](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/orders.js#L14-L17) step 2 · [Stock \*levels\*](https://github.com/o/shop/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/api/store.js#L19-L24) step 1
 
 <!-- code-notes-pr-tour -->
---- check run "PR tour" (neutral): Tour can't be read
-[Tour this PR in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
-
-The tour in `.code-notes/tours/feat-refunds.json` (line 3) can't be read: fix or delete it

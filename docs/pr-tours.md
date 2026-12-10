@@ -26,7 +26,7 @@ PR page                         browser                      VS Code (any window
 
 ## Parts
 
-### 1. The comment and the check run (a GitHub Action, no server)
+### 1. The comment (a GitHub Action, no server)
 
 **Setup, per repository:** one workflow file, `.github/workflows/pr-tour.yml`, and one `.gitattributes` line,
 `.code-notes/tours/** linguist-generated=true` (GitHub collapses shared tours in Files changed). The command
@@ -43,7 +43,7 @@ commit is kept (its new sha can't be known here): the message asks to update the
 installs the extension once.
 
 ```yaml
-# Code Journeys PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# Code Journeys PR tours: a "Tour this PR in VS Code" comment on every pull request
 # (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
 # shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
 # GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
@@ -56,7 +56,6 @@ on:
     paths: ['.code-notes/tours/**', 'understanding/**']
 permissions:
   pull-requests: write
-  checks: write
   contents: read
 jobs:
   comment:
@@ -75,10 +74,8 @@ and still run on every push of one with a tour; an early exit inside the job is 
 `paths` are those of the pushed commits: exactly "this push changed the tour". The job then finds the branch's open
 pull request (the pulls API; none: it stops at once). A fork's push happens in the fork and starts nothing here: a
 fork's author can't share a tour on the branch anyway (Share it, part 4). `branches-ignore: [main, master]` skips the
-merge of a pull request with a tour. Because nothing runs on a plain push, the comment and the check run are about the
-head they last saw: the check run stays on that commit (a later commit has none until the tour changes or the pull
-request reopens), the link opens the latest head anyway (the extension fetches it), and the comment never says "N
-commits behind".
+merge of a pull request with a tour. Because nothing runs on a plain push, the comment is about the head it last saw;
+the link opens the latest head anyway (the extension fetches it).
 
 **Roll out** (the README's box): one short job per pull request, plus one when the tour changes; a tour only when a
 reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a tour, VS Code's GitHub sign-in to
@@ -122,14 +119,12 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
 code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
 no journeys).
 
-**The check run** "PR tour" on the head commit carries the same link (as its details URL and in its summary) and the
-status, where reviewers look: the merge box and the Checks tab, beside Files changed. Title: "Tour ready · N steps",
-"No tour yet", "Small change" or why the tour can't be used. Its conclusion is success with a tour, else neutral: it
-never blocks merging. One per commit it ran for, updated in place (not on every commit: When it runs). It needs `checks: write`; refused, the job prints a warning
-and still passes (the comment is there).
+**No check run**: a check run belongs to one commit, and the workflow doesn't run on every
+push, so it vanished from the merge box after the first fix-up push, and a green tick for a link read like a passed
+gate. The comment is the one entry. A workflow that still grants `checks: write` keeps working (the grant is unused).
 
 Only GitHub API calls (the pull request's files, the contents API at the head and base commits, compare and commits,
-the comments, the check runs): no model call, and it never checks out, builds or runs the pull request's code. That
+the comments): no model call, and it never checks out, builds or runs the pull request's code. That
 makes `pull_request_target` safe, which fork pull requests need (`pull_request` from a fork gets a read-only token). A
 failed API call leaves the comment as it was and fails the job (exit 2) with one line saying which call.
 
@@ -347,7 +342,8 @@ workflow file in each repo, or tours written server-side.
    understanding check later writes its tour and a shared tour of the same head exists, it takes that one instead of
    writing another.
 5. **Every pull request** gets the comment (in a repository that has the workflow); a small change gets one line,
-   "Open in VS Code", without a tour offer. The same link is also a "PR tour" check run.
+   "Open in VS Code", without a tour offer. No check run: the comment is the one entry on GitHub (a check run belongs
+   to one commit and vanished after the next push).
 6. **Posts as `github-actions`**; an optional `token` input lets a repository post as its own GitHub App.
 7. **The badge opens our own page** (`docs/open/` on GitHub Pages from `main`), not vscode.dev/redirect: values in the
    fragment (private), checked with the extension's rules and never forwarded as given (no open redirect), with help

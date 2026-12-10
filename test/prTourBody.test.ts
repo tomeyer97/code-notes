@@ -1,5 +1,5 @@
 // The PR tour CLI's words (cli/pr-tour/body.ts): the tour's status line, the badge's address, a journey title made
-// plain. The whole comment and check run, byte for byte: test/cli/golden-pr-tour.test.mjs.
+// plain. The whole comment, byte for byte: test/cli/golden-pr-tour.test.mjs.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { badgeUrl, NO_TOUR, plain, statusLine } from '../cli/pr-tour/body'

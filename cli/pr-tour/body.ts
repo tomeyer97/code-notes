@@ -1,4 +1,4 @@
-// The comment's text and the check run's: a few short lines and the marker that finds the comment again. Pure: the
+// The comment's text: a few short lines and the marker that finds the comment again. Pure: the
 // golden tests pin it.
 //   [badge](the open page, which opens the vscode:// link)
 //   Tour by `ada` · 7 steps · for a1b2c3d      or      Opens this PR in VS Code · no tour yet
@@ -15,8 +15,6 @@ export const BADGE_TEXT = 'Tour this PR in VS Code'
 export const OPEN_TEXT = 'Open in VS Code'
 /** No tour yet: what the click does, and that nothing is written by it. */
 export const NO_TOUR = 'Opens this PR in VS Code · no tour yet'
-/** The check run's name (the merge box and the Checks tab). */
-export const CHECK_NAME = 'PR tour'
 
 /** The badge image at `ref` of the action (the tag, branch or commit it runs from): the SVG committed in action/. */
 export const badgeUrl = (ref: string): string =>
@@ -56,25 +54,6 @@ function tourLines(p: CommentParts): string[] {
 
 const journeysLine = (p: CommentParts) =>
   `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`
-
-/** The check run: always a passing conclusion (it never blocks merging); the link as its details and in its summary. */
-export interface CheckRunText { title: string; summary: string; conclusion: 'success' | 'neutral'; detailsUrl: string }
-
-export function checkRunText(p: CommentParts): CheckRunText {
-  const detailsUrl = prOpenUrl(p.link, p.openPage)
-  const status = p.tour ? statusLine(p.tour) : p.small ? '' : NO_TOUR
-  const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...(status ? [status] : [])].join('\n\n')
-  const ready = !!p.tour && !isProblem(p.tour)
-  return { title: titleOf(p), summary, conclusion: ready ? 'success' : 'neutral', detailsUrl }
-}
-
-/** The check run's title: the tour's state, or why there is none. */
-function titleOf(p: CommentParts): string {
-  const t = p.tour
-  if (isProblem(t)) return t.problem === 'newer' ? 'Tour needs a newer Code Journeys' : 'Tour can\'t be read'
-  if (t) return `Tour ready · ${count(t.steps, 'step')}`
-  return p.small ? 'Small change' : 'No tour yet'
-}
 
 /**
  * The tour's line: who committed it, how long, for which commit (not how far behind: the comment is not updated on

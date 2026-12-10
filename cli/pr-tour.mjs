@@ -215,7 +215,6 @@ var MARKER = "<!-- code-notes-pr-tour -->";
 var BADGE_TEXT = "Tour this PR in VS Code";
 var OPEN_TEXT = "Open in VS Code";
 var NO_TOUR = "Opens this PR in VS Code · no tour yet";
-var CHECK_NAME = "PR tour";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
   const lines = p.small ? smallLines(p) : tourLines(p);
@@ -233,19 +232,6 @@ function tourLines(p) {
   return [badge, statusLine(p.tour), ...p.journeys.length ? [journeysLine(p)] : []];
 }
 var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`;
-function checkRunText(p) {
-  const detailsUrl = prOpenUrl(p.link, p.openPage);
-  const status = p.tour ? statusLine(p.tour) : p.small ? "" : NO_TOUR;
-  const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...status ? [status] : []].join("\n\n");
-  const ready = !!p.tour && !isProblem(p.tour);
-  return { title: titleOf(p), summary, conclusion: ready ? "success" : "neutral", detailsUrl };
-}
-function titleOf(p) {
-  const t = p.tour;
-  if (isProblem(t)) return t.problem === "newer" ? "Tour needs a newer Code Journeys" : "Tour can't be read";
-  if (t) return `Tour ready · ${count(t.steps, "step")}`;
-  return p.small ? "Small change" : "No tour yet";
-}
 function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
@@ -340,28 +326,6 @@ function toRanges(sorted) {
     else ranges.push({ start: n, end: n });
   }
   return ranges;
-}
-
-// cli/pr-tour/checkRun.ts
-async function upsertCheckRun(gh, ctx, t) {
-  const want = {
-    name: CHECK_NAME,
-    details_url: t.detailsUrl,
-    status: "completed",
-    conclusion: t.conclusion,
-    output: { title: t.title, summary: t.summary }
-  };
-  const query = `check_name=${encodeURIComponent(CHECK_NAME)}`;
-  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?${query}`);
-  const mine = (Array.isArray(found?.check_runs) ? found.check_runs : []).find((c) => c?.name === CHECK_NAME);
-  if (!mine) {
-    await gh.call("POST", `/repos/${ctx.repo}/check-runs`, { ...want, head_sha: ctx.head });
-    return "created";
-  }
-  const same = mine.details_url === t.detailsUrl && mine.conclusion === t.conclusion && mine.output?.title === t.title && mine.output?.summary === t.summary;
-  if (same) return "unchanged";
-  await gh.call("PATCH", `/repos/${ctx.repo}/check-runs/${mine.id}`, want);
-  return "updated";
 }
 
 // cli/pr-tour/comment.ts
@@ -761,16 +725,16 @@ var VERSION = true ? "0.27.0" : "0.0.0";
 
 // cli/pr-tour/main.ts
 var EXIT = { ok: 0, failed: 2 };
-var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Journeys,
+var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Journeys,
 docs/pr-tours.md)
 
-  comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
-             or pull_request; on push, for the pushed branch's open pull request)
+  comment    create or update the comment (in a GitHub workflow on pull_request_target or pull_request; on push, for
+             the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
 PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
 PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
-Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`;
+Exit 0: done; 2: the comment couldn't be updated (one line says why).`;
 async function main(argv, env, print) {
   const [cmd] = argv;
   if (cmd === "comment") return comment(env, print);
@@ -797,20 +761,11 @@ async function comment(env, print) {
     return EXIT.failed;
   }
   const gh = github(r.ctx.api, r.ctx.token);
-  let parts;
   try {
-    parts = await partsFor(gh, r.ctx);
-    print(`PR tour comment ${await upsertComment(gh, r.ctx, commentBody(parts))} on #${r.ctx.pr}.`);
+    const body = commentBody(await partsFor(gh, r.ctx));
+    print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
   } catch (e) {
     return refused2(e);
-  }
-  try {
-    print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`);
-  } catch (e) {
-    onApiError(e, (err) => {
-      const why = err.status === 403 ? "the workflow needs `checks: write` in its permissions" : oneLine(err.message);
-      print(`::warning::PR tour: no check run (${why}); the comment is up to date.`);
-    });
   }
   return EXIT.ok;
 }

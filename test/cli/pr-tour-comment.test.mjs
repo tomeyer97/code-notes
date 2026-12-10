@@ -1,5 +1,5 @@
 // `pr-tour comment` against a fake GitHub API (helpers/prTour.mjs): one comment, created then updated in place, never
-// a second one; the "PR tour" check run beside it; the tour's status from the check file or the shared tour file (who
+// a second one, and nothing else (no check run); the tour's status from the check file or the shared tour file (who
 // committed it, for which commit, or why it can't be used); the journeys on the changed lines, as links; a small change's
 // one line; and a refused call: exit 2 with one line, the comment untouched.
 import { test } from 'node:test'
@@ -28,14 +28,15 @@ test('the first run creates the comment; the next updates it in place, never a s
   await withApi({ comments: [{ id: 1, body: 'LGTM' }] }, async (api) => {
     const r = await runComment(cli, prEnv(api.url))
     assert.equal(r.code, cli.EXIT.ok, log(r))
-    assert.deepEqual(r.lines, ['PR tour comment created on #5.', 'PR tour check run created.'])
+    assert.deepEqual(r.lines, ['PR tour comment created on #5.'])
     assert.equal(api.comments.length, 2)
     assert.ok(api.comments[1].body.includes(cli.MARKER))
     assert.equal(api.calls.find((c) => c.method === 'POST').headers.authorization, 'Bearer t')
 
     const again = await runComment(cli, prEnv(api.url))
-    assert.deepEqual(again.lines, ['PR tour comment unchanged on #5.', 'PR tour check run unchanged.'])
-    assert.equal(api.calls.filter((c) => c.method !== 'GET').length, 2, 'nothing written when nothing changed (the comment, the check run: once)')
+    assert.deepEqual(again.lines, ['PR tour comment unchanged on #5.'])
+    assert.equal(api.calls.filter((c) => c.method !== 'GET').length, 1, 'nothing written when nothing changed (the comment: once)')
+    assert.ok(!api.calls.some((c) => c.path.includes('check-runs')), 'no check run: the comment is the one entry')
   })
 })
 
@@ -45,7 +46,7 @@ test('a new head with a tour: the same comment is updated', async () => {
     trees: tourAtHead(JSON.stringify(tour(3, HEAD))), committers: { '.code-notes/tours/feat-refunds.json': 'bob' },
   }, async (api) => {
     const r = await runComment(cli, prEnv(api.url))
-    assert.deepEqual(r.lines, ['PR tour comment updated on #5.', 'PR tour check run created.'])
+    assert.deepEqual(r.lines, ['PR tour comment updated on #5.'])
     assert.equal(api.comments.length, 1)
     assert.equal(commentLine(api, 1), 'Tour by `bob` · 3 steps · for a1b2c3d', 'whoever committed the tour, never an @-mention')
     assert.equal(api.calls.find((c) => c.method === 'PATCH').path, '/repos/o/shop/issues/comments/7')
@@ -79,7 +80,6 @@ test('open-page: a company\'s own https copy of the page is linked instead; anyt
   await withApi({ prFiles: PR_FILES }, async (api) => {
     await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: 'https://tours.example.com/open/' }))
     assert.match(commentLine(api, 0), /\]\(https:\/\/tours\.example\.com\/open\/#repo=o%2Fshop&pr=5&head=[0-9a-f]{40}&/)
-    assert.match(api.checkRuns[0].details_url, /^https:\/\/tours\.example\.com\/open\/#repo=/)
     await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: '' }))
     assert.ok(commentLine(api, 0).includes(`](${PAGE}#repo=`), 'empty: Code Journeys\' own page')
     for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)', 'https://user:pw@tours.example.com/', 'https://tours.example.com/open/#x', 'tours.example.com/open/']) {
@@ -98,38 +98,6 @@ test('the badge comes from the ref the action runs from (PR_TOUR_ACTION_REF)', a
   })
 })
 
-test('the check run: the head\'s "PR tour", the link as its details and in its summary, never failing; updated in place', async () => {
-  await withApi({ prFiles: PR_FILES }, async (api) => {
-    await runComment(cli, prEnv(api.url))
-    assert.equal(api.checkRuns.length, 1)
-    const run = api.checkRuns[0]
-    assert.equal(run.name, 'PR tour')
-    assert.equal(run.head_sha, HEAD)
-    assert.equal(run.status, 'completed')
-    assert.equal(run.conclusion, 'neutral')
-    assert.ok(run.details_url.startsWith(`${PAGE}#repo=o%2Fshop&pr=5&head=${HEAD}`), run.details_url)
-    assert.deepEqual(run.output, { title: 'No tour yet', summary: `[Tour this PR in VS Code](${run.details_url})\n\nOpens this PR in VS Code · no tour yet` })
-  })
-  const earlier = [{ id: 3, name: 'PR tour', conclusion: 'neutral', output: {} }]
-  await withApi({ prFiles: PR_FILES, checkRuns: earlier, trees: tourAtHead(JSON.stringify(tour(4, HEAD))) }, async (withTour) => {
-    const r = await runComment(cli, prEnv(withTour.url))
-    assert.equal(r.lines[1], 'PR tour check run updated.')
-    assert.equal(withTour.checkRuns.length, 1)
-    assert.equal(withTour.checkRuns[0].conclusion, 'success')
-    assert.equal(withTour.checkRuns[0].output.title, 'Tour ready · 4 steps')
-    assert.equal(withTour.calls.find((c) => c.method === 'PATCH').path, '/repos/o/shop/check-runs/3')
-  })
-})
-
-test('a refused check run (no checks: write): a warning, the comment is posted and the job passes', async () => {
-  await withApi({ prFiles: PR_FILES, refuse: 'POST /repos/o/shop/check-runs' }, async (api) => {
-    const r = await runComment(cli, prEnv(api.url))
-    assert.equal(r.code, cli.EXIT.ok)
-    assert.deepEqual(r.lines, ['PR tour comment created on #5.', '::warning::PR tour: no check run (the workflow needs `checks: write` in its permissions); the comment is up to date.'])
-    assert.equal(api.comments.length, 1)
-  })
-})
-
 test('a small change: one line "Open in VS Code", no tour offered, no journeys; a shared tour is still named', async () => {
   await withApi({ prFiles: SMALL_FILES, trees: { [BASE]: JOURNEYS } }, async (api) => {
     await runComment(cli, prEnv(api.url))
@@ -137,8 +105,6 @@ test('a small change: one line "Open in VS Code", no tour offered, no journeys; 
     assert.match(lines(body)[0], /^\[Open in VS Code\]\(https:\/\/tomeyer97\.github\.io\/code-notes\/open\/#repo=[^)]+\)$/)
     assert.equal(lines(body)[1], '')
     assert.doesNotMatch(body, /tour yet|Journeys/)
-    assert.equal(api.checkRuns[0].output.title, 'Small change')
-    assert.equal(api.checkRuns[0].output.summary, `[Open in VS Code](${api.checkRuns[0].details_url})`)
   })
   await withApi({ prFiles: SMALL_FILES, trees: tourAtHead(JSON.stringify(tour(2, HEAD))) }, async (shared) => {
     await runComment(cli, prEnv(shared.url))
@@ -169,16 +135,14 @@ test('a tour written for an older head names its commit only: no "N commits behi
 test('a tour file that can\'t be read, or is in a newer format, is named: it is not "no tour"', async () => {
   const file = '.code-notes/tours/feat-refunds.json'
   const cases = [
-    ['{\n  "steps": [],\n}', `The tour in \`${file}\` (line 3) can't be read: fix or delete it`, 'Tour can\'t be read'],
-    [JSON.stringify({ title: 'no steps' }), `The tour in \`${file}\` can't be read: fix or delete it`, 'Tour can\'t be read'],
-    [JSON.stringify({ ...tour(3, HEAD), version: 3 }), `The tour in \`${file}\` is format v3: it needs a newer Code Journeys`, 'Tour needs a newer Code Journeys'],
+    ['{\n  "steps": [],\n}', `The tour in \`${file}\` (line 3) can't be read: fix or delete it`],
+    [JSON.stringify({ title: 'no steps' }), `The tour in \`${file}\` can't be read: fix or delete it`],
+    [JSON.stringify({ ...tour(3, HEAD), version: 3 }), `The tour in \`${file}\` is format v3: it needs a newer Code Journeys`],
   ]
-  for (const [text, want, title] of cases) {
+  for (const [text, want] of cases) {
     await withApi({ trees: { [HEAD]: { [file]: text } }, prFiles: PR_FILES }, async (api) => {
       await runComment(cli, prEnv(api.url))
       assert.equal(commentLine(api, 1), want)
-      assert.equal(api.checkRuns[0].output.title, title)
-      assert.equal(api.checkRuns[0].conclusion, 'neutral')
     })
   }
 })
@@ -207,9 +171,8 @@ test('a push that changed the tour: the branch\'s open pull request gets its com
   await withApi({ prFiles: PR_FILES, pulls: [fork, PULL], trees: tourAtHead(JSON.stringify(tour(3, HEAD))) }, async (api) => {
     const r = await runComment(cli, pushEnv(api.url))
     assert.equal(r.code, cli.EXIT.ok, log(r))
-    assert.deepEqual(r.lines, ['PR tour comment created on #5.', 'PR tour check run created.'])
+    assert.deepEqual(r.lines, ['PR tour comment created on #5.'])
     assert.equal(commentLine(api, 1), 'Tour · 3 steps · for a1b2c3d')
-    assert.equal(api.checkRuns[0].head_sha, HEAD)
     const none = await runComment(cli, pushEnv(api.url, 'other'))
     assert.deepEqual(none, { code: cli.EXIT.ok, lines: ['PR tour: no open pull request from other; nothing to update.'] })
   })

@@ -73,8 +73,7 @@ checks that file on the merge request. How to use it, its settings and the CI re
 
 ## PR tours
 
-Every pull request gets a **Tour this PR in VS Code** link, as a comment and as a "PR tour" check (merge box, Checks
-tab). One click opens the pull request in VS Code, in a worktree next to your own checkout (below). The comment says
+Every pull request gets a **Tour this PR in VS Code** link in one comment. One click opens the pull request in VS Code, in a worktree next to your own checkout (below). The comment says
 whether it has a tour yet (who committed it, how many steps, for which commit) and links the repository's journeys
 that walk the changed code. A small change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 
@@ -84,7 +83,7 @@ this workflow as the base branch has it, so the pull request adding it gets no c
 reopened or when their tour changes. Or copy it:
 
 ```yaml
-# Code Journeys PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# Code Journeys PR tours: a "Tour this PR in VS Code" comment on every pull request
 # (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
 # shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
 # GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
@@ -97,7 +96,6 @@ on:
     paths: ['.code-notes/tours/**', 'understanding/**']
 permissions:
   pull-requests: write
-  checks: write
   contents: read
 jobs:
   comment:

@@ -53,3 +53,9 @@ test('the workflow at this version whose triggers are an older setup\'s is not c
   assert.equal(workflowIsCurrent(OLD_SETUP, '1.2.3'), false)
   assert.equal(workflowIsCurrent(OLD_SETUP.replace('v0.1.0', 'v1.2.3'), '1.2.3'), false)
 })
+
+test('a workflow that still grants checks: write (for the check run an older version posted) is current: harmless', () => {
+  const w = prTourWorkflow('1.2.3').replace('  pull-requests: write\n', '  pull-requests: write\n  checks: write\n')
+  assert.ok(w.includes('checks: write'))
+  assert.equal(workflowIsCurrent(w, '1.2.3'), true)
+})

@@ -35,11 +35,12 @@ test('every use of the action names this version\'s tag', () => {
   }
 })
 
-test('the recipe: pull_request_target on opened, reopened and ready_for_review, a push only when a shared tour changed; write pull requests and checks, read contents; one step', () => {
+test('the recipe: pull_request_target on opened, reopened and ready_for_review, a push only when a shared tour changed; write pull requests, read contents (no check run); one step', () => {
   const r = prTourWorkflow(version)
   assert.match(r, /^on:\n {2}pull_request_target:\n {4}types: \[opened, reopened, ready_for_review\]\n {2}push:\n {4}branches-ignore: \[main, master\]\n {4}paths: \['\.code-notes\/tours\/\*\*', 'understanding\/\*\*'\]$/m)
   assert.doesNotMatch(r, /synchronize/, 'not on every push: a private repository pays a minute for each run')
-  assert.match(r, /^permissions:\n {2}pull-requests: write\n {2}checks: write\n {2}contents: read$/m)
+  assert.match(r, /^permissions:\n {2}pull-requests: write\n {2}contents: read$/m)
+  assert.doesNotMatch(r, /checks:/, 'no check run: the comment is the one entry')
   assert.equal([...r.matchAll(/^ {6}- /gm)].length, 1)
   assert.match(r, new RegExp(`^ {6}- uses: ${ACTION}@v${version.replace(/\./g, '\\.')}$`, 'm'))
   assert.doesNotMatch(r, /actions\/checkout/, 'never checks out the pull request')

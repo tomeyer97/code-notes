@@ -51,15 +51,13 @@ export function pushEnv(api, branch = 'feat/refunds') {
  *   { ahead_by, files, commits }; missing: 404, a commit dropped);
  * - `commitFiles`: each commit's changed files ({ [sha]: [path] }), for GET /commits/<sha>;
  * - `committers`: the login of the last commit touching a path ({ [path]: login }), for GET /commits?path=…;
- * - `checkRuns`: the head's check runs already there; created and updated ones end up in the same array;
  * - `comments`: the issue comments already there; created and updated ones end up in the same array;
  * - `pulls`: the open pull requests the pulls API lists (for a push event), filtered by its `head=owner:branch`;
  * - `refuse`: "METHOD path-prefix" of calls answered 403.
- * Returns { url, close, calls, comments, checkRuns }.
+ * Returns { url, close, calls, comments }.
  */
-export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, committers = {}, checkRuns = [], pulls = [], refuse } = {}) {
+export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, committers = {}, pulls = [], refuse } = {}) {
   const list = [...comments]
-  const runs = [...checkRuns]
   let id = Math.max(100, ...list.map((c) => c.id))
   const page = (items, q) => {
     const per = Number(q.get('per_page') ?? 30), n = Number(q.get('page') ?? 1)
@@ -83,18 +81,6 @@ export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments
     }
     const one = new RegExp(`^${repo}/commits/([0-9a-f]+)$`).exec(p)
     if (m === 'GET' && one) return commitFiles[one[1]] && [200, { sha: one[1], files: commitFiles[one[1]].map((filename) => ({ filename })) }]
-    if (m === 'GET' && p === `${repo}/commits/${HEAD}/check-runs`) return [200, { total_count: runs.length, check_runs: runs.filter((r) => r.name === q.get('check_name')) }]
-    if (m === 'POST' && p === `${repo}/check-runs`) {
-      const r = { id: ++id, ...b }
-      runs.push(r)
-      return [201, r]
-    }
-    const run = new RegExp(`^${repo}/check-runs/(\\d+)$`).exec(p)
-    const r = run && runs.find((x) => x.id === Number(run[1]))
-    if (m === 'PATCH' && r) {
-      Object.assign(r, b)
-      return [200, r]
-    }
     if (m === 'GET' && p === `${repo}/issues/${PR}/comments`) return [200, page(list, q)]
     if (m === 'POST' && p === `${repo}/issues/${PR}/comments`) {
       const c = { id: ++id, body: b.body }
@@ -108,7 +94,7 @@ export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments
       return [200, c]
     }
   })
-  return { ...api, comments: list, checkRuns: runs }
+  return { ...api, comments: list }
 }
 
 /** The contents API's answer for `p` in a commit's files: the file's raw text, a folder's listing, or 404. */

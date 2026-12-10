@@ -1,5 +1,3 @@
 [Open in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)
 
 <!-- code-notes-pr-tour -->
---- check run "PR tour" (neutral): Small change
-[Open in VS Code](https://tomeyer97.github.io/code-notes/open/#repo=o%2Fshop&pr=5&head=a1b2c3d444444444444444444444444444444444&branch=feat%2Frefunds&base=main&author=ada)

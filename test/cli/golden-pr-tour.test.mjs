@@ -1,6 +1,6 @@
 // Golden tests (test/README.md) of the PR tour comment, byte for byte, as `pr-tour comment` posts it to a fake GitHub
 // API: no tour, a tour of the head, a tour of an older commit (named, never "N commits behind"), one that can't be read, the
-// journeys line, and a small change's one line; and the check run's title and summary beside each.
+// journeys line, and a small change's one line.
 // The version in the badge's URL is replaced by <version> (it changes with every release, the text does not).
 import { test } from 'node:test'
 import { createRequire } from 'node:module'
@@ -11,14 +11,12 @@ const require = createRequire(import.meta.url)
 const { expectGolden } = require('../../out/test/golden.js')
 const cli = await prTourCli()
 
-/** The comment posted for a pull request with `heads` (its head's files) and `api` options, then its check run. */
+/** The comment posted for a pull request with `heads` (its head's files) and `api` options. */
 async function commentFor(heads = {}, opts = {}) {
   const api = await fakePrApi({ trees: { [BASE]: JOURNEYS, [HEAD]: heads }, prFiles: PR_FILES, ...opts })
   try {
     await runComment(cli, prEnv(api.url))
-    const run = api.checkRuns.at(-1)
-    const check = `--- check run "${run.name}" (${run.conclusion}): ${run.output.title}\n${run.output.summary}\n`
-    return `${api.comments.at(-1).body}${check}`.replaceAll(`/v${cli.VERSION}/`, '/v<version>/')
+    return api.comments.at(-1).body.replaceAll(`/v${cli.VERSION}/`, '/v<version>/')
   } finally { api.close() }
 }
 

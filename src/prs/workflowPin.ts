@@ -46,13 +46,16 @@ function recipeBlocks(version: string): { on: string; permissions: string } {
 
 const withNewline = (t: string) => (t.endsWith('\n') ? t : `${t}\n`)
 
+/** A `permissions:` block without `checks: write`: an older setup's grant for the check run (gone), harmless. */
+const withoutChecks = (block: string) => block.replace(/^[ \t]+checks:[ \t]*write[ \t]*\n/m, '')
+
 /** The workflow runs when this version's recipe does, with its permissions, at this version (a sha pin noted as it). */
 export function workflowIsCurrent(text: string, version: string): boolean {
   const pin = actionPin(text)
   if (!pin || !pinIsCurrent(pin, version)) return false
   const t = withNewline(text)
   const recipe = recipeBlocks(version)
-  return ON.exec(t)?.[0] === recipe.on && PERMISSIONS.exec(t)?.[0] === recipe.permissions
+  return ON.exec(t)?.[0] === recipe.on && withoutChecks(PERMISSIONS.exec(t)?.[0] ?? '') === recipe.permissions
 }
 
 /**

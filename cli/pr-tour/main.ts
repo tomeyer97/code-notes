@@ -2,9 +2,8 @@
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
 import { OPEN_PAGE, validOptionals } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
-import { checkRunText, commentBody, type CommentParts } from './body'
+import { commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
-import { upsertCheckRun } from './checkRun'
 import { upsertComment } from './comment'
 import { contextFromPull, readContext, type PrContext, type Resolved } from './env'
 import { baseJourneys, rankJourneys } from './journeys'
@@ -14,16 +13,16 @@ import { VERSION } from './version'
 /** 0: the comment is up to date; 2: it couldn't be (the reason is the one line printed). */
 export const EXIT = { ok: 0, failed: 2 } as const
 
-const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Journeys,
+const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Journeys,
 docs/pr-tours.md)
 
-  comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
-             or pull_request; on push, for the pushed branch's open pull request)
+  comment    create or update the comment (in a GitHub workflow on pull_request_target or pull_request; on push, for
+             the pushed branch's open pull request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
 PR_TOUR_JOURNEYS_FOLDER (default: journeys), PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}) and
 PR_TOUR_OPEN_PAGE (the https page the badge links to; default: ${OPEN_PAGE}).
-Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`
+Exit 0: done; 2: the comment couldn't be updated (one line says why).`
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
   const [cmd] = argv
@@ -52,21 +51,11 @@ async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): P
     return EXIT.failed
   }
   const gh = github(r.ctx.api, r.ctx.token)
-  let parts: CommentParts
   try {
-    parts = await partsFor(gh, r.ctx)
-    print(`PR tour comment ${await upsertComment(gh, r.ctx, commentBody(parts))} on #${r.ctx.pr}.`)
+    const body = commentBody(await partsFor(gh, r.ctx))
+    print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`)
   } catch (e) {
     return refused(e)
-  }
-  try {
-    print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`)
-  } catch (e) {
-    // The comment is there: a missing check run is a warning (an older workflow without `checks: write`), not a failure.
-    onApiError(e, (err) => {
-      const why = err.status === 403 ? 'the workflow needs `checks: write` in its permissions' : oneLine(err.message)
-      print(`::warning::PR tour: no check run (${why}); the comment is up to date.`)
-    })
   }
   return EXIT.ok
 }
