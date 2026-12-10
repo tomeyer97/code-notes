@@ -38,6 +38,6 @@ test('changes no step covers; steps on the change and context', () => {
   const ranges = new Map([...h].map(([f, hs]) => [f, changedRanges(hs)]))
   assert.deepEqual(changedSteps(ranges, steps), [1])
   assert.equal(notCoveredLine([]), undefined)
-  assert.equal(notCoveredLine(['src/a.js', 'b.js']), 'Not in the tour: new changes in a.js, b.js')
+  assert.equal(notCoveredLine(['src/a.js', 'b.js']), 'Not in the tour: new changes in a.js and b.js')
   assert.equal(notCoveredLine(['a', 'b', 'c', 'd', 'e']), 'Not in the tour: new changes in a, b, c and 2 more')
 })

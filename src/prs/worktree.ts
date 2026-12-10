@@ -8,8 +8,9 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { failureOfGit, PrFailure } from '../core/prFailure'
-import type { PrLink } from '../core/prLink'
+import { shortSha, type PrLink } from '../core/prLink'
 import { gitTry, NETWORK_GIT, statusPaths, type GitLimits } from '../platform/git'
+import { oldWorktreeName, worktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
 import { keepInStash, moveClean, putBack, saveEdits } from './keptEdits'
 import { commitsBehind } from './tourGit'
@@ -52,8 +53,6 @@ export interface PrWorktree {
 
 /** The default folder of a clone's pull request worktrees. */
 export const worktreesFolder = (clone: string) => `${path.resolve(clone)}.worktrees`
-/** The worktree folder's name: the repository and the pull request ("shop-pr-12"), so windows can be told apart. */
-export const worktreeName = (l: Pick<PrLink, 'repo' | 'pr'>) => `${l.repo.split('/')[1]}-pr-${l.pr}`
 /** Where pull request `l`'s worktree goes in `folder`. */
 export const worktreePath = (folder: string, l: Pick<PrLink, 'repo' | 'pr'>) => path.join(folder, worktreeName(l))
 
@@ -70,7 +69,7 @@ async function git(cwd: string, args: string[], limits?: GitLimits): Promise<str
 async function fetchHead(clone: string, remote: string, l: PrLink, deps: WorktreeDeps): Promise<string> {
   await git(clone, ['fetch', '--no-tags', '--', remote, `pull/${l.pr}/head`], NETWORK_GIT)
   const head = await git(clone, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'])
-  if (head !== l.head) deps.log(`pull request #${l.pr}: the link names ${l.head.slice(0, 12)}, ${remote} has ${head.slice(0, 12)} (newer commits): opening that`)
+  if (head !== l.head) deps.log(`pull request #${l.pr}: the link names ${shortSha(l.head)}, ${remote} has ${shortSha(head)} (newer commits): opening that`)
   return head
 }
 
@@ -91,7 +90,7 @@ async function worktreesOf(clone: string): Promise<string[]> {
 /** The pull request's worktree the clone has already: in either folder, or by the older name (`pr-<n>`). */
 async function existingWorktree(clone: string, l: PrLink, folders: WorktreeFolders): Promise<string | undefined> {
   const registered = new Set(await worktreesOf(clone))
-  const candidates = [worktreePath(folders.same, l), worktreePath(folders.fork, l), path.join(worktreesFolder(clone), `pr-${l.pr}`)]
+  const candidates = [worktreePath(folders.same, l), worktreePath(folders.fork, l), path.join(worktreesFolder(clone), oldWorktreeName(l.pr))]
   return candidates.find((c) => fs.existsSync(c) && registered.has(realPath(c)))
 }
 
@@ -109,7 +108,7 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, answer: 'keep'
   let sha: string
   try {
     sha = await saveEdits(wt, name)
-    deps.log(`${wt}: edits saved as ${sha.slice(0, 12)} ("${name}")`)
+    deps.log(`${wt}: edits saved as ${shortSha(sha)} ("${name}")`)
     await moveClean(wt, head)
   } catch (e) {
     throw new PrFailure('git', e instanceof Error ? e.message : String(e))

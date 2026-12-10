@@ -12,13 +12,14 @@ import { DEFAULT_HOST, parsePrLink, type PrLink } from '../core/prLink'
 import { log, stored } from '../platform/host'
 import { showError } from '../platform/run'
 import { STATE } from '../platform/state'
+import { worktreeName } from '../platform/prWorktreeFolder'
 import { askForClone } from './askClone'
 import { inspectClone, realPath } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
 import { dirtyQuestion, openedNotice } from './openTexts'
 import { keepRecord, openWindows, repoKeyOf, sendRequest, taken, targetWindow, type WindowMode } from './reviewWindows'
-import { prepareWorktree, worktreeName, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './worktree'
+import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './worktree'
 
 /** How long a window has to take a link handed to it before this window acts on it itself. */
 const HANDOFF_WAIT_MS = 3000

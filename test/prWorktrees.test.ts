@@ -7,7 +7,7 @@ import { atRiskLine, listPrWorktrees, prOfWorktree, removalSummary, removePrWork
 import { ageText, cleanupRow, STALE_DAYS } from '../src/prs/cleanupRows'
 import { prepareWorktree, worktreePath, worktreesFolder } from '../src/prs/worktree'
 import { prRepos, type PrRepos } from './helpers/prRepo'
-import { isPrWorktreeFolder } from '../src/platform/prWorktreeFolder'
+import { isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
 
 const NO_ASK = { askDirty: async () => undefined, log: () => undefined }
 
@@ -89,4 +89,13 @@ test('a pull request worktree is told by its folder (name, and .git a file): not
     assert.equal(isPrWorktreeFolder(path.join(r.root, 'my-pr-9')), false, 'a folder of that name that is no worktree')
     assert.equal(r.inClone('-C', wt, 'status', '--porcelain'), '', 'clean as it was made')
   } finally { r.cleanup() }
+})
+
+test('the worktree folder\'s name is made and read in one place: "<repo>-pr-<n>", or the older "pr-<n>"', () => {
+  assert.equal(repoName({ repo: 'octo/shop' }), 'shop')
+  assert.equal(worktreeName({ repo: 'octo/shop', pr: 12 }), 'shop-pr-12')
+  assert.equal(prOfWorktreeName(worktreeName({ repo: 'octo/my-pr-tools', pr: 12 })), 12)
+  assert.equal(prOfWorktreeName(oldWorktreeName(8)), 8)
+  assert.equal(prOfWorktreeName('shop'), undefined)
+  assert.equal(prOfWorktreeName('shop-pr-0'), undefined)
 })

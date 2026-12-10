@@ -7,6 +7,7 @@
 // describes the whole feature.
 import * as path from 'path'
 import * as vscode from 'vscode'
+import { shortSha } from '../core/prLink'
 import { hideInReviewWindow } from '../check/statusItem'
 import { Cmd } from '../platform/commands'
 import { setCtx } from '../platform/context'
@@ -48,7 +49,7 @@ async function take(storage: string, folder: string): Promise<PrIntent | undefin
   const intent = await takeIntent(storage, folder, new Date())
   if (!intent) return undefined
   pending = intent
-  log().info(`opened for pull request #${intent.pr} of ${intent.repo} at ${intent.head.slice(0, 12)}`)
+  log().info(`opened for pull request #${intent.pr} of ${intent.repo} at ${shortSha(intent.head)}`)
   return intent
 }
 

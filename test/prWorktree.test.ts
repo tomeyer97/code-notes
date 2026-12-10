@@ -7,7 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
 import { PrFailure } from '../src/core/prFailure'
-import type { PrLink } from '../src/core/prLink'
+import { shortSha, type PrLink } from '../src/core/prLink'
 import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
 import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
 import { prRepos, type PrRepos } from './helpers/prRepo'
@@ -75,7 +75,7 @@ test('update: moved to the new head without a question when clean; at the head a
     const d = deps()
     const wt = await prepareWorktree(r.clone, 'origin', link(first), d)
     assert.deepEqual(wt, { path: at(r), head: second, state: 'moved', fork: false })
-    assert.ok(d.logged.some((l) => l.includes(second.slice(0, 12))), 'the newer head is logged')
+    assert.ok(d.logged.some((l) => l.includes(shortSha(second))), 'the newer head is logged')
     fs.writeFileSync(path.join(wt!.path, 'scratch.txt'), 'mine\n')
     const again = deps('discard')
     assert.equal((await prepareWorktree(r.clone, 'origin', link(second), again))?.state, 'current')

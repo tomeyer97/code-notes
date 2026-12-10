@@ -8,6 +8,7 @@ import * as vscode from 'vscode'
 import { failureOfGit, prLabel, PrFailure } from '../core/prFailure'
 import type { PrLink } from '../core/prLink'
 import { gitTry, NETWORK_GIT } from '../platform/git'
+import { repoName } from '../platform/prWorktreeFolder'
 import { inspectClone } from './cloneGit'
 import { cloneParent, locateRefusal } from './clones'
 
@@ -31,7 +32,7 @@ function defaultCloneDir(): string | undefined {
 
 /** Clones the repository into `parent`/<name>; the clone's folder. */
 async function cloneInto(l: PrLink, parent: string): Promise<string> {
-  const dir = path.join(parent, l.repo.split('/')[1])
+  const dir = path.join(parent, repoName(l))
   if (fs.existsSync(dir)) throw new PrFailure('cloneTargetExists', dir)
   const r = await gitTry(parent, ['clone', '--', `https://${l.host}/${l.repo}.git`, dir], NETWORK_GIT)
   if (!r.ok) throw new PrFailure(failureOfGit(r.err, r.spawnFailed), `git clone: ${r.err}`)
@@ -61,7 +62,7 @@ async function locate(l: PrLink, start?: string): Promise<string | undefined> {
 /** Asks where the clone is: cloned now (where the other clones are, or elsewhere) or located. Undefined: cancelled. */
 export async function askForClone(l: PrLink, remembered: readonly string[]): Promise<string | undefined> {
   const parent = cloneParent(remembered, defaultCloneDir())
-  const target = parent && path.join(parent, l.repo.split('/')[1])
+  const target = parent && path.join(parent, repoName(l))
   const items = [
     ...(target && !fs.existsSync(target) ? [{ label: `$(repo-clone) Clone to ${shown(target)}`, run: () => cloneInto(l, parent!) }] : []),
     { label: `$(repo-clone) Clone ${l.repo} into…`, run: () => cloneElsewhere(l, parent) },

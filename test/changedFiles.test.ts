@@ -1,7 +1,7 @@
 // The offer's changed files (src/core/changedFiles.ts): by top folder, at most 6 names, then "… N more".
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupChangedFiles, moreLine } from '../src/core/changedFiles'
+import { groupChangedFiles, moreLine, shortList } from '../src/core/changedFiles'
 
 test('grouped by top folder, the biggest group first; root files in the "" group', () => {
   const r = groupChangedFiles(['src/a.ts', 'README.md', 'src/b/c.ts', 'test/a.test.ts'])
@@ -25,4 +25,13 @@ test('at most 6 names in all, then "… N more"', () => {
 test('a file listed twice counts once; none: no groups', () => {
   assert.equal(groupChangedFiles(['a.js', 'a.js']).total, 1)
   assert.deepEqual(groupChangedFiles([]), { groups: [], more: 0, total: 0 })
+})
+
+test('names in a sentence: "a and b", "a, b and c", then "and N more"', () => {
+  assert.equal(shortList([]), '')
+  assert.equal(shortList(['a']), 'a')
+  assert.equal(shortList(['a', 'b']), 'a and b')
+  assert.equal(shortList(['a', 'b', 'c']), 'a, b and c')
+  assert.equal(shortList(['a', 'b', 'c', 'd', 'e']), 'a, b, c and 2 more')
+  assert.equal(shortList(['a', 'b', 'c'], 2), 'a, b and 1 more')
 })

@@ -4,6 +4,7 @@
 // No tour, or "Write my own": the pull request's page (prPage.ts). The change is marked in the editor meanwhile.
 import * as vscode from 'vscode'
 import { mapRange } from '../core/prDiffMap'
+import { shortSha } from '../core/prLink'
 import { canShareTour, withPr, type PrRef } from '../core/prTour'
 import type { Journeys } from '../journeys/journeys'
 import type { MapPanel } from '../journeys/mapPanel'
@@ -221,7 +222,7 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
       return
     }
     await savePersonalTour(lj.uri.fsPath, withPr(raw as Record<string, unknown>, { ...shown.pr, head }))
-    this.say(`the tour is now written for ${head.slice(0, 12)}`)
+    this.say(`the tour is now written for ${shortSha(head)}`)
     const again = (await this.lookup()).all.find((t) => t.source === 'personal')
     if (again) await this.open(again)
   }
@@ -237,7 +238,7 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
     const r = await shareTour({ wt: this.wt, remote, branch, tour: tour as Record<string, unknown>, ref, now: new Date(), confirm: (p) => this.confirmShare(p) })
     this.bar.share = r.ok ? undefined : 'offer'
     if (r.ok) {
-      this.say(`tour added: ${r.file} in ${r.commit.slice(0, 12)} (${r.where}), pushed to ${branch}`)
+      this.say(`tour added: ${r.file} in ${shortSha(r.commit)} (${r.where}), pushed to ${branch}`)
       fireAndForget(vscode.window.showInformationMessage(sharedText(this.n, branch, r.where)), 'pull request: shared')
     } else if (r.step !== 'cancelled') {
       log().error(`pull request #${this.n}: adding the tour failed at ${r.step}: ${r.detail}`)

@@ -4,7 +4,7 @@
 // question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
 import { gitTry, statusPaths } from '../platform/git'
-import { PR_WORKTREE_NAME } from '../platform/prWorktreeFolder'
+import { prOfWorktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
 
 /** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it. */
@@ -18,8 +18,7 @@ export const worktreePaths = (out: string) =>
  *  "<repo>-pr-<n>", or the older "pr-<n>"). */
 export function prOfWorktree(clone: string, wt: string): number | undefined {
   if (realPath(wt) === realPath(clone)) return undefined
-  if (!PR_WORKTREE_NAME.test(path.basename(wt))) return undefined
-  return Number(/([0-9]+)$/.exec(path.basename(wt))![1])
+  return prOfWorktreeName(path.basename(wt))
 }
 
 /** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own. */

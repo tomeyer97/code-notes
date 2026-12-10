@@ -1,5 +1,5 @@
-// A change's files as a short list for the reader: grouped by their top folder, a few names, then "… N more". No
-// vscode here (unit-tested).
+// A change's files as a short list for the reader: grouped by their top folder, a few names, then "… N more"; or in a
+// sentence, "a, b and N more". No vscode here (unit-tested).
 
 /** One top folder ('' for files at the root), the names of its files shown, and each one's whole path (to open it). */
 export interface FileGroup { folder: string; names: string[]; paths: string[] }
@@ -36,3 +36,12 @@ export function groupChangedFiles(paths: readonly string[], max = MAX_NAMES): Ch
 
 /** The "… N more" line, '' when nothing is left out. */
 export const moreLine = (more: number) => (more > 0 ? `… ${more} more` : '')
+
+/** Names in a sentence: "a", "a and b", "a, b and c"; more than `max`: "a, b, c and 2 more". */
+export function shortList(names: readonly string[], max = 3): string {
+  if (names.length > max) return `${names.slice(0, max).join(', ')} and ${names.length - max} more`
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
+}
+
+/** A path's file name ("src/a.js": "a.js"). */
+export const baseName = (p: string) => p.split('/').pop() || p
