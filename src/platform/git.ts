@@ -15,7 +15,12 @@ import { existsSync } from 'fs'
 export const READ_ONLY_GIT: NodeJS.ProcessEnv = { GIT_OPTIONAL_LOCKS: '0' }
 
 /** How long a git command may take (then the caller sees undefined), and how much output it may print. */
-export interface GitLimits { timeoutMs?: number; maxBuffer?: number }
+export interface GitLimits {
+  timeoutMs?: number
+  maxBuffer?: number
+  /** More environment for this call (a temporary index: GIT_INDEX_FILE). */
+  env?: Record<string, string>
+}
 
 /** Every call unless it says otherwise: reads, and the check's small local writes (add, commit, pull). Output: execFile's
  *  default, 1 MiB. */
@@ -86,7 +91,7 @@ export const NETWORK_GIT = { timeoutMs: 10 * 60_000, maxBuffer: 8 << 20 } as con
  */
 export function gitTry(cwd: string, args: string[], limits: GitLimits = {}): Promise<GitResult> {
   return new Promise((resolve) => {
-    const env = { ...process.env, ...READ_ONLY_GIT, GIT_TERMINAL_PROMPT: '0' }
+    const env = { ...process.env, ...READ_ONLY_GIT, GIT_TERMINAL_PROMPT: '0', ...limits.env }
     const max = limits.maxBuffer ? { maxBuffer: limits.maxBuffer } : {}
     execFile('git', args, { cwd, env, timeout: limits.timeoutMs ?? DEFAULT_GIT.timeoutMs, ...max }, (err, out, errOut) => {
       // ENOENT is also a missing working folder: only with the folder there is it git that is missing.

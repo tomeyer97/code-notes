@@ -197,10 +197,13 @@ it on when another window should act on it:
    own storage instead, outside the person's trusted folders: VS Code's Workspace Trust is inherited from a parent
    folder, and a stranger's code must open restricted. Your own checkout is never touched, so a dirty tree is fine.
    Exists already → fetch and move it to the new head, no question when it has no edits; **at that head already:
-   opened as it is, no question**. With edits and new commits, a modal names the edited files and the new commits (or
-   the force-push): **Update, Keep My Edits** (the default: saved, moved, put back with a three-way merge; a conflict
-   is said and the edits stay in the stash list), Open as Is, Discard My Edits (kept in the stash list, named). The
-   edits are saved as a stash-shaped commit first, so nothing is lost either way. **Offline**: the worktree at the
+   opened as it is, no question**. With edits and new commits, a modal names the edited files and how far the pull
+   request moved ("2 new commits (a1b2c3d → e4f5a6b)", or "force-pushed (…)"): **Update, Keep My Edits** or Cancel.
+   The edits are saved first as a stash-shaped commit under the extension's own ref,
+   `refs/code-notes/kept/pr-<n>-<time>` (never on the stash list: it is the clone's, shared by all its worktrees, and
+   the person's own `git stash pop` must never take a pull request's edits), the worktree moves, and they are put back
+   with a three-way merge; the ref is deleted once they applied cleanly. A conflict is said with the way back
+   (`git stash apply <ref>`). Notes of the person's are never edits (step 6). **Offline**: the worktree at the
    link's head opens as it is; behind it, it opens with "Offline: showing a1b2c3d; the pull request may have moved
    on."; no worktree but the clone has the link's commit: made from it. git never prompts for credentials here.
 5. **Open** it: in this window when it is the worktree's, in the review window (switched to it), or in a new window.

@@ -1,30 +1,47 @@
-// The person's edits in a pull request worktree, carried across a move to the pull request's new head with git's own
-// stash, so nothing is ever lost and `git stash list` / `git stash apply` know them: `git stash push --include-untracked`
-// saves the edits (untracked files too, which come back untracked) and leaves the worktree clean; the stash's commit is
-// read right away, since the stash list is the clone's, shared by all its worktrees (another may push next). "Keep"
-// applies that commit on the new head and drops its entry once it applied cleanly; discarded, or conflicting, the
-// entry stays in the list. No vscode here (unit-tested through worktree.ts).
-import { PrFailure } from '../core/prFailure'
+// The person's edits in a pull request worktree, carried across a move to the pull request's new head, so nothing is
+// ever lost. They are saved as a stash-shaped commit (what `git stash push --include-untracked` makes: the working
+// tree, the index, the untracked files as a third parent) under the extension's own ref,
+// refs/code-notes/kept/pr-<n>-<time>: never on the stash list, which is the clone's, shared by all its worktrees (the
+// person's own `git stash pop` must never take a pull request's edits). `git stash apply <ref>` puts them back:
+// "keep" applies them on the new head and deletes the ref once they applied cleanly; when they conflict the ref
+// stays, and is named. No vscode here (unit-tested through worktree.ts).
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { git } from './prGit'
 
-/** The stash entry's message: which pull request's edits, and whether they were discarded. */
-export const stashName = (pr: number, answer: 'keep' | 'discard') =>
-  `code-notes: pull request #${pr} edits${answer === 'discard' ? ' (discarded)' : ''}`
+/** Where the edits of a pull request are kept (one ref per save, never on the stash list). */
+export const KEPT_REFS = 'refs/code-notes/kept'
 
-/** The stash's newest entry, if any. */
-const stashTop = async (wt: string) => {
-  const r = await gitTry(wt, ['rev-parse', '-q', '--verify', 'refs/stash'])
-  return r.ok ? r.out : undefined
+/** The ref of pull request `pr`'s edits saved at `now`: refs/code-notes/kept/pr-3-20261210-141922. */
+export const keptRef = (pr: number, now: Date) => `${KEPT_REFS}/pr-${pr}-${now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`
+
+/** The untracked files' commit (the stash's third parent), built in a temporary index; undefined when there are none. */
+async function untrackedCommit(wt: string, files: string[]): Promise<string | undefined> {
+  if (!files.length) return undefined
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-kept-'))
+  const env = { GIT_INDEX_FILE: path.join(dir, 'index') }
+  try {
+    await git(wt, ['add', '-f', '--', ...files], { env })
+    const tree = await git(wt, ['write-tree'], { env })
+    return await git(wt, ['commit-tree', tree, '-m', 'untracked files'])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 }
 
-/** Saves the worktree's edits (index, working tree, untracked files) as a stash entry named `name` and cleans the
- *  worktree; the entry's commit. */
-export async function saveEdits(wt: string, name: string): Promise<string> {
-  const before = await stashTop(wt)
-  await git(wt, ['stash', 'push', '--include-untracked', '-q', '-m', name], NETWORK_GIT)
-  const sha = await stashTop(wt)
-  if (!sha || sha === before) throw new PrFailure('git', `git stash push: no stash was made in ${wt}`)
+/** Saves the worktree's edits (index, working tree, untracked files) under `ref` and cleans the worktree; the commit. */
+export async function saveEdits(wt: string, ref: string, message: string): Promise<string> {
+  const untracked = (await git(wt, ['ls-files', '--others', '--exclude-standard', '-z'])).split('\0').filter(Boolean)
+  const head = await git(wt, ['rev-parse', 'HEAD'])
+  // `git stash create`: the working tree's commit (parents HEAD and the index's), '' when only untracked files changed.
+  const made = await git(wt, ['stash', 'create'])
+  const index = made ? await git(wt, ['rev-parse', `${made}^2`]) : await git(wt, ['commit-tree', `${head}^{tree}`, '-p', head, '-m', 'index'])
+  const u = await untrackedCommit(wt, untracked)
+  const tree = made ? `${made}^{tree}` : `${head}^{tree}`
+  const sha = await git(wt, ['commit-tree', tree, '-p', head, '-p', index, ...(u ? ['-p', u] : []), '-m', message])
+  await git(wt, ['update-ref', ref, sha])
+  await git(wt, ['reset', '-q', '--hard'], NETWORK_GIT)
+  if (untracked.length) await git(wt, ['clean', '-f', '-q', '--', ...untracked])
   return sha
 }
 
@@ -36,9 +53,7 @@ export async function applyEdits(wt: string, sha: string): Promise<boolean> {
   return r.ok
 }
 
-/** Drops the stash entry whose commit is `sha` (wherever it is in the list now); not there, nothing. */
-export async function dropEdits(wt: string, sha: string): Promise<void> {
-  const list = await git(wt, ['stash', 'list', '--format=%H'])
-  const n = list.split('\n').indexOf(sha)
-  if (n >= 0) await git(wt, ['stash', 'drop', '-q', `stash@{${n}}`])
+/** The ref of edits that were put back: deleted. */
+export async function dropEdits(wt: string, ref: string): Promise<void> {
+  await gitTry(wt, ['update-ref', '-d', ref])
 }

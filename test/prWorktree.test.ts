@@ -1,6 +1,7 @@
 // The pull request's worktree (src/prs/worktree.ts) against temporary repositories: made beside the clone (named
 // <repo>-pr-<n>) or, for a fork, in its own folder; updated without a question when it has no edits or is at the head
-// already; with edits, the person's answer (update keeping them, as is, discard into a stash); offline, opened as it is.
+// already; with edits, the person's answer (update keeping them under our own ref, never the stash list, or cancel);
+// offline, opened as it is.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
@@ -10,7 +11,7 @@ import { PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
 import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
 import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
-import { applyEdits, dropEdits, saveEdits, stashName } from '../src/prs/keptEdits'
+import { applyEdits, dropEdits, keptRef, KEPT_REFS, saveEdits } from '../src/prs/keptEdits'
 import './helpers/realGit'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 
@@ -79,14 +80,14 @@ test('update: moved to the new head without a question when clean; at the head a
     assert.deepEqual(wt, { path: at(r), head: second, state: 'moved', fork: false })
     assert.ok(d.logged.some((l) => l.includes(shortSha(second))), 'the newer head is logged')
     fs.writeFileSync(path.join(wt!.path, 'scratch.txt'), 'mine\n')
-    const again = deps('discard')
+    const again = deps('keep')
     assert.equal((await prepareWorktree(r.clone, 'origin', link(second), again))?.state, 'current')
     assert.deepEqual(again.asked, [], 'nothing to decide')
     assert.ok(fs.existsSync(path.join(wt!.path, 'scratch.txt')))
   } finally { r.cleanup() }
 })
 
-test('edits and new commits: the question names the files and the commits; cancel, as is, update keeping them, discard into a stash', async () => {
+test('edits and new commits: the question names the files and the commits; cancel, or update keeping them', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(1, { 'feature.js': 'v1\n', 'other.js': 'o\n' })
@@ -97,57 +98,58 @@ test('edits and new commits: the question names the files and the commits; cance
 
     const cancelled = deps(undefined)
     assert.equal(await prepareWorktree(r.clone, 'origin', link(second), cancelled), undefined)
-    assert.deepEqual(cancelled.asked, [{ files: ['other.js', 'scratch.txt'], newCommits: 1, rewritten: false }])
-
-    assert.deepEqual(await prepareWorktree(r.clone, 'origin', link(second), deps('asIs')), { path: wt, head: first, state: 'asIs', fork: false })
+    assert.deepEqual(cancelled.asked, [{ files: ['other.js', 'scratch.txt'], newCommits: 1, rewritten: false, from: first, to: second }])
+    assert.equal(wtGit(wt, 'rev-parse', 'HEAD'), first, 'cancel: left as it was')
 
     const kept = await prepareWorktree(r.clone, 'origin', link(second), deps('keep'))
     assert.deepEqual(kept, { path: wt, head: second, state: 'moved', fork: false })
     assert.equal(fs.readFileSync(path.join(wt, 'feature.js'), 'utf8'), 'v2\n', 'at the new head')
     assert.equal(fs.readFileSync(path.join(wt, 'other.js'), 'utf8'), 'my edit\n', 'the edits back')
-    assert.ok(fs.existsSync(path.join(wt, 'scratch.txt')))
     assert.equal(wtGit(wt, 'status', '--porcelain'), 'M other.js\n?? scratch.txt', 'an untracked file comes back untracked')
-    assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'nothing left in the stash list')
-
-    const third = r.pushPr(1, { 'feature.js': 'v3\n' })
-    const discarded = await prepareWorktree(r.clone, 'origin', link(third), deps('discard'))
-    assert.deepEqual(discarded?.stash, { name: 'code-notes: pull request #1 edits (discarded)', conflict: false })
-    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'clean at the new head')
-    assert.match(wtGit(wt, 'reflog', 'show', '--format=%gs', 'refs/stash'), /code-notes: pull request #1 edits \(discarded\)/, 'kept as a stash: nothing lost')
-    wtGit(wt, 'stash', 'apply', '-q')
-    assert.equal(wtGit(wt, 'status', '--porcelain'), 'M other.js\n?? scratch.txt', 'git stash apply brings them back, the untracked file untracked')
+    assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'never on the stash list')
+    assert.equal(wtGit(wt, 'for-each-ref', KEPT_REFS), '', 'the kept ref is gone once they are back')
   } finally { r.cleanup() }
 })
 
-test('the stash list is the clone\'s: the entry dropped after a clean apply is ours, found by its commit, not the newest', async () => {
+test('edits are kept under our own ref, never on the clone\'s stash list; the person\'s own stash stays on top', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(1, { 'feature.js': 'v1\n' })
     const wt = (await prepareWorktree(r.clone, 'origin', link(first), deps()))!.path
-    fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
-    const sha = await saveEdits(wt, stashName(1, 'keep'))
-    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'saved and cleaned')
-    // Another worktree of the clone stashes meanwhile: its entry is the newest now.
     fs.writeFileSync(path.join(r.clone, 'a.js'), 'the clone\'s own edit\n')
     r.inClone('stash', 'push', '-q', '-m', 'theirs')
+    fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
+    fs.writeFileSync(path.join(wt, 'new.txt'), 'new\n')
+    const ref = keptRef(1, new Date('2026-12-10T14:19:22Z'))
+    assert.equal(ref, 'refs/code-notes/kept/pr-1-20261210-141922')
+    const sha = await saveEdits(wt, ref, 'code-notes: pull request #1 edits')
+    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'saved and cleaned')
+    assert.deepEqual(r.inClone('stash', 'list', '--format=%gs').split('\n'), ['On main: theirs'], 'the stash list as it was')
+    assert.equal(r.inClone('rev-parse', ref), sha)
     assert.equal(await applyEdits(wt, sha), true)
-    await dropEdits(wt, sha)
+    await dropEdits(wt, ref)
     assert.equal(fs.readFileSync(path.join(wt, 'feature.js'), 'utf8'), 'mine\n')
-    assert.deepEqual(r.inClone('stash', 'list', '--format=%gs').split('\n'), ['On main: theirs'], 'theirs stays')
+    assert.equal(wtGit(wt, 'status', '--porcelain'), 'M feature.js\n?? new.txt')
+    // Only an untracked file: kept too.
+    wtGit(wt, 'checkout', '-q', '--', 'feature.js')
+    const only = await saveEdits(wt, keptRef(1, new Date()), 'x')
+    assert.equal(wtGit(wt, 'status', '--porcelain'), '')
+    assert.equal(await applyEdits(wt, only), true)
+    assert.equal(wtGit(wt, 'status', '--porcelain'), '?? new.txt')
   } finally { r.cleanup() }
 })
 
-test('update keeping edits that conflict with the new commits: the stash stays, and says so', async () => {
+test('update keeping edits that conflict with the new commits: the ref stays, and the notice names it', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(1, { 'feature.js': 'v1\n' })
     const wt = (await prepareWorktree(r.clone, 'origin', link(first), deps()))!.path
     const second = r.pushPr(1, { 'feature.js': 'v2\n' })
     fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
-    const kept = await prepareWorktree(r.clone, 'origin', link(second), deps('keep'))
-    assert.equal(kept?.stash?.conflict, true)
-    assert.match(wtGit(wt, 'reflog', 'show', '--format=%gs', 'refs/stash'), /code-notes: pull request #1 edits/)
-    assert.match(openedNotice(kept!)!, /conflict with the new commits: they are kept in the stash/)
+    const kept = await prepareWorktree(r.clone, 'origin', link(second), { ...deps('keep'), now: () => new Date('2026-12-10T14:19:22Z') })
+    assert.deepEqual(kept?.kept, { ref: 'refs/code-notes/kept/pr-1-20261210-141922' })
+    assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'never on the stash list')
+    assert.equal(openedNotice(kept!), 'Your edits conflict with the new commits (markers in the files). As they were: git stash apply refs/code-notes/kept/pr-1-20261210-141922')
   } finally { r.cleanup() }
 })
 
@@ -194,8 +196,10 @@ test('the question\'s words: the files (3 named), the new commits or the force-p
   assert.equal(fileList(['src/a.js']), 'a.js')
   assert.equal(fileList(['a', 'b']), 'a and b')
   assert.equal(fileList(['a', 'b', 'c', 'd', 'e']), 'a, b, c and 2 more')
-  const q = dirtyQuestion('hello-pr-1', { files: ['test/refunds.test.js'], newCommits: 2, rewritten: false })
+  const from = 'a'.repeat(40), to = 'b'.repeat(40)
+  const q = dirtyQuestion('hello-pr-1', { files: ['test/refunds.test.js'], newCommits: 2, rewritten: false, from, to })
   assert.equal(q.message, 'hello-pr-1 has 1 edited file: refunds.test.js.')
-  assert.match(q.detail, /^The pull request has 2 new commits\. Update moves to them and puts your edits back; Discard keeps your edits in a stash\.$/)
-  assert.match(dirtyQuestion('x', { files: ['a', 'b'], rewritten: true }).detail, /^The pull request was rewritten \(force-push\)\./)
+  assert.equal(q.detail, 'The pull request has 2 new commits (aaaaaaa → bbbbbbb). Update moves the worktree to the new head and puts your edits back.')
+  assert.equal(dirtyQuestion('x', { files: ['a', 'b'], rewritten: true, from, to }).detail,
+    'The pull request was force-pushed (aaaaaaa → bbbbbbb). Update moves the worktree to the new head and puts your edits back.')
 })

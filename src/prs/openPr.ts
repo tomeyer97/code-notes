@@ -64,18 +64,11 @@ function cloneSources(l: PrLink): CloneSources {
   }
 }
 
-/** The buttons of the question about edits, and the answer each one is. */
-const DIRTY_CHOICES: readonly [label: string, answer: DirtyAnswer][] = [
-  ['Update, Keep My Edits', 'keep'],
-  ['Open as Is', 'asIs'],
-  ['Discard My Edits', 'discard'],
-]
-
-/** Edits in the worktree and the pull request moved on: the person decides (a modal; closing it cancels). */
+/** Edits in the worktree and the pull request moved on: update keeping them, or cancel (a modal). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
   const q = dirtyQuestion(worktreeName(l), info)
-  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, ...DIRTY_CHOICES.map(([label]) => label))
-  return DIRTY_CHOICES.find(([label]) => label === a)?.[1]
+  const yes = 'Update, Keep My Edits'
+  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, yes)) === yes ? 'keep' : undefined
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
