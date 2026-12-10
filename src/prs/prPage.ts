@@ -3,9 +3,9 @@
 // Write a tour of this PR (Claude Code, writePrTour.ts; a fork's pull request asks first) or Copy the prompt for any
 // agent. A small change opens its diff at once. Never written on its own. What an action leads to (a tour to open, a
 // file to watch for) is its result, for the controller (tourController.ts) to act on.
-import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
+import { DEFAULT_HOST } from '../core/prLink'
 import { copyPrompt, type PrChange } from '../core/prTourPrompt'
 import type { PrOffer, PrOfferAction } from '../protocol/map'
 import { agentRunner } from '../platform/agent/runner'
@@ -19,13 +19,8 @@ import { removeThisWorktree } from './removeCommand'
 import { headOf } from './tourGit'
 import type { FoundTour, PassedOver } from './tourLookup'
 import { tourShape, UNKNOWN_CHANGE_STEPS } from './tourShape'
+import { depsMissing } from './worktree'
 import { writePrTour } from './writePrTour'
-
-/** A project's manifest and the folder its dependencies install into: the worktree has the one, not the other. */
-const DEPS: [manifest: string, installed: string][] = [['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor']]
-
-/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
-const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
 
 /** What a page action leads to: a tour written (undefined: it can't be found to walk), the copied prompt's file to
  *  watch for the tour an agent writes, or back to the tour that was shown. */
@@ -59,7 +54,7 @@ export class PrPage {
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
     this.built = o
     const [cli, info] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref)])
-    const signIn = !info && intent.host === 'github.com' && !(await githubSignedIn())
+    const signIn = !info && intent.host === DEFAULT_HOST && !(await githubSignedIn())
     this.offer = pageOf({
       n: this.prNumber,
       repo: intent.repo,

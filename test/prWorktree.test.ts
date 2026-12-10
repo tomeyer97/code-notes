@@ -6,10 +6,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
+import * as os from 'os'
 import { execFileSync } from 'child_process'
 import { PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
-import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
+import { depsMissing, prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
 import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
 import { applyEdits, dropEdits, keptRef, KEPT_REFS, saveEdits } from '../src/prs/keptEdits'
 import './helpers/realGit'
@@ -241,4 +242,17 @@ test('an existing worktree is found wherever it is: the folder setting changed s
     assert.equal(upper?.path, wt, 'one worktree per pull request, whatever the case')
     assert.equal(wtGit(r.clone, 'worktree', 'list').split('\n').length, 2)
   } finally { r.cleanup() }
+})
+
+test('depsMissing: a manifest without its installed folder', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-deps-'))
+  try {
+    assert.equal(depsMissing(dir), false, 'no manifest: nothing to install')
+    fs.writeFileSync(path.join(dir, 'package.json'), '{}')
+    assert.equal(depsMissing(dir), true)
+    fs.mkdirSync(path.join(dir, 'node_modules'))
+    assert.equal(depsMissing(dir), false)
+    fs.writeFileSync(path.join(dir, 'pyproject.toml'), '')
+    assert.equal(depsMissing(dir), true, 'one of several missing')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
