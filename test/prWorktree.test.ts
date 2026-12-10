@@ -1,7 +1,7 @@
-// The pull request's worktree (src/prs/worktree.ts) against temporary repositories: made beside the clone (named
-// <repo>-pr-<n>) or, for a fork, in its own folder; updated without a question when it has no edits or is at the head
-// already; with edits, the person's answer (update keeping them under our own ref, never the stash list, or cancel);
-// offline, opened as it is.
+// The pull request's worktree (src/prs/open/prepareWorktree.ts) against temporary repositories: made beside the clone
+// (named <repo>-pr-<n>) or, for a fork, in its own folder; updated without a question when it has no edits or is at the
+// head already; with edits, the person's answer (update keeping them under our own ref, never the stash list, or
+// cancel); offline, opened as it is.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
@@ -10,9 +10,9 @@ import * as os from 'os'
 import { execFileSync } from 'child_process'
 import { PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
-import { depsMissing, prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
-import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
-import { applyEdits, dropEdits, keptRef, KEPT_REFS, saveEdits } from '../src/prs/keptEdits'
+import { depsMissing, prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/open/prepareWorktree'
+import { dirtyQuestion, fileList, openedNotice } from '../src/prs/open/openTexts'
+import { applyEdits, dropEdits, keptRef, KEPT_REFS, saveEdits } from '../src/prs/open/keptEdits'
 import './helpers/realGit'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 

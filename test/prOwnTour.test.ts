@@ -1,8 +1,8 @@
-// Whose a pull request's tour is (src/prs/ownTour.ts): the person's own, or the author's (check file, shared, or the
-// person's copy), and the word a worktree's record keeps for the tour shown last.
+// Whose a pull request's tour is (src/prs/tour/ownTour.ts): the person's own, or the author's (check file, shared, or
+// the person's copy), and the word a worktree's record keeps for the tour shown last.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hasOwn, isOwn, isRecorded, recordedTour } from '../src/prs/ownTour'
+import { hasOwn, isOwn, isRecorded, recordedTour } from '../src/prs/tour/ownTour'
 
 test('only a personal tour is the person\'s own', () => {
   assert.equal(isOwn({ source: 'personal' }), true)

@@ -1,11 +1,11 @@
-// The person's own tour of a pull request (src/prs/personalTour.ts): saved outside the worktree, its folders made, and
-// read back.
+// The person's own tour of a pull request (src/prs/tour/personalTour.ts): saved outside the worktree, its folders made,
+// and read back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { readPersonalTour, savePersonalTour } from '../src/prs/personalTour'
+import { readPersonalTour, savePersonalTour } from '../src/prs/tour/personalTour'
 import { REF, tourOn } from './helpers/prTours'
 
 test('saved with its folders made, as JSON with its pr', async () => {

@@ -8,7 +8,7 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
-import { GENERATED_TOURS, hasGithubRemote, markToursGenerated, writePrTourWorkflow } from '../src/prs/workflowFile'
+import { GENERATED_TOURS, hasGithubRemote, markToursGenerated, writePrTourWorkflow } from '../src/prs/workflow/workflowFile'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pr-workflow-'))
 

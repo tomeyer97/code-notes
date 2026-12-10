@@ -6,8 +6,9 @@ import { AnyAnchor, CompactAnchor, FullAnchor, compactOf, isCompact } from '../c
 import { captureAnchor } from '../core/format/noteModel'
 import { stepFinder } from './stepFinder'
 
-// A loaded journey and where its steps' code is now. No vscode API at run time (unit-tested in test/journeySteps.test.ts):
-// the step locator (stepLocator.ts) reads the files and keeps state; these say where a step is in the lines it got.
+// A loaded journey and where its steps' code is now. No vscode API at run time (unit-tested in
+// test/journeySteps.test.ts): the step locator (stepLocator.ts) reads the files and keeps state; these say where a step
+// is in the lines it got.
 
 /**
  * Where a step's code is now: 1-based lines; `stale`: its code can't be found (changed, deleted, or the file is gone);
@@ -38,9 +39,9 @@ export interface LoadedJourney {
   pr?: PrTourOf
 }
 
-/** Where a pull request's tour came from (prs/tourLookup.ts): the check file, the shared tour on the branch, or the
- *  person's own; `ref`: the pull request and the head it was written for (a check file records none); `behind`: how it
- *  stands against the worktree ("2 commits behind"), for the status item, set once it is known. */
+/** Where a pull request's tour came from (prs/tour/tourLookup.ts): the check file, the shared tour on the branch, or
+ *  the person's own; `ref`: the pull request and the head it was written for (a check file records none); `behind`:
+ *  how it stands against the worktree ("2 commits behind"), for the status item, set once it is known. */
 export interface PrTourOf { source: 'check' | 'shared' | 'personal'; ref?: PrRef; behind?: string }
 
 /** What the step logic here needs of a loaded journey: its steps as written and where they are now. */

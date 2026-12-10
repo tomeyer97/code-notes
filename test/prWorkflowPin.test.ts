@@ -1,9 +1,9 @@
-// An existing PR tours workflow's pin, triggers and permissions (src/prs/workflowPin.ts): read, compared with this
-// version's recipe, and brought up to date with everything else kept.
+// An existing PR tours workflow's pin, triggers and permissions (src/prs/workflow/workflowPin.ts): read, compared with
+// this version's recipe, and brought up to date with everything else kept.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
-import { actionPin, isShaPin, outdatedParts, pinIsCurrent, updatePin, workflowIsCurrent } from '../src/prs/workflowPin'
+import { actionPin, isShaPin, outdatedParts, pinIsCurrent, updatePin, workflowIsCurrent } from '../src/prs/workflow/workflowPin'
 import { OLD_SETUP, OLD_WIDE } from './helpers/prWorkflows'
 
 test('the pin of an existing workflow: a tag, a branch, a commit with its version noted', () => {

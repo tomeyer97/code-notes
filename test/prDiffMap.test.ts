@@ -1,9 +1,9 @@
 // A pull request's diff as line ranges (src/core/prDiffMap.ts) and what Refresh says of new commits
-// (src/prs/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
+// (src/prs/tour/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, uncoveredFiles } from '../src/core/prDiffMap'
-import { notInTourLine } from '../src/prs/refreshTour'
+import { notInTourLine } from '../src/prs/tour/refreshTour'
 
 const DIFF = [
   'diff --git a/src/a.js b/src/a.js', '--- a/src/a.js', '+++ b/src/a.js',

@@ -1,11 +1,11 @@
-// What Code Journeys: Add PR Tours to This Repo says (src/prs/workflowTexts.ts): merge which files into the default
-// branch, a file left as it was; an out-of-date workflow: which of its pin, triggers and permissions Update changes;
-// after an update, what changed and to merge it or move a commit pin.
+// What Code Journeys: Add PR Tours to This Repo says (src/prs/workflow/workflowTexts.ts): merge which files into the
+// default branch, a file left as it was; an out-of-date workflow: which of its pin, triggers and permissions Update
+// changes; after an update, what changed and to merge it or move a commit pin.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
-import { outdatedParts, updatePin } from '../src/prs/workflowPin'
-import { ALREADY_THERE, mergeIt, setupMessage, updatedMessage, updateSha } from '../src/prs/workflowTexts'
+import { outdatedParts, updatePin } from '../src/prs/workflow/workflowPin'
+import { ALREADY_THERE, mergeIt, setupMessage, updatedMessage, updateSha } from '../src/prs/workflow/workflowTexts'
 import { OLD_SETUP, OLD_WIDE } from './helpers/prWorkflows'
 
 test('an out-of-date workflow: the message names every part Update changes (pin, triggers, permissions)', () => {

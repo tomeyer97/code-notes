@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { INTENT_TTL_MS, intentFile, takeIntent, writeIntent } from '../src/prs/intent'
+import { INTENT_TTL_MS, intentFile, takeIntent, writeIntent } from '../src/prs/window/intent'
 import type { PrLink } from '../src/core/prLink'
 
 const LINK: PrLink = { repo: 'octo/hello', pr: 42, head: 'a'.repeat(40), branch: 'feat/x', base: 'main', author: 'someone', host: 'github.com' }

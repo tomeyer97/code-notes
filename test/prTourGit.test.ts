@@ -1,12 +1,12 @@
-// What the pull request's tour reads from git (src/prs/tourGit.ts), against temporary repositories: the head, how far
-// a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
+// What the pull request's tour reads from git (src/prs/tour/tourGit.ts), against temporary repositories: the head, how
+// far a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, lsRemoteSha, prDiff, remoteOf } from '../src/prs/tourGit'
-import { checkedOut } from '../src/prs/cloneGit'
+import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, lsRemoteSha, prDiff, remoteOf } from '../src/prs/tour/tourGit'
+import { checkedOut } from '../src/prs/open/cloneGit'
 import { prRepos } from './helpers/prRepo'
 import { REF } from './helpers/prTours'
-import { newCommits, standing } from '../src/prs/tourBar'
+import { newCommits, standing } from '../src/prs/tour/tourBar'
 import * as fs from 'fs'
 import * as path from 'path'
 

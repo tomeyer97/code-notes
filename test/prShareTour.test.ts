@@ -1,14 +1,14 @@
-// "Add this tour to the pull request" (src/prs/shareTour.ts) against temporary repositories: where the tour goes (the
-// check file's journey, else the shared tour), one commit pushed to the head branch, a refused push read
-// (src/prs/pushRefusal.ts) and explained, and what the flow says (src/prs/shareTexts.ts).
+// "Add this tour to the pull request" (src/prs/share/shareTour.ts) against temporary repositories: where the tour goes
+// (the check file's journey, else the shared tour), one commit pushed to the head branch, a refused push read
+// (src/prs/share/pushRefusal.ts) and explained, and what the flow says (src/prs/share/shareTexts.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { Check } from '../cli/understanding/types'
-import { pushRefusal } from '../src/prs/pushRefusal'
-import { planText, refusalText, shareFailureText, sharedText, shareQuestion } from '../src/prs/shareTexts'
-import { GENERATED_LINE, SHARE_COMMIT, shareTarget, shareTour, withGeneratedLine } from '../src/prs/shareTour'
+import { pushRefusal } from '../src/prs/share/pushRefusal'
+import { planText, refusalText, shareFailureText, sharedText, shareQuestion } from '../src/prs/share/shareTexts'
+import { GENERATED_LINE, SHARE_COMMIT, shareTarget, shareTour, withGeneratedLine } from '../src/prs/share/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'

@@ -1,12 +1,12 @@
-// The pull request's page (src/prs/pageModel.ts) and what GitHub says of a pull request (src/prs/prInfo.ts): a tour
-// is offered only when it is worth it (not for a small change: its diff instead; not for a closed or merged pull
+// The pull request's page (src/prs/page/pageModel.ts) and what GitHub says of a pull request (src/prs/prInfo.ts): a
+// tour is offered only when it is worth it (not for a small change: its diff instead; not for a closed or merged pull
 // request: Remove this worktree instead), a tour this Code Journeys can't open is named with what to do, a fork's pull
 // request is said.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_CLI, NO_DEPS, pageOf, smallLine, type PageInput } from '../src/prs/pageModel'
+import { NO_CLI, NO_DEPS, pageOf, smallLine, type PageInput } from '../src/prs/page/pageModel'
 import { readPrInfo } from '../src/prs/prInfo'
-import type { PassedOver } from '../src/prs/tourLookup'
+import type { PassedOver } from '../src/prs/tour/tourLookup'
 
 const BIG = [{ path: 'api/refunds.js', added: 120, removed: 4 }, { path: 'README.md', added: 2, removed: 0 }]
 const base: PageInput = {
