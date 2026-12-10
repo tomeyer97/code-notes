@@ -757,6 +757,11 @@ async function prBar(p) {
   await p.tour({ prov: PROV, prTour: { by: 'Written with Claude for a1b2c3d', share: 'sharing' } })
   const sharing = await p.page.evaluate(() => ({ amber: !!document.querySelector('.prbehind'), disabled: document.querySelector('.prshare')?.disabled, text: document.querySelector('.prshare')?.textContent }))
   if (sharing.amber || !sharing.disabled || !/^Adding the tour/.test(sharing.text ?? '')) p.problem(`while it is added ${JSON.stringify(sharing)}`)
+  // Beside your own tour, the author's that needs a newer Code Journeys is said, with Update.
+  await p.tour({ prov: PROV, prTour: { by: 'Written with Claude for a1b2c3d', newer: true } })
+  const newer = await p.page.evaluate(() => document.querySelector('.prnewer')?.textContent)
+  if (newer !== "Author's tour needs a newer Code Journeys · Update") p.problem(`the newer author's tour: "${newer}"`)
+  await p.clickPosts('.prnewer .prupdate', { type: FROM.prTour, action: 'update' }, 'Update')
   await p.tour({ prov: PROV, prBack: '‹ PR #4 tour' })
   if (await p.page.$('.prline, .prsharel, .prtag')) p.problem('a journey without prTour shows the line')
   const back = await p.page.evaluate(() => document.querySelector('header .homeb')?.textContent)

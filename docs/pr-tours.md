@@ -273,7 +273,8 @@ Once the new window has shown everything, the tours of the pull request it was o
 3. **None** (d): the pull request's page (below).
 
 A file that is there but can't be walked is passed over and said on the page, not only in the log: a newer format
-("This PR's tour needs a newer Code Journeys · Update", Write then only a link), a file that can't be read ("The tour in
+("This PR's tour needs a newer Code Journeys · Update", Write then only a link; beside your own tour, under its header
+and in the sidebar: "Author's tour needs a newer Code Journeys · Update"), a file that can't be read ("The tour in
 .code-notes/tours/x.json (line 12) can't be read · Open the file").
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:

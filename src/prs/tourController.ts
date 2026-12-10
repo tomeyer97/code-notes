@@ -22,7 +22,7 @@ import { githubLogins } from './github'
 import type { PrIntent } from './intent'
 import { savePersonalTour } from './personalTour'
 import { PrContext, type PrTourPorts } from './prContext'
-import { PrPage, type PageResult } from './prPage'
+import { openExtensionPage, PrPage, type PageResult } from './prPage'
 import { openChanges } from './diffView'
 import { notInTourLine, refreshed, uncoveredBy } from './refreshTour'
 import { planText, shareFailureText, sharedText, shareTour, type SharePlan } from './shareTour'
@@ -62,6 +62,9 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   /** The tour shown, if any. */
   get shownTour(): FoundTour | undefined { return this.shown }
+  /** The author's tour is there but needs a newer Code Journeys (it is said beside yours, never dropped silently). */
+  get newerAuthorTour(): boolean { return this.tours.passedOver.some((p) => p.kind === 'newer' && p.source !== 'personal') }
+
   /** The pull request's other tour beside the one shown (yours, the author's). */
   get other(): FoundTour | undefined { return this.shown && otherTour(this.shown, this.tours.all) }
 
@@ -119,6 +122,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       // Write my own: only while the person has none (a second run would replace theirs; theirs is the other tour).
       own: now.source !== 'personal' && !this.tours.all.some((t) => t.source === 'personal'),
       other: otherLabel(now, this.tours.all),
+      newer: this.newerAuthorTour || undefined,
     })
   }
 
@@ -189,6 +193,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     const run = {
       missed: () => this.showMissed(),
       uncovered: () => this.showGaps(),
+      update: () => openExtensionPage(this.ctx.ports.extensionId),
       refresh: () => this.refresh(lj),
       own: () => this.showPage({ asked: true, passedOver: [] }),
       other: () => this.openOther(),

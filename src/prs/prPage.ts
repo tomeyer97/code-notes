@@ -33,6 +33,11 @@ const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
  *  watch for the tour an agent writes, or back to the tour that was shown. */
 export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | { kind: 'back' } | undefined
 
+/** Update (a tour needs a newer Code Journeys): the extension's page in the Extensions view. */
+export async function openExtensionPage(id: string): Promise<void> {
+  await vscode.commands.executeCommand('extension.open', id)
+}
+
 export class PrPage {
   private offer: PrOffer | undefined
   private change: PrChange | undefined
@@ -102,7 +107,7 @@ export class PrPage {
       case 'diff': return this.openChangedFile(p)
       case 'files': return this.pickFile()
       case 'remove': return removeThisWorktree(this.ctx.worktree, this.ctx.ports.store)
-      case 'update': return this.openExtensionPage()
+      case 'update': return openExtensionPage(this.ctx.ports.extensionId)
       case 'openFile': return this.openBroken()
       case 'tour': return { kind: 'back' }
       case 'signin': return this.signIn()
@@ -130,11 +135,6 @@ export class PrPage {
     if (!d) return
     const picked = await vscode.window.showQuickPick(d.files, { title: `Pull request #${this.prNumber}: changed files`, placeHolder: 'Open its diff' })
     if (picked) await openDiff(this.ctx.worktree, d.from, picked, this.prNumber)
-  }
-
-  /** Update (a tour needs a newer Code Journeys): the extension's page. */
-  private async openExtensionPage(): Promise<void> {
-    await vscode.commands.executeCommand('extension.open', this.ctx.ports.extensionId)
   }
 
   /** The tour file that can't be read, at the line it fails on. */

@@ -143,6 +143,11 @@ export function prTourLines(pr, post) {
   if (pr.behind) line.append(' · ', behindPart(pr, post))
   for (const a of acts) if (a.shown) line.append(' · ', tourButton(a, post))
   const out = [line]
+  if (pr.newer) {
+    const newer = el('p', 'prline prnewer', 'Author\'s tour needs a newer Code Journeys')
+    newer.append(' · ', tourButton({ cls: 'prupdate', label: 'Update', action: 'update' }, post))
+    out.push(newer)
+  }
   if (pr.notCovered) {
     const missing = el('p', 'prline prmissing')
     missing.append(el('span', 'prbehind', pr.notCovered))

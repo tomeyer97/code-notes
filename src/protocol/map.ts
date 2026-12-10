@@ -117,7 +117,7 @@ export interface CheckInfo {
  *  (yours, the author's), Add this tour to the pull request; `back`: the header's crumb (over the tour: the pull
  *  request's page; over another journey: back to the tour); `missed`: the diff since the tour's commit; `uncovered`: the
  *  diff of the changed files no step covers. */
-export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered'
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update'
 
 /** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Shared by Ann
  *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
@@ -144,6 +144,8 @@ export interface PrTourInfo {
     /** The changed files no step covers ("Not in the tour: a.js, b.js"; after a Refresh "… new changes in a.js"): Show
      *  opens their diff. */
     notCovered?: string
+    /** The author's tour is there but needs a newer Code Journeys (beside your own): said, with Update. */
+    newer?: boolean
     /** Show Add this tour to the pull request: `offer` the button, `sharing` it disabled while the tour is pushed. */
     share?: 'offer' | 'sharing'
   }
