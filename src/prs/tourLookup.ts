@@ -129,5 +129,14 @@ export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTou
 /** How many steps a tour has (0 when its steps can't be counted). */
 export const stepCount = (t: Pick<FoundTour, 'tour'>): number => (Array.isArray(t.tour.steps) ? t.tour.steps.length : 0)
 
+/** "Your tour", "Author's tour". */
+export const tourName = (t: Pick<FoundTour, 'source'>) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
+
+/** "Author's tour (4 steps)". */
+export function tourTitle(t: Pick<FoundTour, 'source' | 'tour'>): string {
+  const n = stepCount(t)
+  return `${tourName(t)} (${n} step${n === 1 ? '' : 's'})`
+}
+
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
 export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`

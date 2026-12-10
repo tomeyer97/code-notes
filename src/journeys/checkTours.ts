@@ -20,7 +20,6 @@ export const tourKey = (checkFile: vscode.Uri) => `${checkFile.toString()}#tour`
 /** Per branch, so where a tour was left is kept per branch. */
 const tourId = (branch: string) => `check-${branch.replace(/[^\w.-]+/g, '-')}`
 
-/** Two pull request origins are the same (both none counts). */
 /** The same tour of the same pull request and head (how it stands against the worktree is not part of it). */
 const sameOrigin = (a: PrTourOf | undefined, b: PrTourOf | undefined) =>
   JSON.stringify([a?.source, a?.ref]) === JSON.stringify([b?.source, b?.ref])
@@ -48,7 +47,11 @@ export class CheckTours {
       return undefined
     }
     const text = JSON.stringify(raw)
-    if (prev && prev.text === text && prev.lj.check?.branch === branch && sameOrigin(prev.lj.pr, pr?.of)) return prev.lj
+    if (prev && prev.text === text && prev.lj.check?.branch === branch && sameOrigin(prev.lj.pr, pr?.of)) {
+      // How it stands against the worktree (behind, current) is the latest said: one truth for the panel and the status item.
+      if (pr) prev.lj.pr = pr.of
+      return prev.lj
+    }
     const parsed = parseJourney(text, 'tour')
     if (!parsed.ok) {
       this.ports.log.warn(`check tour in ${uri.fsPath}: not shown: ${parsed.why}`)

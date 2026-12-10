@@ -22,11 +22,12 @@ import type { PrIntent } from './intent'
 import { savePersonalTour } from './personalTour'
 import { PrContext, type PrTourPorts } from './prContext'
 import { PrPage, type PageResult } from './prPage'
+import { openMissed } from './diffView'
 import { refreshed } from './refreshTour'
 import { planText, shareFailureText, sharedText, shareTour, type SharePlan } from './shareTour'
 import { otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { branchIsHere, committedHere, diffHunks, headOf, type PrDiff } from './tourGit'
-import { otherTour, passedOverLine, tourHash, type FoundTour, type LookupResult } from './tourLookup'
+import { otherTour, passedOverLine, tourHash, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
 
 export type { PrTourPorts } from './prContext'
 
@@ -44,6 +45,9 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private readonly page: PrPage
   /** After Copy the prompt: the watch for the file the agent writes. */
   private watcher: vscode.Disposable | undefined
+  /** The tours, the one shown or its line changed (the sidebar's section follows). */
+  private readonly changes = new vscode.EventEmitter<void>()
+  readonly onDidChange = this.changes.event
 
   constructor(intent: PrIntent, ports: PrTourPorts) {
     this.ctx = new PrContext(intent, ports)
@@ -64,8 +68,15 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     if (notice) fireAndForget(vscode.window.showInformationMessage(notice), 'pull request: notice')
     this.tours = await this.ctx.lookup()
     for (const p of this.tours.passedOver) log().warn(`pull request #${this.ctx.prNumber}: passed over the ${passedOverLine(p)}`)
-    if (this.tours.found && (await this.open(this.tours.found))) return
+    const first = await this.lastShown() ?? this.tours.found
+    if (first && (await this.open(first))) return
     await this.showPage({ passedOver: this.tours.passedOver })
+  }
+
+  /** The tour the person was reading last time (theirs, or the author's), when it is still there. */
+  private async lastShown(): Promise<FoundTour | undefined> {
+    const was = (await this.ports.store.read(this.ctx.intent.worktree))?.tour
+    return was ? this.tours.all.find((t) => (t.source === 'personal') === (was === 'personal')) : undefined
   }
 
   /** The tour walked in the panel (step 1, or where it was left); false when it can't be read as a journey. */
@@ -87,6 +98,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     this.bar = this.barFor(now, st, lj)
     await this.reanchor(lj, now, st.head)
     this.ctx.say(`the ${now.source} tour opens (${lj.j.steps.length} step${lj.j.steps.length === 1 ? '' : 's'})`)
+    this.changes.fire()
+    fireAndForget(this.ports.store.keep({ worktree: this.ctx.intent.worktree, tour: now.source === 'personal' ? 'personal' : 'author' }), 'pull request: the tour shown')
     await this.ports.tour.walkJourney(lj)
     fireAndForget(this.followUp(lj, now), 'pull request: the tour\'s line')
     return true
@@ -96,9 +109,11 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private barFor(now: FoundTour, st: TourStanding, lj: LoadedJourney): Bar {
     return definedOnly({
       by: st.by,
-      behind: st.behind ? true : undefined,
-      refresh: !!st.behind || lj.at.some((a) => a.stale),
-      own: now.source !== 'personal',
+      behind: st.behindText || undefined,
+      missed: st.behind?.count ? true : undefined,
+      refresh: !!st.behindText || lj.at.some((a) => a.stale),
+      // Write my own: only while the person has none (a second run would replace theirs; theirs is the other tour).
+      own: now.source !== 'personal' && !this.tours.all.some((t) => t.source === 'personal'),
       other: otherLabel(now, this.tours.all),
     })
   }
@@ -147,17 +162,21 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     return lj.key === this.loaded?.key ? { ...this.bar } : undefined
   }
 
+  /** The header's crumb in this window: over the tour, its pull request's page; over another journey, the tour. */
   back(lj: LoadedJourney): string | undefined {
-    return this.loaded && lj.key !== this.loaded.key ? `‹ PR #${this.ctx.prNumber} tour` : undefined
+    if (!this.loaded) return undefined
+    return lj.key === this.loaded.key ? `‹ PR #${this.ctx.prNumber}` : `‹ PR #${this.ctx.prNumber} tour`
   }
 
   act(lj: LoadedJourney, action: PrTourAction): void {
     if (action === 'back') {
-      if (this.loaded) fireAndForget(this.ports.tour.walkJourney(this.loaded), 'pull request: back')
+      const to = lj.key === this.loaded?.key ? this.showPage({ passedOver: this.tours.passedOver }) : this.show()
+      fireAndForget(to, 'pull request: back')
       return
     }
     if (lj.key !== this.loaded?.key) return
     const run = {
+      missed: () => this.showMissed(),
       refresh: () => this.refresh(lj),
       own: () => this.showPage({ asked: true, passedOver: [] }),
       other: () => this.openOther(),
@@ -166,28 +185,35 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     fireAndForget(run(), `pull request: ${action}`, 'toast')
   }
 
+  /** What the tour shown doesn't cover: the change from the commit it was written for to the worktree's head. */
+  private async showMissed(): Promise<void> {
+    const written = this.shown?.pr?.head
+    const head = await headOf(this.worktree)
+    if (written && head && written !== head) await openMissed(this.worktree, written, head, this.ctx.prNumber)
+  }
+
   /** The other tour of the pull request (yours, the author's). */
   async openOther(): Promise<void> {
     const other = this.other
     if (other) await this.open(other)
   }
 
-  /** Shows the tour again, or the page when there is none (the sidebar, Show Pull Request). */
+  /** Shows the tour again, or the page when there is none (the sidebar, Show Pull Request, the status item). */
   async show(): Promise<void> {
-    if (this.loaded && this.shown) {
-      await this.ports.tour.walkJourney(this.loaded)
-      return
-    }
+    if (this.shown && (await this.open(this.shown))) return
     await this.start()
   }
 
   // ---------- the page ----------
 
-  /** The pull request's page in the panel. `asked`: "Write my own". */
+  /** The pull request's page in the panel (`asked`: "Write my own"), with the way back to the tour that was shown; its
+   *  walk ends first (its place kept), so the step card and the status item don't speak for a tour that is not shown. */
   private async showPage(o: { asked?: boolean; passedOver: LookupResult['passedOver'] }): Promise<void> {
-    const offer = await this.page.build(o)
+    const back = this.shown && `‹ ${tourTitle(this.shown)}`
+    if (back && this.ports.tour.touring()) await this.ports.tour.endJourney()
+    const offer = await this.page.build({ ...o, back })
     this.ports.mapPanel.showOffer(offer, (a, p) => fireAndForget(this.pageAction(a, p), `pull request: ${a}`, 'toast'))
-    await this.page.openSmallChange(o)
+    await this.page.openSmallChange({ ...o, back })
   }
 
   /** A button of the page, and what it led to: a tour written opens (one that can't be walked: Try again offered); a
@@ -196,6 +222,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     let r: PageResult = (await this.page.act(a, p)) ?? undefined
     while (r) {
       if (r.kind === 'copied') return this.watchFor(r.file)
+      if (r.kind === 'back') return this.show()
       if (r.tour && (await this.open(r.tour))) return
       r = (await this.page.tryAgain('it could not be read')) ? await this.page.write() : undefined
     }
@@ -276,6 +303,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private setShare(s: ShareState): void {
     this.bar.share = s
     this.ports.mapPanel.update()
+    this.changes.fire()
   }
 
   /** What adding the tour needs: its pull request, the head branch, the remote and the tour file's JSON; undefined
@@ -314,6 +342,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   dispose(): void {
     this.stopWatching()
+    this.changes.dispose()
     this.ctx.dispose()
   }
 }

@@ -23,9 +23,10 @@ export class ChangeMarks implements vscode.Disposable {
     this.subs = [vscode.window.onDidChangeVisibleTextEditors(() => this.paint())]
   }
 
-  /** The change from `from` (the merge base) to the working tree, read again and marked. */
+  /** The change from `from` (the merge base) to the head commit (the pull request's, not the reader's own edits), read
+   *  again and marked. */
   async load(from: string): Promise<void> {
-    const hunks = await diffHunks(this.wt, from)
+    const hunks = await diffHunks(this.wt, from, 'HEAD')
     this.ranges = new Map([...(hunks ?? [])].map(([f, hs]) => [f, changedRanges(hs)]))
     this.paint()
   }

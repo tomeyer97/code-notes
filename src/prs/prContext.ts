@@ -19,7 +19,7 @@ import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type Look
 export interface PrTourPorts {
   journeys: Pick<Journeys, 'setTour' | 'followTo'>
   mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update' | 'offering' | 'close'>
-  tour: Pick<TourApi, 'walkJourney'>
+  tour: Pick<TourApi, 'walkJourney' | 'touring' | 'endJourney'>
   /** The extension's global storage folder (personal tours are kept there, never in the worktree). */
   storage: string
   /** The worktrees' records (and what GitHub says of their pull requests). */

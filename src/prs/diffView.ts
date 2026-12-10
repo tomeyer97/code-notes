@@ -1,10 +1,12 @@
 // A changed file of the pull request, shown as VS Code's diff: the file where the change left the base branch (the
 // merge base) beside the worktree's. The base side is read from git by a small content provider (no checkout, no
-// file written); a file the change added has an empty base side, a deleted one an empty right side.
+// file written); a file the change added has an empty base side, a deleted one an empty right side. The right side is
+// the pull request's head commit, never the working tree: the reader's own edits are not the pull request's.
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { gitRaw } from '../platform/git'
-import { wfs } from '../platform/workspaceFs'
+import { shortSha } from '../core/prLink'
+import { diffHunks, headOf } from './tourGit'
 
 export const BASE_SCHEME = 'code-notes-pr'
 
@@ -22,10 +24,25 @@ export function registerDiffView(): vscode.Disposable {
   })
 }
 
-/** Opens the diff of `rel` from `base` (a commit) to the worktree's file. */
+/** Opens the diff of `rel` from `base` (a commit) to the worktree's head commit: the pull request's change only (the
+ *  reader's own edits in the worktree are not part of it). */
 export async function openDiff(wt: string, base: string, rel: string, pr: number): Promise<void> {
-  const file = vscode.Uri.file(path.join(wt, ...rel.split('/')))
-  const right = await wfs.stat(file).then(() => file, () => atCommit(wt, 'HEAD', rel))
   const title = `${path.basename(rel)} (#${pr}, changes)`
-  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, base, rel), right, title, { preview: true })
+  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, base, rel), await atHead(wt, rel), title, { preview: true })
+}
+
+/** The file `rel` as the worktree's head commit has it. */
+export const atHead = async (wt: string, rel: string) => atCommit(wt, (await headOf(wt)) ?? 'HEAD', rel)
+
+/** The change from `from` to `to` (the commits a tour was not written for), every file of it in one diff editor
+ *  (Code Journeys' own files left out); one file: its diff. */
+export async function openMissed(wt: string, from: string, to: string, pr: number): Promise<void> {
+  const files = [...((await diffHunks(wt, from, to))?.keys() ?? [])]
+  const title = `#${pr}: since the tour (${shortSha(from)}..${shortSha(to)})`
+  if (files.length === 1) {
+    await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, files[0]), atCommit(wt, to, files[0]), `${path.basename(files[0])} (${title})`)
+    return
+  }
+  const rows = files.map((f) => [vscode.Uri.file(path.join(wt, ...f.split('/'))), atCommit(wt, from, f), atCommit(wt, to, f)])
+  await vscode.commands.executeCommand('vscode.changes', title, rows)
 }

@@ -83,6 +83,7 @@ export class ReviewWindow implements vscode.Disposable {
   private async showTour(intent: PrIntent): Promise<void> {
     this.current?.dispose()
     this.current = new PrTourController(intent, this.ports)
+    this.current.onDidChange(() => this.view.refresh())
     await this.register(intent)
     await this.current.start()
     this.view.refresh()

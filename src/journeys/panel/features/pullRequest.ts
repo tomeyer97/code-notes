@@ -10,7 +10,8 @@ import type { PanelFeature } from '../controller'
 /** What the pull requests feature gives the panel about one of its tours. */
 export interface PrTourPanel {
   info(lj: LoadedJourney): PrTourInfo['prTour']
-  /** Over another journey in a pull request's window: the way back to the tour's label ("‹ PR #4 tour"). */
+  /** In a pull request's window, the header's crumb in place of "‹ Journeys": over its tour "‹ PR #4", over another
+   *  journey "‹ PR #4 tour". */
   back(lj: LoadedJourney): string | undefined
   act(lj: LoadedJourney, action: PrTourAction): void
 }
@@ -29,7 +30,7 @@ export function prTourFeature(): PanelFeature {
     handlers: { prTour: (lj, m) => host?.act(lj, m.action) },
     slice: (lj): PrTourInfo => {
       if (!host) return {}
-      const back = lj.pr ? undefined : host.back(lj)
+      const back = host.back(lj)
       return { ...(lj.pr ? { prTour: host.info(lj) } : {}), ...(back ? { prBack: back } : {}) }
     },
   }

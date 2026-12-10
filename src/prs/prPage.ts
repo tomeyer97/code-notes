@@ -21,9 +21,9 @@ import { writePrTour } from './writePrTour'
 /** The tour's step range when git can't read the change (no base branch): a code change of any size. */
 const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
 
-/** What a page action leads to: a tour written (undefined: it can't be found to walk), or the copied prompt's file to
- *  watch for the tour an agent writes. */
-export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | undefined
+/** What a page action leads to: a tour written (undefined: it can't be found to walk), the copied prompt's file to
+ *  watch for the tour an agent writes, or back to the tour that was shown. */
+export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | { kind: 'back' } | undefined
 
 export class PrPage {
   private offer: PrOffer | undefined
@@ -34,8 +34,9 @@ export class PrPage {
 
   private get prNumber(): number { return this.ctx.prNumber }
 
-  /** The page, built for the panel. `asked`: "Write my own" (the offer even for a small change). */
-  async build(o: { asked?: boolean; passedOver: readonly PassedOver[] }): Promise<PrOffer> {
+  /** The page, built for the panel. `asked`: "Write my own" (the offer even for a small change); `back`: the way back
+   *  to the tour shown. */
+  async build(o: { asked?: boolean; back?: string; passedOver: readonly PassedOver[] }): Promise<PrOffer> {
     const { intent } = this.ctx
     const wt = this.ctx.worktree
     this.passedOver = o.passedOver
@@ -58,15 +59,17 @@ export class PrPage {
       passedOver: o.passedOver,
       rel: (f) => path.relative(wt, f).split(path.sep).join('/'),
       asked: o.asked,
+      back: o.back,
     })
     return this.offer
   }
 
-  /** A small change: the diff is the review; its first file opens at once (not when the person asked for the offer). */
-  async openSmallChange(o: { asked?: boolean }): Promise<void> {
+  /** A small change: the diff is the review; its first file opens at once (not when the person asked for the offer,
+   *  nor when they came from a tour). */
+  async openSmallChange(o: { asked?: boolean; back?: string }): Promise<void> {
     const diff = await this.ctx.change()
     const first = diff?.files[0]
-    if (diff && first && this.offer && !this.offer.copy && !this.offer.closed && !o.asked) {
+    if (diff && first && this.offer && !this.offer.copy && !this.offer.closed && !o.asked && !o.back) {
       await openDiff(this.ctx.worktree, diff.from, first, this.prNumber)
     }
   }
@@ -87,6 +90,7 @@ export class PrPage {
       case 'remove': return removeThisWorktree(this.ctx.worktree, this.ctx.ports.store)
       case 'update': return this.openExtensionPage()
       case 'openFile': return this.openBroken()
+      case 'tour': return { kind: 'back' }
     }
   }
 

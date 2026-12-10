@@ -259,25 +259,33 @@ A file that is there but can't be walked is passed over and said on the page, no
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
-rewritten (force-push)" (the author's: who committed the file). Behind counts only commits that change more than Code
+rewritten (force-push)" (the author's: who committed the file). Whose it is reads in the description colour; only how
+it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
+one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
 history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one is copied
 first, `pr-tours/…/<number>.author.json` beside your own tour, which it never replaces; the copy stands in for the
-author's tour until the author shares a newer one), **Write my own** (a shared one), the other tour. The status item says "3/7 · behind" too (the panel is
-often closed). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
+author's tour until the author shares a newer one), **Write my own** (a shared one, while you have no tour of your
+own), the other tour. The status item says "3/7 · behind" too (the panel is often closed): both read the one
+standing worked out when the tour opens, so a worktree moved to a head the tour is current for loses "behind" in
+both. After a reload the tour you were reading opens again (yours or the author's, kept in the worktree's record). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
 doesn't fit beside 80 columns (that rule also runs again when the window is resized).
 
 **The change is marked**: the lines the pull request added or changed against its merge base get a bar where the
-gutter is (and on the overview ruler), and each step on the storyline is tagged "changed" or "context". Steps whose
+gutter is (and on the overview ruler), and a step on code the change didn't touch is tagged "context" (the others, the
+usual case, carry no tag). Both read the pull request's head commit, not the reader's own edits. Steps whose
 lines new commits rewrote follow them to their new place (git's diff from the tour's commit), instead of "can't find
 these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run), then compares the new commits with
-the steps: changes no step covers are listed ("Not in the tour: new changes in a.js"), and the tour is not called
-current; else it records the new head. In a review window, a See-also step that leads to a journey of the repository
-shows "‹ PR #n tour" in place of "‹ Journeys", back to the tour.
+the steps: changes no step covers are listed ("Not in the tour: new changes in a.js · Show", the diff), and the tour
+is not called current; else it records the new head. In a review window the header never says "‹ Journeys": over the
+tour it says "‹ PR #n" (the pull request's page, which leads back with "‹ Your tour (7 steps)"; the walk ends there,
+its place kept), over a journey of the repository a See-also step led to "‹ PR #n tour". Show Pull Request, the
+sidebar and the status item bring the tour back from anywhere, the Journeys list too.
 
 **The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API; the number
 alone when it can't be read), the changed files by top folder (Code Journeys' own files left out; 6 names at most, then
-"… N more" listing them all), **each opening its diff** against the merge base. Then, only when a tour is worth it:
+"… N more" listing them all), **each opening its diff** from the merge base to the head commit (the reader's own edits in the worktree are not
+the pull request's). Then, only when a tour is worth it:
 
 - a **small change** (`src/core/prSize.ts`: docs only, or under 20 changed code lines, from `git diff --numstat`):
   no offer; one line why ("Only docs changed: the diff is quicker than a tour."), and its diff opens at once;

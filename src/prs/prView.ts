@@ -4,9 +4,9 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
-import { atCommit } from './diffView'
+import { atCommit, atHead } from './diffView'
 import type { PrTourController } from './tourController'
-import { stepCount, type FoundTour } from './tourLookup'
+import { stepCount, tourName } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
@@ -18,8 +18,6 @@ export interface ShowPrArg { which: 'other' }
 export const OTHER_TOUR: ShowPrArg = { which: 'other' }
 type ShowPrArgs = [] | [ShowPrArg]
 export const isOtherTour = (arg: unknown): boolean => (arg as Partial<ShowPrArg> | undefined)?.which === 'other'
-
-const tourLabel = (t: FoundTour) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
 
 export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private readonly changes = new vscode.EventEmitter<void>()
@@ -55,8 +53,8 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     if (!shown) return [this.tourRow('No tour yet', undefined, [])]
     const other = t.other
     return [
-      this.tourRow(tourLabel(shown), `${stepCount(shown)} steps · shown`, []),
-      ...(other ? [this.tourRow(tourLabel(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : []),
+      this.tourRow(tourName(shown), `${stepCount(shown)} steps · shown`, []),
+      ...(other ? [this.tourRow(tourName(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : []),
     ]
   }
 
@@ -76,13 +74,13 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
       kids: async () => {
         const d = await t.ctx.change()
         const wt = t.ctx.worktree
-        return (d?.files ?? []).map((f) => {
+        return Promise.all((d?.files ?? []).map(async (f) => {
           const file = new vscode.TreeItem(path.basename(f))
           file.description = path.dirname(f) === '.' ? '' : path.dirname(f)
           file.resourceUri = vscode.Uri.file(path.join(wt, f))
-          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
+          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), await atHead(wt, f), `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
           return { item: file }
-        })
+        }))
       },
     }
   }

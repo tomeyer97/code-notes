@@ -34,6 +34,8 @@ export interface PageInput {
   rel(file: string): string
   /** "Write my own": the offer even when the change is small (the person asked for it). */
   asked?: boolean
+  /** The way back to the tour that was shown ("‹ Author's tour (4 steps)"). */
+  back?: string
 }
 
 export const NO_CLI = 'Claude Code isn\'t installed here: copy the prompt into your own agent.'
@@ -84,6 +86,7 @@ export function pageOf(i: PageInput): PrOffer {
   const write = writeOffer(offer, i.cli, blocked.length > 0)
   const repo = i.host === DEFAULT_HOST ? i.repo : `${i.host}/${i.repo}`
   return definedOnly({
+    back: i.back,
     title: i.info?.title ? `#${i.n} · ${i.info.title}` : `Pull request #${i.n}`,
     sub: [repo, i.branch && i.base ? `${i.branch} → ${i.base}` : i.branch].filter(Boolean).join(' · '),
     closed,

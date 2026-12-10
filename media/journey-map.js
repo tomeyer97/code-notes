@@ -76,7 +76,8 @@ const handlers = {
     home.set(false)
     render()
   },
-  home() { tutorial.close(); home.set(true); render() },
+  // The list, or (on: false) back from it to the journey: the extension showed the journey again.
+  home(m) { tutorial.close(); home.set(m.on !== false); render() },
   hello() { post({ type: 'ready' }) },
   preview(m) { home.preview(m) },
   deleted(m) { walk.deleted = m.file || 'the file'; tutorial.close(); tutorial.hideOffer(); render() },

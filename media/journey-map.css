@@ -394,13 +394,12 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* ---------- a pull request's tour (map/prTour.js) ---------- */
 /* Under the header: one quiet line (amber, like steps out of date, when it is behind) with its links; Add this tour. */
 .prline { margin: 4px 0 0; font-size: 0.88em; color: var(--muted); overflow-wrap: anywhere; }
-.prline.prbehind { color: var(--stale); }
+.prline .prbehind, .prline .link.prbehind { color: var(--stale); }
 .prline .link { color: var(--link); }
 .prsharel { margin: 4px 0 0; font-size: 0.88em; }
 .prsharel .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 /* The storyline's tag per step: on the change, or context. */
 .prtag { margin-left: 6px; font-size: 0.8em; color: var(--muted); white-space: nowrap; }
-.prtag.on { color: inherit; font-weight: 600; }
 /* The pull request's page: the pull request, what changed, the offer. One column, never wider than it reads well. */
 .proffer { max-width: 640px; }
 .proffer header { margin-bottom: 12px; }

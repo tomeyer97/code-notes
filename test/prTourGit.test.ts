@@ -4,6 +4,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
 import { prRepos } from './helpers/prRepo'
+import { REF } from './helpers/prTours'
+import { standing } from '../src/prs/tourBar'
 
 test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t; a commit of only Code Journeys\' own files (the shared tour) doesn\'t count; a rewritten head is said', async () => {
   const r = prRepos()
@@ -84,5 +86,23 @@ test('the change leaves out Code Journeys\' own files (a shared tour is not a ch
     const d = await prDiff(r.clone, 'origin', 'main')
     assert.deepEqual(d?.files, ['src/a.js'])
     assert.deepEqual((await diffHunks(r.clone, d!.from, head))?.has('.code-notes/tours/feat.json'), false)
+  } finally { r.cleanup() }
+})
+
+test('standing: whose the tour is, without how it stands; "behind" only for commits that count (not the tour\'s own)', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(3, { 'feature.js': 'one\n' })
+    const tourCommit = r.pushPr(3, { '.code-notes/tours/x.json': '{}\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
+    r.inClone('checkout', '-q', '--detach', tourCommit)
+    const found = (head: string) => ({ source: 'personal' as const, file: '/x.json', tour: { model: 'claude-x' }, pr: { ...REF, head } })
+    const current = await standing(r.clone, found(first))
+    assert.deepEqual([current.by, current.behindText], [`Written with Claude for ${first.slice(0, 7)}`, ''])
+    const later = r.pushPr(3, { 'feature.js': 'two\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
+    r.inClone('checkout', '-q', '--detach', later)
+    const behind = await standing(r.clone, found(first))
+    assert.deepEqual([behind.by, behind.behindText], [`Written with Claude for ${first.slice(0, 7)}`, '1 commit behind'])
   } finally { r.cleanup() }
 })

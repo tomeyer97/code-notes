@@ -29,6 +29,8 @@ export interface PrRecord {
   state?: 'open' | 'closed' | 'merged'
   /** When the worktree was made or last opened (ISO). */
   seen: string
+  /** The tour the person was reading last (theirs, or the author's): it opens again after a reload. */
+  tour?: 'personal' | 'author'
 }
 
 /** The pull request is done with: merged, or closed. */
