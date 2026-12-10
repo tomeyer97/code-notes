@@ -1,4 +1,5 @@
 // GitHub's answer about a pull request: what it says (PrInfo), read from its API's JSON (no vscode: unit-tested).
+import { forkOf, str, type PullJson } from '../core/githubJson'
 import { definedOnly } from '../core/objects'
 import { isCommitSha, validLinkValue, type PrLink } from '../core/prLink'
 
@@ -14,33 +15,27 @@ export interface PrInfo {
   fork?: boolean
 }
 
-type RepoJson = { full_name?: unknown } | null
-type PullJson = {
-  title?: unknown; state?: unknown; merged_at?: unknown; base?: { ref?: unknown; repo?: RepoJson }
-  head?: { ref?: unknown; sha?: unknown; repo?: RepoJson }; user?: { login?: unknown }
+/** Where the pull request is: merged counts over closed; undefined when GitHub doesn't say. */
+function stateOf(p: PullJson): PrState | undefined {
+  if (p.merged_at) return 'merged'
+  if (p.state === 'closed') return 'closed'
+  if (p.state === 'open') return 'open'
+  return undefined
 }
 
-/** A fork's pull request, as the JSON says: its head repository is another than the base's, or gone (null). Undefined
- *  when the JSON doesn't say. */
-function forkOf(p: PullJson): boolean | undefined {
-  const base = str(p.base?.repo?.full_name)
-  if (!p.head || !('repo' in p.head) || !base) return undefined
-  const head = p.head.repo === null ? undefined : str(p.head.repo?.full_name)
-  return head === undefined ? true : head.toLowerCase() !== base.toLowerCase()
-}
-
-/** A string field, trimmed; undefined when it isn't one. */
-const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
-
-/** The title, state (merged counts over closed), base branch, head commit and branch, author, and whether it is a
- *  fork's, of GitHub's pull request JSON. */
+/** The title, state, base branch, head commit and branch, author, and whether it is a fork's (core/githubJson.ts
+ *  forkOf, the Action's rule too), of GitHub's pull request JSON. */
 export function readPrInfo(v: unknown): PrInfo {
   const p = (v && typeof v === 'object' ? v : {}) as PullJson
-  const state = p.merged_at ? 'merged' : p.state === 'closed' ? 'closed' : p.state === 'open' ? 'open' : undefined
   const head = str(p.head?.sha)
   return definedOnly({
-    title: str(p.title), state, base: str(p.base?.ref),
-    head: head && isCommitSha(head) ? head : undefined, branch: str(p.head?.ref), author: str(p.user?.login), fork: forkOf(p),
+    title: str(p.title),
+    state: stateOf(p),
+    base: str(p.base?.ref),
+    head: head && isCommitSha(head) ? head : undefined,
+    branch: str(p.head?.ref),
+    author: str(p.user?.login),
+    fork: forkOf(p),
   })
 }
 
@@ -54,14 +49,11 @@ export function linkWithGitHub(link: PrLink, info: PrInfo | undefined): { link: 
   if (!info) return { link, changed: [] }
   const out: PrLink = { ...link }
   const changed: string[] = []
-  const take = (k: 'head' | 'branch' | 'base' | 'author', v: string | undefined, ok: boolean) => {
-    if (!v || !ok || out[k] === v) return
+  for (const k of ['head', 'branch', 'base', 'author'] as const) {
+    const v = info[k]
+    if (!v || !validLinkValue(k, v) || out[k] === v) continue
     changed.push(`${k} ${out[k] ?? '(none)'} → ${v}`)
     out[k] = v
   }
-  take('head', info.head, !!info.head && isCommitSha(info.head))
-  take('branch', info.branch, !!info.branch && validLinkValue('branch', info.branch))
-  take('base', info.base, !!info.base && validLinkValue('base', info.base))
-  take('author', info.author, !!info.author && validLinkValue('author', info.author))
   return { link: out, changed }
 }

@@ -8,7 +8,7 @@ import * as path from 'path'
 import { execFileSync } from 'child_process'
 import { ACTION, LINK_AUTHORITY, OPEN_PAGE, REPO } from '../src/core/prLink'
 import { isOwnFile, TOUR_FOLDERS } from '../src/core/ownFiles'
-import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
+import { ADD_PR_TOURS, PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
 import { actionVars } from '../cli/pr-tour/env'
 
 const ROOT = path.join(__dirname, '../..')
@@ -113,4 +113,9 @@ test('the workflow\'s push paths are the folders a tour is kept in, and those ar
 test('action.yml sets exactly the variables the CLI reads and lists in its help (cli/pr-tour/env.ts actionVars)', () => {
   const set = [...action.matchAll(/^ {8}(PR_TOUR_\w+):/gm)].map((m) => m[1])
   assert.deepEqual(set, actionVars(version).map((v) => v.name))
+})
+
+test('the command the PR comment names is package.json\'s Add PR Tours command, by its title', () => {
+  const cmds: { command: string; title: string }[] = JSON.parse(read('package.json')).contributes.commands
+  assert.equal(cmds.find((c) => c.command === 'codeNotes.addPrTours')?.title, ADD_PR_TOURS)
 })

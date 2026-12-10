@@ -4,6 +4,7 @@
 // push that changed a shared tour: then the pull request is the open one of the pushed branch (resolveContext looks it
 // up through the pulls API).
 import fs from 'node:fs'
+import { forkOf, type PullJson } from '../../src/core/githubJson'
 import { isCommitSha, OPEN_PAGE, validOpenPage, validRepo } from '../../src/core/prLink'
 import { releaseTag } from '../../src/core/prTourRecipe'
 import { github, type Github } from './api'
@@ -99,8 +100,12 @@ export function readContext(env: NodeJS.ProcessEnv, version: string): ContextRes
     openPage,
   }
   if ('branch' in ev) return { kind: 'push', branch: ev.branch, base }
-  return contextFromPull(ev.action === 'synchronize' ? { ...base, outdatedWorkflow: true } : base, ev.pull)
+  return contextFromPull(ranOnPlainPush(ev) ? { ...base, outdatedWorkflow: true } : base, ev.pull)
 }
+
+/** The workflow that started this run is older than this version's: this version's triggers leave a plain push to the
+ *  pull request (`synchronize`) out (a push runs it only when it changes a shared tour), an older one ran on each. */
+const ranOnPlainPush = (ev: { action?: string }) => ev.action === 'synchronize'
 
 /** The context of the pull request `pull` (the event's, or the pulls API's answer for a push), or why it can't be used. */
 export function contextFromPull(base: ContextBase, pull: unknown): Resolved {
@@ -173,15 +178,13 @@ export async function resolveContext(env: NodeJS.ProcessEnv, version: string): P
   return pull ? contextFromPull(read.base, pull) : { kind: 'no-pull', branch: read.branch }
 }
 
-/** A pull request as the pulls API lists it: the fields pullOfPush reads. */
-interface ListedPull { head?: { ref?: string; repo?: { full_name?: string } | null } }
-
-/** The pull request's head is `branch` of `repo` itself (a fork's branch of the same name is someone else's). */
-const isBranchOf = (repo: string, branch: string) => (p: ListedPull | null | undefined) =>
-  p?.head?.ref === branch && p?.head?.repo?.full_name === repo
+/** The pull request's head is `branch` of `repo` itself: not a fork's (src/core/githubJson.ts forkOf, the extension's
+ *  rule: any case; a deleted head repository is a fork's), whose branch of the same name is someone else's. */
+const isBranchOf = (repo: string, branch: string) => (p: PullJson | null | undefined) =>
+  !!p && p.head?.ref === branch && forkOf(p, repo) === false
 
 /** The open pull request whose head is `branch` of `repo` itself (a fork's branch is not pushed here), if any. */
-async function pullOfPush(gh: Github, repo: string, branch: string): Promise<ListedPull | undefined> {
+async function pullOfPush(gh: Github, repo: string, branch: string): Promise<PullJson | undefined> {
   const owner = repo.split('/')[0]
   const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, per_page: '10' })
   const pulls = await gh.find(`/repos/${repo}/pulls?${query}`)

@@ -3,6 +3,7 @@
 // here (unit-tested against temporary repositories).
 import { isDoc, own } from '../../../cli/understanding/changeFiles'
 import { parseRemotes, remoteFor } from '../../core/gitRemote'
+import { movesTour } from '../../core/ownFiles'
 import type { ChangedFile } from '../../core/prSize'
 import { parseHunks, type Hunk } from '../../core/prDiffMap'
 import { gitOut, gitTry, NETWORK_GIT } from '../../platform/git'
@@ -26,13 +27,10 @@ export async function commitsBehind(wt: string, from: string, to: string): Promi
   return { count: countedCommits(log), rewritten: false }
 }
 
-/** The commits of `git log --format=%x00%H --name-only` output that change more than Code Journeys' own files (a merge,
- *  listing none, counts). */
+/** The commits of `git log --format=%x00%H --name-only` output that move a tour on (core/ownFiles.ts movesTour, the PR
+ *  comment's rule too). */
 export function countedCommits(log: string): number {
-  return log.split('\0').slice(1).filter((c) => {
-    const files = c.split('\n').slice(1).map((f) => f.trim()).filter(Boolean)
-    return !files.length || files.some((f) => !own(f))
-  }).length
+  return log.split('\0').slice(1).filter((c) => movesTour(c.split('\n').slice(1).map((f) => f.trim()).filter(Boolean))).length
 }
 
 /** The name of the remote that is `repo` on `host` (origin first). */

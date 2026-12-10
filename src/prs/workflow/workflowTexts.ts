@@ -3,7 +3,7 @@
 // which of its pin, triggers and permissions Update changes; and after Update, what it changed.
 import * as path from 'path'
 import { COLLAPSED } from '../../core/prTour'
-import { PR_TOUR_WORKFLOW, releaseTag } from '../../core/prTourRecipe'
+import { PR_TOUR_WORKFLOW, releaseTag, UPDATE_WORKFLOW } from '../../core/prTourRecipe'
 import { actionPin, isShaPin, outdatedParts, type ActionPin, type WorkflowPart } from './workflowPin'
 
 /** The workflow's file name, as the messages name it. */
@@ -31,7 +31,7 @@ export const updateSha = (version: string): string =>
 export const ALREADY_THERE = `${WORKFLOW} is there already: opened as it is.`
 
 /** The button that brings an out-of-date workflow to this version. */
-export const UPDATE = 'Update'
+export const UPDATE = UPDATE_WORKFLOW
 
 /** Parts in words, the pin as `pin` says it: "its pin (v0.1.0 → v1.2.3), triggers and permissions". */
 function partsText(parts: WorkflowPart[], pin: string): string {

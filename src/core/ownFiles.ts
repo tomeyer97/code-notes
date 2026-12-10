@@ -1,6 +1,6 @@
 // Code Journeys' own files in a repository: the notes folder (a shared tour among them), the understanding check, what
 // `init` writes for it, and a committed copy of the check's CLI. One list, read by everything that leaves them out of
-// "the change": the Action's changed files and "behind" count (cli/understanding/changeFiles.ts `own`), the check's
+// "the change": the Action's changed files and "behind" count (movesTour; cli/understanding/changeFiles.ts `own`), the check's
 // counted files, and the diff a pull request's tour is written from (src/core/prTourPrompt.ts). The PR tours
 // workflow's push `paths:` (src/core/prTourRecipe.ts) are TOUR_FOLDERS, the two of these folders a tour is kept in
 // (test/prTourRecipe.test.ts keeps them the same). Pure.
@@ -40,6 +40,11 @@ export function isOwnFile(file: string): boolean {
     || (OWN_FILES as readonly string[]).includes(file)
     || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`)
 }
+
+/** A commit that changed `files` moves a tour on (it counts in "N commits behind"): it changes a file that isn't Code
+ *  Journeys' own, or lists none (a merge). One that changes only own files, such as the commit that shared the tour,
+ *  doesn't. The PR comment (cli/pr-tour/tour.ts) and the panel (src/prs/tour/tourGit.ts) count with it. */
+export const movesTour = (files: readonly string[]): boolean => !files.length || files.some((f) => !isOwnFile(f))
 
 /** Git pathspecs that leave Code Journeys' own files out (after `-- .`). */
 export const OWN_EXCLUDES: readonly string[] = [

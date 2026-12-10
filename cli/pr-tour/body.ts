@@ -7,6 +7,7 @@
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one. A workflow older
 // than this version's (it runs on every push) gets one quiet line more saying so.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
+import { ADD_PR_TOURS, UPDATE_WORKFLOW } from '../../src/core/prTourRecipe'
 import { cut, oneLine } from '../../src/core/text'
 import { behindText } from '../../src/core/tourByline'
 import { tourBy } from '../../src/core/tourCredit'
@@ -18,8 +19,9 @@ import { isProblem, type FoundTour } from './tour'
 export const MARKER = '<!-- code-notes-pr-tour -->'
 export const BADGE_TEXT = 'Tour this PR in VS Code'
 export const OPEN_TEXT = 'Open in VS Code'
-/** The repository's workflow runs on every push (an older version's triggers): what to do, in VS Code. */
-export const OUTDATED = 'Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.'
+/** The repository's workflow runs on every push (an older version's triggers): what to do, in VS Code (the command and
+ *  its button as the extension names them). */
+export const OUTDATED_WORKFLOW = `Workflow out of date (runs on every push): in VS Code, run ${ADD_PR_TOURS}, then ${UPDATE_WORKFLOW}.`
 
 /** No tour yet: what the click does, and that nothing is written by it. */
 export const NO_TOUR = 'Opens this PR in VS Code · no tour yet'
@@ -42,11 +44,11 @@ export interface CommentParts {
   web: string
   baseSha: string
   /** The repository's workflow is older than this version's (it runs on every push): one quiet line says so. */
-  outdated?: boolean
+  outdatedWorkflow?: boolean
 }
 
 export function commentBody(p: CommentParts): string {
-  const lines = [...(p.small ? smallLines(p) : tourLines(p)), ...(p.outdated ? [`<sub>${OUTDATED}</sub>`] : [])]
+  const lines = [...(p.small ? smallLines(p) : tourLines(p)), ...(p.outdatedWorkflow ? [`<sub>${OUTDATED_WORKFLOW}</sub>`] : [])]
   return `${lines.join('\n')}\n\n${MARKER}\n`
 }
 

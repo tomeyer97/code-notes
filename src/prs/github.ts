@@ -3,6 +3,7 @@
 // shown (Add this tour to the pull request) or says less (the offer's title line).
 import * as vscode from 'vscode'
 import type { PrRef } from '../core/prTour'
+import { profileName } from '../core/githubJson'
 import type { NameOf } from '../core/tourCredit'
 import { readPrInfo, type PrInfo } from './prInfo'
 import { log } from '../platform/host'
@@ -44,30 +45,35 @@ export async function githubLogins(): Promise<string[]> {
   try { return (await vscode.authentication.getAccounts('github')).map((a) => a.label) } catch { return [] }
 }
 
+/** GET `path` of github.com's API with the signed-in session's token (a public one without), as JSON; undefined
+ *  when GitHub says no or doesn't answer within `waitMs`. `say`: why it failed, for the log. */
+async function githubGet(path: string, waitMs: number, say?: (why: string) => void): Promise<unknown> {
+  const token = (await session())?.accessToken
+  try {
+    const res = await fetch(`https://api.github.com${path}`, {
+      headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      signal: AbortSignal.timeout(waitMs),
+    })
+    return res.ok ? await res.json() : undefined
+  } catch (e) {
+    say?.(e instanceof Error ? e.message : String(e))
+    return undefined
+  }
+}
+
 /** How long a login's name may take to come (the tour's line waits for it). */
 const NAME_WAIT_MS = 1500
 const names = new Map<string, Promise<string | undefined>>()
 
-/** A login's GitHub name (its profile's), on github.com, asked once per login per window; undefined when it has none
- *  or GitHub doesn't say (the login stands for it then: core/tourCredit.ts). */
+/** A login's GitHub name (core/githubJson.ts profileName, the Action's rule too), on github.com, asked once per login
+ *  per window; undefined when it has none or GitHub doesn't say (the login stands for it then: core/tourCredit.ts). */
 export function githubName(login: string | undefined, host = 'github.com'): Promise<string | undefined> {
   if (!login || host !== 'github.com') return Promise.resolve(undefined)
-  let asked = names.get(login.toLowerCase())
+  const key = login.toLowerCase()
+  let asked = names.get(key)
   if (!asked) {
-    asked = (async () => {
-      const token = (await session())?.accessToken
-      try {
-        const res = await fetch(`https://api.github.com/users/${encodeURIComponent(login)}`, {
-          headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          signal: AbortSignal.timeout(NAME_WAIT_MS),
-        })
-        const name = res.ok ? ((await res.json()) as { name?: unknown }).name : undefined
-        return typeof name === 'string' && name.trim() ? name.trim() : undefined
-      } catch {
-        return undefined
-      }
-    })()
-    names.set(login.toLowerCase(), asked)
+    asked = githubGet(`/users/${encodeURIComponent(login)}`, NAME_WAIT_MS).then(profileName)
+    names.set(key, asked)
   }
   return asked
 }
@@ -79,16 +85,7 @@ export const githubNameOn = (host: string): NameOf => (login) => githubName(logi
  *  branch. Undefined elsewhere, offline, or when GitHub doesn't say. */
 export async function prInfo(ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> {
   if (ref.host !== 'github.com') return undefined
-  const token = (await session())?.accessToken
-  try {
-    const res = await fetch(`https://api.github.com/repos/${ref.repo}/pulls/${ref.number}`, {
-      headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      signal: AbortSignal.timeout(TITLE_WAIT_MS),
-    })
-    if (!res.ok) return undefined
-    return readPrInfo(await res.json())
-  } catch (e) {
-    log().info(`pull request #${ref.number} of ${ref.repo}: not read from GitHub (${e instanceof Error ? e.message : String(e)})`)
-    return undefined
-  }
+  const json = await githubGet(`/repos/${ref.repo}/pulls/${ref.number}`, TITLE_WAIT_MS,
+    (why) => log().info(`pull request #${ref.number} of ${ref.repo}: not read from GitHub (${why})`))
+  return json === undefined ? undefined : readPrInfo(json)
 }

@@ -7,6 +7,11 @@ import { ACTION } from './prLink'
 /** Where the workflow goes, relative to the repository. */
 export const PR_TOUR_WORKFLOW = '.github/workflows/pr-tour.yml'
 
+/** The command that writes (and updates) the workflow, as package.json titles it, and its button that brings an
+ *  out-of-date one to this version: the extension shows them, the PR comment tells reviewers to click them. */
+export const ADD_PR_TOURS = 'Add PR Tours to This Repo'
+export const UPDATE_WORKFLOW = 'Update'
+
 /** A release's tag: `v1.2.3`. The workflow pins it, the Action's badge falls back to it. */
 export const releaseTag = (version: string) => `v${version}`
 
