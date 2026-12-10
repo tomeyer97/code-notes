@@ -7,6 +7,7 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { brokenLinkMessage, failureMessage, prLabel, PrFailure } from '../core/prFailure'
 import { DEFAULT_HOST, parsePrLink, type PrLink } from '../core/prLink'
+import { folderName } from '../notes/notesFolder'
 import { log, stored } from '../platform/host'
 import { showError } from '../platform/run'
 import { STATE } from '../platform/state'
@@ -103,7 +104,7 @@ async function openPr(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   if (!clone) return false
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
-    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage),
+    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
   })
   if (!wt) return false
   log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : ''}`)

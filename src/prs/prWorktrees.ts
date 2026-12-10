@@ -21,11 +21,19 @@ export function prOfWorktree(clone: string, wt: string): number | undefined {
   return prOfWorktreeName(path.basename(wt))
 }
 
-/** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own. */
+/** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own (not the
+ *  deleted ones, nor a tour being written). */
 async function notesIn(wt: string, notesFolder: string): Promise<number> {
   const st = await gitTry(wt, ['status', '--porcelain', '--ignored', '--untracked-files=all', '--', notesFolder])
   if (!st.ok) return 0
-  return st.out.split('\n').filter((l) => /^(!!|\?\?) /.test(l) && /\.json$/.test(l) && !/\/\.trash\//.test(l)).length
+  return st.out.split('\n').filter((l) => /^(!!|\?\?) /.test(l) && /\.json$/.test(l) && !/\/\.(trash|writing)\//.test(l)).length
+}
+
+/** The edited files of `git status --porcelain=v2 -z` output: Code Journeys' own new files in the notes folder (a note,
+ *  a tour being written) are not edits of the pull request. */
+export function editedPaths(out: string, notesFolder: string): string[] {
+  const own = new Set(out.split('\0').filter((r) => r.startsWith('? ')).map((r) => r.slice(2)).filter((p) => p.startsWith(`${notesFolder}/`)))
+  return statusPaths(out).filter((p) => !own.has(p))
 }
 
 /** The clone's pull request worktrees, by number. */
@@ -37,7 +45,7 @@ export async function listPrWorktrees(clone: string, notesFolder = '.code-notes'
     const pr = prOfWorktree(clone, wt)
     if (pr === undefined) continue
     const status = await gitTry(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all'])
-    const edited = status.ok ? statusPaths(status.out) : []
+    const edited = status.ok ? editedPaths(status.out, notesFolder) : []
     out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder) })
   }
   return out.sort((a, b) => a.pr - b.pr)

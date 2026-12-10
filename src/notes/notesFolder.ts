@@ -9,7 +9,7 @@ import { fillReadme, folderProblem } from '../core/format/noteModel'
 import { fileName, readText } from '../platform/jsonFolder'
 import { cfg } from '../platform/settings'
 import { exists } from '../platform/exists'
-import { isPrWorktreeFolder } from '../platform/prWorktreeFolder'
+import { ignoreNotesInWorktree, isPrWorktreeFolder } from '../platform/prWorktreeFolder'
 import { wfs } from '../platform/workspaceFs'
 
 /** A folder setting as read: the folder used, and when the one set can't be used, what was set and why. */
@@ -70,6 +70,7 @@ export async function writeGitignore(folder: vscode.WorkspaceFolder): Promise<vo
 /** Before a note is written: the README, and the .gitignore of a folder Code Journeys made (or already uses), never
  *  someone else's folder. */
 export async function setUpFolder(folder: vscode.WorkspaceFolder, person: string): Promise<void> {
+  if (folder.uri.scheme === 'file') ignoreNotesInWorktree(folder.uri.fsPath, folderName())
   const dir = notesDir(folder)
   let entries: [string, vscode.FileType][] | undefined
   try { entries = await wfs.readDirectory(dir) } catch { entries = undefined /* a new folder */ }

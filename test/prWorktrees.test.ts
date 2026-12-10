@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { PrLink } from '../src/core/prLink'
-import { atRiskLine, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/prWorktrees'
+import { atRiskLine, editedPaths, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/prWorktrees'
 import { ageText, cleanupRow, STALE_DAYS } from '../src/prs/cleanupRows'
 import { prepareWorktree, worktreePath, worktreesFolder } from '../src/prs/worktree'
 import { prRepos, type PrRepos } from './helpers/prRepo'
-import { isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
+import { ignoreNotesInWorktree, isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
 
 const NO_ASK = { askDirty: async () => undefined, log: () => undefined }
 
@@ -98,4 +99,26 @@ test('the worktree folder\'s name is made and read in one place: "<repo>-pr-<n>"
   assert.equal(prOfWorktreeName(oldWorktreeName(8)), 8)
   assert.equal(prOfWorktreeName('shop'), undefined)
   assert.equal(prOfWorktreeName('shop-pr-0'), undefined)
+})
+
+test('a note or a tour being written in a pull request worktree is not an edit, and counts once (as a note)', async () => {
+  const r = prRepos()
+  try {
+    const wt = await open(r, 4)
+    // The branch has its own notes folder (a shared tour), so the extension's README and .gitignore are not there.
+    ignoreNotesInWorktree(wt, '.code-notes')
+    fs.writeFileSync(path.join(wt, '.code-notes', 'n1.json'), '{}\n')
+    fs.mkdirSync(path.join(wt, '.code-notes', '.writing', 'x'), { recursive: true })
+    fs.writeFileSync(path.join(wt, '.code-notes', '.writing', 'x', 'tour.json'), '{}\n')
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: wt, encoding: 'utf8' }).trim(), '', 'git sees nothing of ours')
+    const [w] = await listPrWorktrees(r.clone)
+    assert.deepEqual([w.dirty, w.edited, w.notes], [false, [], 1])
+    // A .gitignore the branch has is left as it is; then a note is still not an edit.
+    fs.writeFileSync(path.join(wt, '.code-notes', '.gitignore'), '.trash/\n')
+    ignoreNotesInWorktree(wt, '.code-notes')
+    assert.equal(fs.readFileSync(path.join(wt, '.code-notes', '.gitignore'), 'utf8'), '.trash/\n')
+    const [again] = await listPrWorktrees(r.clone)
+    assert.deepEqual(again.edited, [])
+    assert.deepEqual(editedPaths('? .code-notes/n1.json\0? src/new.js\0', '.code-notes'), ['src/new.js'])
+  } finally { r.cleanup() }
 })

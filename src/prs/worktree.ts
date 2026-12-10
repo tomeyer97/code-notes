@@ -9,11 +9,12 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { PrFailure } from '../core/prFailure'
 import { shortSha, type PrLink } from '../core/prLink'
-import { gitTry, NETWORK_GIT, statusPaths } from '../platform/git'
+import { gitTry, NETWORK_GIT } from '../platform/git'
 import { oldWorktreeName, worktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
 import { applyEdits, dropEdits, saveEdits, stashName } from './keptEdits'
 import { git } from './prGit'
+import { editedPaths } from './prWorktrees'
 import { branchIsHere, commitsBehind } from './tourGit'
 
 /** Edits in an existing worktree: update it and keep them, open it as it is, or discard them (kept as a stash). */
@@ -37,6 +38,8 @@ export interface WorktreeDeps {
   log(line: string): void
   /** Where new worktrees go (default: <clone>.worktrees for both). */
   folders?: WorktreeFolders
+  /** The notes folder (default .code-notes): the person's notes there are not edits. */
+  notesFolder?: string
 }
 
 /** The worktree ready to open: where, at which commit, what was done to it, and what to tell the person. */
@@ -92,9 +95,9 @@ async function isFork(clone: string, remote: string, l: PrLink, folders: Worktre
   return !(await branchIsHere(clone, remote, l.branch, [o.head]))
 }
 
-/** The edited files of a worktree (git status's paths). */
-async function editedFiles(wt: string): Promise<string[]> {
-  return statusPaths(await git(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all']))
+/** The edited files of a worktree (git status's paths; the person's notes are not edits). */
+async function editedFiles(wt: string, notesFolder = '.code-notes'): Promise<string[]> {
+  return editedPaths(await git(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all']), notesFolder)
 }
 
 /** Moves the worktree to `head` with the person's edits handled as `answer` says: stashed first in any case
@@ -116,7 +119,7 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, answer: 'keep'
 async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, fork: boolean): Promise<PrWorktree | undefined> {
   const at = await git(wt, ['rev-parse', 'HEAD'])
   if (at === head) return { path: wt, head, state: 'current', fork }
-  const files = await editedFiles(wt)
+  const files = await editedFiles(wt, deps.notesFolder)
   if (!files.length) {
     await git(wt, ['checkout', '--detach', head], NETWORK_GIT)
     return { path: wt, head, state: 'moved', fork }

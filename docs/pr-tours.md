@@ -211,7 +211,9 @@ it on when another window should act on it:
 6. **The tour** (below).
 
 **Nothing is written into a pull request's worktree** by opening it (no notes README, no personal tour): a worktree
-opened twice is as clean as git made it.
+opened twice is as clean as git made it. A question note, or a tour being written (`.writing/`), goes into the notes folder,
+which then ignores everything in it, itself too (`*` in its own `.gitignore`, unless the branch has one): git never
+shows them as edits, and the cleanup counts a note once, as a note.
 
 **The window**: a **Pull Request** section in the Code Journeys sidebar (the pull request and its state; its tours, the
 shown one and the other; its changed files, each opening its diff; Remove This Worktree once it is merged or closed),
