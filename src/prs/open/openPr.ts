@@ -7,7 +7,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { brokenLinkMessage, failureMessage, prLabel, PrFailure } from '../../core/prFailure'
-import { DEFAULT_HOST, parsePrLink, type PrLink } from '../../core/prLink'
+import { DEFAULT_HOST, parsePrLink, prWebUrl, type PrLink } from '../../core/prLink'
 import { folderName } from '../../notes/notesFolder'
 import { log, stored } from '../../platform/host'
 import { fireAndForget, showError } from '../../platform/run'
@@ -23,7 +23,7 @@ import {
   ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, switchQuestion,
 } from './openTexts'
 import { recordOf, type ReviewStore } from '../window/prRecords'
-import { expandHome, pathKey, prWebUrl } from '../prVocab'
+import { expandHome, pathKey } from '../prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from '../window/windowRegistry'
 import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './prepareWorktree'
 

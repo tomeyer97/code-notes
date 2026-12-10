@@ -1,7 +1,8 @@
-// The pull requests feature's small words (src/prs/prVocab.ts): a pull request's row label and its page on its host.
+// The pull requests feature's small words (src/prs/prVocab.ts) and a pull request's page on its host (src/core/prLink.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { prRowLabel, prWebUrl } from '../src/prs/prVocab'
+import { prWebUrl } from '../src/core/prLink'
+import { prRowLabel } from '../src/prs/prVocab'
 
 test('a row label: the number, with the name when there is one', () => {
   assert.equal(prRowLabel(2, 'Fix README typos'), '#2 · Fix README typos')
