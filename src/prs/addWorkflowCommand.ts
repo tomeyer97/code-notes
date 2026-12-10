@@ -9,15 +9,13 @@ import { fireAndForget, showError } from '../platform/run'
 import { inspectClone } from './cloneGit'
 import { hasGithubRemote, markToursGenerated, writePrTourWorkflow } from './workflowFile'
 import { updatePin, type WorkflowPart } from './workflowPin'
-import { NO_GITHUB, setupMessage, UPDATE, updatedMessage } from './workflowTexts'
-
-export const ADD_ANYWAY = 'Add Anyway'
+import { ADD_ANYWAY, NO_FOLDER, NO_GITHUB, PICK_FOLDER, setupMessage, UPDATE, updatedMessage } from './workflowTexts'
 
 /** The folder to write into: the only one, or the one picked; undefined when there is none or none was picked. */
 async function pickFolder(): Promise<vscode.WorkspaceFolder | undefined> {
   const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file')
   if (folders.length <= 1) return folders[0]
-  return vscode.window.showWorkspaceFolderPick({ placeHolder: 'The repository to add PR tours to' })
+  return vscode.window.showWorkspaceFolderPick({ placeHolder: PICK_FOLDER })
 }
 
 const tell = (text: string, ...items: string[]) => vscode.window.showInformationMessage(text, ...items)
@@ -26,7 +24,7 @@ export async function addPrToursCommand(version: string): Promise<void> {
   const folder = await pickFolder()
   if (!folder) {
     if (vscode.workspace.workspaceFolders?.length) return
-    fireAndForget(showError('Open the repository\'s folder first.'), 'PR tours: tell')
+    fireAndForget(showError(NO_FOLDER), 'PR tours: tell')
     return
   }
   const dir = folder.uri.fsPath
