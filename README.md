@@ -132,9 +132,12 @@ what to do if nothing happened.
    `<clone>.worktrees/<name>-pr-<n>` (setting `codeNotes.pullRequests.worktreeFolder`), detached; a fork's pull
    request goes to the extension's own storage, outside your trusted folders. Your own checkout (its branch, files
    and index) is never touched. Opening it again moves the worktree to the latest commit; if you edited it, it asks
-   first, and your edits are kept.
+   first (**Update, Keep My Edits**), and your edits are kept under the extension's own git ref, never on your stash
+   list.
 3. The worktree opens in the repository's review window: one window per repository, switched to each pull request you
    open (setting `codeNotes.pullRequests.window`: `new` for a window per pull request).
+
+Without a link: **Code Journeys: Open Pull Request…** takes a number or a GitHub pull request URL.
 
 **Code Journeys: Remove Pull Request Worktrees** lists your pull request worktrees and removes the ones you pick (one
 with edits or notes only after you confirm).
@@ -142,10 +145,13 @@ with edits or notes only after you confirm).
 ## Tour a pull request
 
 In the window the link opened, the pull request's tour opens in the journey panel: the understanding check's tour, a tour shared
-on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before (Refresh it when the pull request moved on).
+on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before. When the pull request moved on, "n commits
+behind" opens what the tour misses, and **Refresh** updates it (refreshing the author's tour makes your own copy; a
+tour you wrote is never replaced). Changed files no step covers are listed under the tour. **‹ PR #n** goes back to
+the pull request; **Code Journeys: Show the PR Tour** brings the tour back.
 With none, the panel shows the changed files and offers **Write a tour of this PR · about 3 min** (Claude Code) or
 **Copy the prompt** for any agent; it opens once written. As the author, **Add this tour to the pull request** commits
-it on the branch and pushes it (with your git credentials), so every reviewer gets it at once.
+only the tour file on the branch and pushes it (with your git credentials), so every reviewer gets it at once.
 
 ## Keys
 
