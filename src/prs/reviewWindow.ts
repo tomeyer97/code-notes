@@ -49,9 +49,10 @@ export class ReviewWindow implements vscode.Disposable {
     return (await this.take(folder).catch(() => undefined)) ?? (await this.fromRecord(folder))
   }
 
-  /** Everything is shown: the tour of `intent` (this window's pull request, if any) opens. */
-  async showWhenReady(intent: PrIntent | undefined): Promise<void> {
+  /** Everything is shown: the tour of `mine` (this window's pull request, if any, once known) opens. */
+  async showWhenReady(mine: Promise<PrIntent | undefined>): Promise<void> {
     this.shown = true
+    const intent = await mine
     if (intent) await this.showTour(intent)
   }
 

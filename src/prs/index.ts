@@ -70,6 +70,6 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
   })
   return {
     openLink: (query) => openPrLink(query, win.deps),
-    showTour: async () => win.showWhenReady(await mine),
+    showTour: () => win.showWhenReady(mine),
   }
 }
