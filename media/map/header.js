@@ -57,7 +57,7 @@ export function makeHeader(ctx) {
     const h = el('header')
     const top = el('div', 'top')
     h.append(state.walk.tour.prBack ? prBackButton(state.walk.tour.prBack) : homeButton(false))
-    top.append(title(j.title || j.question, false), stepControls())
+    top.append(title(j.title || j.question, true), stepControls())
     h.append(top)
     if (j.title && j.question && j.question.toLowerCase() !== j.title.toLowerCase()) {
       const sq = el('p', 'qsub', j.question)

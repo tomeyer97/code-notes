@@ -184,6 +184,7 @@ export class StepCard implements vscode.Disposable {
       fileGone: tour.fileGone && tour.step === n,
       ...(asked ? { asked: { id: asked.id, text: askedText(asked), update: asked.update } } : {}),
       nextIsQuestion: !!lj.check && !!nextStop(lj)?.q,
+      chord: chordKey(),
       ...(notice !== undefined ? { notice } : {}),
       ...(seeAlso ? { seeAlso } : {}),
     }

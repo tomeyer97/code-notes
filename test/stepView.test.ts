@@ -33,6 +33,13 @@ test('the card: the lead, then one row of buttons (Next, Ask; Previous after ste
   assert.match(md(lj, 1, { nextIsQuestion: true }), /\[Question ›\]/, "a check's tour: Next goes to its question")
 })
 
+test('Previous and Next name their keys on hover; a link in the text to a command the card may not run reads as text', () => {
+  const lj = journey([step(1, { lead: 'See [click](command:workbench.action.terminal.new) and `code`.' }), step(2)])
+  assert.match(md(lj, 2, { chord: "Ctrl+'" }), /\[‹ Previous\]\(command:codeNotes\.previousStep "Previous step \(Ctrl\+' A\)"\)/)
+  assert.match(md(lj, 1, { chord: "Ctrl+'" }), /\[Next ›\]\(command:codeNotes\.nextStep "Next step \(Ctrl\+' D\)"\)/)
+  assert.match(md(lj, 1), /^See click and `code`\./)
+})
+
 test('a stale step: the banner first with its one Ask (the request once asked), and no second Ask in the row', () => {
   const lj = journey([step(1, { lead: 'L' })], [{ stale: true, removed: true }])
   const body = md(lj, 1)
@@ -57,12 +64,12 @@ test("the tutorial's card about the card: its buttons on the highlight, built so
 
 test('a paused podcast: ▶ Play first in the row; a notice last; "See also" after the references', () => {
   const lj = journey([step(1, { lead: 'L' })])
-  const v = stepView(lj, 1, state({ notice: 'It moved.', seeAlso: '[J2, step 3](command:x)' }), () => '')
+  const v = stepView(lj, 1, state({ notice: 'It moved.', seeAlso: '[J2, step 3](command:codeNotes.openStepLink)' }), () => '')
   const body = cardMarkdown(v, { links: [], linkKey: 'k', tutorial: '', play: 'Play on' }).body
   assert.deepEqual(body.split('\n\n'), [
     'L',
     `[▶ Play](command:codeNotes.podcastToggle "Play on")${GAP}[Finish](command:codeNotes.nextStep)${GAP}[Ask](command:codeNotes.askStep)`,
-    'See also: [J2, step 3](command:x)',
+    'See also: [J2, step 3](command:codeNotes.openStepLink)',
     '_ℹ It moved._',
   ])
 })

@@ -71,7 +71,8 @@ export function makeStoryline(ctx) {
     b.append(el('span', 'n', String(s.n)), el('span', 't', s.title))
     const tag = stepTag(tour.prTour, s.n)
     if (tag) b.append(tag)
-    if (stale) b.title = 'The code changed since this step was written'
+    // The whole title on hover (the list shows at most three lines of it).
+    b.title = stale ? `${s.title}\nThe code changed since this step was written` : s.title
     if (here) {
       b.setAttribute('aria-current', 'step')
       tutorialTarget(b, 'current-row')
