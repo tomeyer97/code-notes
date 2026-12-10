@@ -2,8 +2,7 @@
 // (src/prs/tour/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, uncoveredFiles, uncoveredHunks } from '../src/core/prDiffMap'
-import { notInTourLine } from '../src/prs/tour/refreshTour'
+import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, notInTourLine, uncoveredFiles, uncoveredHunks } from '../src/core/prDiffMap'
 
 const DIFF = [
   'diff --git a/src/a.js b/src/a.js', '--- a/src/a.js', '+++ b/src/a.js',

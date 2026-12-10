@@ -1,7 +1,8 @@
 // A pull request's diff as line ranges (`git diff -U0`): which lines the change added or changed (the tour marks them,
 // and tags each step "changed" or "context"), where a step's old lines went after new commits (a step whose lines
 // were rewritten moves to their new place instead of going blank), and which new changes no step covers (Refresh
-// says so instead of calling the tour current). No vscode here (unit-tested).
+// says so instead of calling the tour current, notInTourLine its words). No vscode here (unit-tested).
+import { baseName, shortList } from './changedFiles'
 
 /** One hunk: old lines [oldStart, oldStart+oldCount) became new lines [newStart, newStart+newCount) (1-based). */
 export interface Hunk { oldStart: number; oldCount: number; newStart: number; newCount: number }
@@ -87,18 +88,35 @@ export type StepPlace = LineRange & { file: string }
 /** A change no step covers: its file and its first line (new side; a removal counts at its place). */
 export interface Gap { file: string; line: number }
 
-/** The hunks (new side; a removal counts at its place) no step's lines cover, within `slack` lines: each hunk on its
- *  own, so a file with a step on one hunk and none on another is named at the other's line. */
+/** A hunk's lines on the new side; a removal (no new lines) counts as the one line at its place. */
+const newSide = (h: Hunk): LineRange => {
+  const start = Math.max(1, h.newStart)
+  return { start, end: start + Math.max(h.newCount, 1) - 1 }
+}
+
+/** The hunks (newSide) no step's lines cover, within `slack` lines: each hunk on its own, so a file with a step on one
+ *  hunk and none on another is named at the other's line. */
 export function uncoveredHunks(hunks: Map<string, Hunk[]>, steps: readonly StepPlace[], slack = 3): Gap[] {
   const out: Gap[] = []
   for (const [file, hs] of hunks) {
     const mine = steps.filter((s) => s.file === file)
-    for (const h of hs) {
-      const place = { start: Math.max(1, h.newStart), end: Math.max(1, h.newStart) + Math.max(h.newCount, 1) - 1 }
+    for (const place of hs.map(newSide)) {
       if (!mine.some((s) => near(s, place, slack))) out.push({ file, line: place.start })
     }
   }
   return out
+}
+
+/** "a.js line 12". */
+const gapText = (g: Gap) => `${baseName(g.file)} line ${g.line}`
+
+/** The changes no step covers, as the tour's line says them: when it `opened`, "Not in the tour: a.js line 12 and
+ *  b.js line 3" (Code Journeys' own left out; a file with a step elsewhere is named at the change it misses);
+ *  `refreshed`, the new commits' ("Not in the tour: new changes at a.js line 3"). Undefined when every change is on a
+ *  step. */
+export function notInTourLine(gaps: readonly Gap[], when: 'opened' | 'refreshed'): string | undefined {
+  if (!gaps.length) return undefined
+  return `Not in the tour: ${when === 'refreshed' ? 'new changes at ' : ''}${shortList(gaps.map(gapText))}`
 }
 
 /** The files with a change no step's lines cover (uncoveredHunks' files). */

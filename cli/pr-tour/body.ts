@@ -7,6 +7,7 @@
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one. A workflow older
 // than this version's (it runs on every push) gets one quiet line more saying so.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
+import { NEEDS_NEWER } from '../../src/core/prTour'
 import { ADD_PR_TOURS, UPDATE_WORKFLOW } from '../../src/core/prTourRecipe'
 import { cut, oneLine } from '../../src/core/text'
 import { behindText } from '../../src/core/tourByline'
@@ -82,7 +83,7 @@ export function statusLine(tour: FoundTour | undefined): string {
 
 /** A tour file that can't be used: a newer format, or one to fix. */
 function problemLine(t: PassedOver): string {
-  if (t.kind === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`
+  if (t.kind === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it ${NEEDS_NEWER}`
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ''} can't be read: fix or delete it`
 }
 

@@ -3,6 +3,7 @@
 // the author's), its changed files (each opens its diff), and Remove This Worktree once it is merged or closed.
 import * as path from 'path'
 import * as vscode from 'vscode'
+import { NEEDS_NEWER } from '../../core/prTour'
 import { Cmd } from '../../platform/commands'
 import type { PrTourController } from '../tour/tourController'
 import { stepCount, tourName } from '../tour/tourLookup'
@@ -51,7 +52,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private tourRows(t: PrTourController): Row[] {
     const shown = t.shownTour
     // The author's tour that needs a newer Code Journeys, or can't be read, is named too (never dropped without a word).
-    const unusable = t.newerAuthorTour ? 'needs a newer Code Journeys' : t.brokenAuthorTour ? 'can\'t be read' : undefined
+    const unusable = t.newerAuthorTour ? NEEDS_NEWER : t.brokenAuthorTour ? 'can\'t be read' : undefined
     const newer = unusable ? [this.tourRow('Author\'s tour', unusable, [])] : []
     if (!shown) return newer.length ? newer : [this.tourRow('No tour yet', undefined, [])]
     const other = t.other

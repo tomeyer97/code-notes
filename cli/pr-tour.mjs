@@ -140,110 +140,12 @@ function github(api, token) {
 }
 var contentsPath = (repo, file, ref) => `/repos/${repo}/contents/${file.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`;
 
-// src/core/ownFiles.ts
-var CHECK_DIR = "understanding";
-var NOTES_DIR = ".code-notes";
-var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
-var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
-var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
-var OWN_FILES = [".gitattributes", ".ignore"];
-var OWN_CLI_NAME = "understanding.mjs";
-function slugOf(branch) {
-  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
-}
-var checkFileOf = (branch) => `${CHECK_DIR}/${slugOf(branch)}.json`;
-var sharedTourOf = (branch) => `${SHARED_TOURS_DIR}/${slugOf(branch)}.json`;
-function isOwnFile(file) {
-  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
-}
-var movesTour = (files) => !files.length || files.some((f) => !isOwnFile(f));
-var OWN_EXCLUDES = [
-  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
-  `:(exclude,glob)**/${OWN_CLI_NAME}`
-];
-
-// src/core/prTourRecipe.ts
-var ADD_PR_TOURS = "Add PR Tours to This Repo";
-var UPDATE_WORKFLOW = "Update";
-var releaseTag = (version) => `v${version}`;
-
-// src/core/tourCredit.ts
-var cleanName = (n) => oneLine(n.replace(/@/g, "")).slice(0, 100);
-var cleaned = (n) => (n ? cleanName(n) : "") || void 0;
-async function tourCredit(tour, author, nameOf2) {
-  const shared = cleaned(tour.sharedBy);
-  if (shared) return shared;
-  if (!author) return void 0;
-  return cleaned(await nameOf2(author)) ?? cleaned(author);
-}
-var tourBy = (name) => name ? `Tour by ${name}` : "Tour";
-function sharedByOf(tour) {
-  const by = tour?.pr?.sharedBy;
-  return typeof by === "string" ? cleaned(by) : void 0;
-}
-
-// src/core/tourByline.ts
-function behindText(b) {
-  if (!b) return "";
-  if (b.rewritten) return "written before a force-push";
-  if (b.unknown) return "written for an earlier commit";
-  return b.count ? `${b.count} commit${b.count === 1 ? "" : "s"} behind` : "";
-}
-
-// src/core/githubJson.ts
-var str = (v) => typeof v === "string" && v.trim() ? v.trim() : void 0;
-var profileName = (json) => str(json?.name);
-var sameRepo = (a, b) => a.toLowerCase() === b.toLowerCase();
-function forkOf(p, base = str(p.base?.repo?.full_name)) {
-  if (!p.head || !("repo" in p.head) || !base) return void 0;
-  const head = p.head.repo === null ? void 0 : str(p.head.repo?.full_name);
-  return head === void 0 ? true : !sameRepo(head, base);
-}
-
-// src/core/json/spans.ts
-function lineCol(raw, offset) {
-  let line2 = 0, last = -1;
-  for (let k = 0; k < offset && k < raw.length; k++) if (raw[k] === "\n") {
-    line2++;
-    last = k;
-  }
-  return { line: line2, col: offset - last - 1 };
-}
-
-// src/core/json/parseError.ts
-var POSITION = /\bposition (\d+)/;
-var LINE_COL = /\bline (\d+) column (\d+)/;
-function jsonErrorPlace(message) {
-  const pos = POSITION.exec(message);
-  const lc = LINE_COL.exec(message);
-  return {
-    ...pos ? { offset: Number(pos[1]) } : {},
-    ...lc ? { line: Number(lc[1]), col: Number(lc[2]) } : {}
-  };
-}
-function jsonErrorLineCol(message, text) {
-  const at = jsonErrorPlace(message);
-  if (at.line !== void 0 && at.col !== void 0) return { line: at.line, col: at.col };
-  if (at.offset === void 0 || typeof text !== "string") return void 0;
-  const { line: line2, col } = lineCol(text, Math.min(at.offset, text.length));
-  return { line: line2 + 1, col: col + 1 };
-}
-var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
-function readJsonText(text) {
-  try {
-    return { ok: true, json: JSON.parse(text) };
-  } catch (e) {
-    const line2 = jsonErrorLine(text, e);
-    return { ok: false, why: line2 ? `not valid JSON (line ${line2})` : "not valid JSON", ...line2 ? { line: line2 } : {}, error: e };
-  }
-}
-
 // src/core/anchors/kinds.ts
-var str2 = (v) => typeof v === "string" ? v : "";
+var str = (v) => typeof v === "string" ? v : "";
 function readAnchor(v) {
   if (!v || typeof v !== "object") return void 0;
   if (v.v === 3) return readCompact(v);
-  return typeof v.text === "string" ? { text: v.text, before: str2(v.before), after: str2(v.after) } : void 0;
+  return typeof v.text === "string" ? { text: v.text, before: str(v.before), after: str(v.after) } : void 0;
 }
 function readCompact(v) {
   if (typeof v.head !== "string" || !v.head.trim()) return void 0;
@@ -251,11 +153,11 @@ function readCompact(v) {
   return {
     v: 3,
     head: v.head,
-    tail: str2(v.tail) || v.head.split("\n").pop(),
+    tail: str(v.tail) || v.head.split("\n").pop(),
     lines,
-    hash: str2(v.hash),
-    before: str2(v.before),
-    after: str2(v.after)
+    hash: str(v.hash),
+    before: str(v.before),
+    after: str(v.after)
   };
 }
 
@@ -271,11 +173,11 @@ function parseJson(raw) {
 }
 
 // src/core/format/read.ts
-var str3 = (v) => typeof v === "string" ? v : "";
+var str2 = (v) => typeof v === "string" ? v : "";
 var isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var line = (x) => Number.isInteger(x) && x >= 1 ? x : void 0;
 var opt = (keep, k, v) => keep ? { [k]: v } : {};
-var optTrimmed = (k, v) => opt(str3(v).trim(), k, str3(v).trim());
+var optTrimmed = (k, v) => opt(str2(v).trim(), k, str2(v).trim());
 
 // src/core/format/versions.ts
 var VERSIONS = {
@@ -315,8 +217,8 @@ function readNode(n, ids) {
   return {
     id: n.id,
     kind: KINDS.includes(n.kind) ? n.kind : "module",
-    label: str3(n.label) || n.id,
-    summary: str3(n.summary),
+    label: str2(n.label) || n.id,
+    summary: str2(n.summary),
     ...optTrimmed("blurb", n.blurb),
     ...optTrimmed("path", n.path),
     ...opt(typeof n.parent === "string" && n.parent, "parent", n.parent),
@@ -351,12 +253,12 @@ function readEdge(e, nodes) {
   const exists = (id) => nodes.some((n) => n.id === id);
   if (e && e.from === e.to) return `an arrow from ${label(e.from)} to itself is hidden`;
   if (!e || !exists(e.from) || !exists(e.to)) return `an arrow from ${label(e?.from)} to ${label(e?.to)} is hidden`;
-  return { from: e.from, to: e.to, label: str3(e.label), ...optTrimmed("detail", e.detail), ...opt(e.async, "async", true) };
+  return { from: e.from, to: e.to, label: str2(e.label), ...optTrimmed("detail", e.detail), ...opt(e.async, "async", true) };
 }
 function stepProblem(s, ids) {
   if (!s) return "is empty";
   if (!ids.has(s.node)) return `is in an unknown box "${s.node}"`;
-  if (!str3(s.file).trim()) return "has no file";
+  if (!str2(s.file).trim()) return "has no file";
   if (!(s.range && line(s.range.start))) return "has no line range";
   return "";
 }
@@ -390,7 +292,7 @@ function readStep(s, n, stepIds, problems) {
   const end = Math.max(start, line(s.range.end) ?? start);
   const refs = (Array.isArray(s.refs) ? s.refs : []).filter((r) => typeof r === "string" && r.trim()).map((r) => r.trim());
   if (refs.length > MAX_REFS) problems.note(`step ${n}: ${refs.length} references (at most ${MAX_REFS} are shown)`);
-  let id = str3(s.id).trim() || `#${n}`;
+  let id = str2(s.id).trim() || `#${n}`;
   if (stepIds.has(id)) {
     problems.note(`step ${n}: id "${id}" is used twice`);
     id = `#${n}`;
@@ -403,12 +305,12 @@ function readStep(s, n, stepIds, problems) {
   return {
     id,
     n,
-    title: str3(s.title).trim() || `Step ${n}`,
+    title: str2(s.title).trim() || `Step ${n}`,
     node: s.node,
-    file: str3(s.file).trim(),
+    file: str2(s.file).trim(),
     range: { start, end },
     ...opt(anchor, "anchor", anchor),
-    lead: str3(s.lead).trim(),
+    lead: str2(s.lead).trim(),
     ...optTrimmed("details", s.details),
     refs: refs.slice(0, MAX_REFS),
     ...opt(links.length, "links", links),
@@ -420,7 +322,7 @@ function readStep(s, n, stepIds, problems) {
 function readSteps(written, ids, problems) {
   const usable = written.filter((s, i) => {
     const why = stepProblem(s, ids);
-    if (why) problems.leftOut(`step ${i + 1}${s?.title ? ` ("${str3(s.title)}")` : ""} ${why}: left out`);
+    if (why) problems.leftOut(`step ${i + 1}${s?.title ? ` ("${str2(s.title)}")` : ""} ${why}: left out`);
     return !why;
   });
   const stepIds = /* @__PURE__ */ new Set();
@@ -451,12 +353,12 @@ function readJourney(v, name) {
   const ids = new Set(nodes.map((n) => n.id));
   const edges = (Array.isArray(v.edges) ? v.edges : []).map((e) => readEdge(e, nodes)).filter(collectProblem(problems));
   const steps = readSteps(v.steps, ids, problems);
-  const title = str3(v.title) || str3(v.question) || name;
+  const title = str2(v.title) || str2(v.question) || name;
   const journey = {
-    id: str3(v.id) || name,
-    question: str3(v.question) || title,
+    id: str2(v.id) || name,
+    question: str2(v.question) || title,
     title,
-    summary: str3(v.summary),
+    summary: str2(v.summary),
     ...optTrimmed("model", v.model),
     ...opt(typeof v.commit === "string" && v.commit, "commit", v.commit),
     ...opt(typeof v.createdAt === "string", "createdAt", v.createdAt),
@@ -500,6 +402,43 @@ function rules(nodes) {
   return out;
 }
 
+// src/core/ownFiles.ts
+var CHECK_DIR = "understanding";
+var NOTES_DIR = ".code-notes";
+var SHARED_TOURS_DIR = `${NOTES_DIR}/tours`;
+var CHECK_SKILL_DIR = ".claude/skills/understanding-check";
+var OWN_FOLDERS = [CHECK_DIR, NOTES_DIR, CHECK_SKILL_DIR];
+var OWN_FILES = [".gitattributes", ".ignore"];
+var OWN_CLI_NAME = "understanding.mjs";
+function slugOf(branch) {
+  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "branch";
+}
+var checkFileOf = (branch) => `${CHECK_DIR}/${slugOf(branch)}.json`;
+var sharedTourOf = (branch) => `${SHARED_TOURS_DIR}/${slugOf(branch)}.json`;
+function isOwnFile(file) {
+  return OWN_FOLDERS.some((d) => file.startsWith(`${d}/`)) || OWN_FILES.includes(file) || file === OWN_CLI_NAME || file.endsWith(`/${OWN_CLI_NAME}`);
+}
+var movesTour = (files) => !files.length || files.some((f) => !isOwnFile(f));
+var OWN_EXCLUDES = [
+  ...[...OWN_FOLDERS, ...OWN_FILES].map((p) => `:(exclude)${p}`),
+  `:(exclude,glob)**/${OWN_CLI_NAME}`
+];
+
+// src/core/tourCredit.ts
+var cleanName = (n) => oneLine(n.replace(/@/g, "")).slice(0, 100);
+var cleaned = (n) => (n ? cleanName(n) : "") || void 0;
+async function tourCredit(tour, author, nameOf2) {
+  const shared = cleaned(tour.sharedBy);
+  if (shared) return shared;
+  if (!author) return void 0;
+  return cleaned(await nameOf2(author)) ?? cleaned(author);
+}
+var tourBy = (name) => name ? `Tour by ${name}` : "Tour";
+function sharedByOf(tour) {
+  const by = tour?.pr?.sharedBy;
+  return typeof by === "string" ? cleaned(by) : void 0;
+}
+
 // src/core/prTour.ts
 var GENERATED_TOURS = `${SHARED_TOURS_DIR}/** linguist-generated=true`;
 function readPrRef(v) {
@@ -517,6 +456,7 @@ function readPrTour(v) {
   const pr = readPrRef(v.pr);
   return typeof pr === "string" ? { ok: false, kind: "broken", why: pr } : { ok: true, tour: v, pr };
 }
+var NEEDS_NEWER = "needs a newer Code Journeys";
 function tourProblem(v) {
   const read = readJourney(v, "tour");
   if (!read.ok) {
@@ -526,6 +466,67 @@ function tourProblem(v) {
   }
   if (read.value.stepsLeftOut.length) return { kind: "broken", why: read.value.stepsLeftOut[0] };
   return read.value.journey.steps.length ? void 0 : { kind: "broken", why: "the tour has no steps" };
+}
+
+// src/core/prTourRecipe.ts
+var ADD_PR_TOURS = "Add PR Tours to This Repo";
+var UPDATE_WORKFLOW = "Update";
+var releaseTag = (version) => `v${version}`;
+
+// src/core/tourByline.ts
+function behindText(b) {
+  if (!b) return "";
+  if (b.rewritten) return "written before a force-push";
+  if (b.unknown) return "written for an earlier commit";
+  return b.count ? `${b.count} commit${b.count === 1 ? "" : "s"} behind` : "";
+}
+
+// src/core/githubJson.ts
+var str3 = (v) => typeof v === "string" && v.trim() ? v.trim() : void 0;
+var profileName = (json) => str3(json?.name);
+var sameRepo = (a, b) => a.toLowerCase() === b.toLowerCase();
+function forkOf(p, base = str3(p.base?.repo?.full_name)) {
+  if (!p.head || !("repo" in p.head) || !base) return void 0;
+  const head = p.head.repo === null ? void 0 : str3(p.head.repo?.full_name);
+  return head === void 0 ? true : !sameRepo(head, base);
+}
+
+// src/core/json/spans.ts
+function lineCol(raw, offset) {
+  let line2 = 0, last = -1;
+  for (let k = 0; k < offset && k < raw.length; k++) if (raw[k] === "\n") {
+    line2++;
+    last = k;
+  }
+  return { line: line2, col: offset - last - 1 };
+}
+
+// src/core/json/parseError.ts
+var POSITION = /\bposition (\d+)/;
+var LINE_COL = /\bline (\d+) column (\d+)/;
+function jsonErrorPlace(message) {
+  const pos = POSITION.exec(message);
+  const lc = LINE_COL.exec(message);
+  return {
+    ...pos ? { offset: Number(pos[1]) } : {},
+    ...lc ? { line: Number(lc[1]), col: Number(lc[2]) } : {}
+  };
+}
+function jsonErrorLineCol(message, text) {
+  const at = jsonErrorPlace(message);
+  if (at.line !== void 0 && at.col !== void 0) return { line: at.line, col: at.col };
+  if (at.offset === void 0 || typeof text !== "string") return void 0;
+  const { line: line2, col } = lineCol(text, Math.min(at.offset, text.length));
+  return { line: line2 + 1, col: col + 1 };
+}
+var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
+function readJsonText(text) {
+  try {
+    return { ok: true, json: JSON.parse(text) };
+  } catch (e) {
+    const line2 = jsonErrorLine(text, e);
+    return { ok: false, why: line2 ? `not valid JSON (line ${line2})` : "not valid JSON", ...line2 ? { line: line2 } : {}, error: e };
+  }
 }
 
 // src/core/prTourLookup.ts
@@ -645,7 +646,7 @@ function statusLine(tour) {
   return parts.filter(Boolean).join(" · ");
 }
 function problemLine(t) {
-  if (t.kind === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
+  if (t.kind === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it ${NEEDS_NEWER}`;
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
 }
 var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

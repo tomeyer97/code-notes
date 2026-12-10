@@ -5,6 +5,7 @@
 // Update brings those to this version's.
 import { promises as fs } from 'fs'
 import * as vscode from 'vscode'
+import { confirmModal } from '../../platform/confirm'
 import { fireAndForget, showError } from '../../platform/run'
 import { inspectClone } from '../open/cloneGit'
 import { hasGithubRemote, markToursGenerated, toursUnmarked, writePrTourWorkflow } from './workflowFile'
@@ -30,7 +31,7 @@ export async function addPrToursCommand(version: string): Promise<void> {
   const dir = folder.uri.fsPath
   const clone = await inspectClone(dir)
   if (!hasGithubRemote(clone?.remotes ?? [])) {
-    if (await vscode.window.showWarningMessage(NO_GITHUB, { modal: true }, ADD_ANYWAY) !== ADD_ANYWAY) return
+    if (!(await confirmModal('warning', NO_GITHUB, undefined, ADD_ANYWAY))) return
   }
   const { file, created } = await writePrTourWorkflow(dir, version)
   // A new workflow: the line with it (both named in the message). One that was there: nothing more is written

@@ -9,11 +9,12 @@ import { DEFAULT_HOST } from '../../core/prLink'
 import { copyPrompt, SKILL, type PrChange } from '../../core/prTourPrompt'
 import type { PrOffer } from '../../protocol/map'
 import { agentRunner } from '../../platform/agent/runner'
+import { confirmModal } from '../../platform/confirm'
 import { showError } from '../../platform/run'
 import { journeySkill } from '../../write/claudeRun'
 import { openDiff } from '../tour/diffView'
 import { githubSignedIn, signInToGitHub } from '../github'
-import { pageOf } from './pageModel'
+import { FORK_DETAIL, pageOf } from './pageModel'
 import type { PrContext } from '../tour/prContext'
 import { headOf } from '../tour/tourGit'
 import { stepCount, type FoundTour, type PassedOver } from '../tour/tourLookup'
@@ -117,36 +118,32 @@ export class PrPage {
   }
 
   /** A fork's pull request: its files may carry instructions for the agent that reads them. Asked once per write. */
-  private async forkOk(): Promise<boolean> {
-    if (!this.ctx.intent.fork) return true
-    const yes = 'Write Anyway'
-    const a = await vscode.window.showWarningMessage(`Pull request #${this.prNumber} is from a fork.`, {
-      modal: true, detail: 'Its files may carry instructions aimed at your agent, which runs with your access. Read the change first.',
-    }, yes)
-    return a === yes
+  private forkOk(): Promise<boolean> {
+    if (!this.ctx.intent.fork) return Promise.resolve(true)
+    return confirmModal('warning', `Pull request #${this.prNumber} is from a fork.`, FORK_DETAIL, 'Write Anyway')
   }
 
   /** Claude Code is writing the tour now (switching the window away would stop it: asked first). */
   get writing(): boolean { return this.writingNow }
   private writingNow = false
+  /** The page says the tour is being written (a second click does nothing). */
+  private get shownWriting(): boolean { return this.offer?.state?.kind === 'writing' }
 
   /** With a tour of the person's own: asked first, naming it ("Rewrite my tour"); theirs stays until the new one is
    *  written and passes its check (writePrTour saves only then). */
   private async rewriteOk(): Promise<boolean> {
     const own = await this.ctx.personal()
     if (!own) return true
-    const yes = 'Rewrite'
     const title = typeof own.tour.title === 'string' ? `"${own.tour.title}" ` : ''
-    const a = await vscode.window.showInformationMessage(`Rewrite your tour of #${this.prNumber}?`, {
-      modal: true, detail: `Your tour ${title}(${plural(stepCount(own), 'step')}) stays until the new one is written.`,
-    }, yes)
-    return a === yes
+    const detail = `Your tour ${title}(${plural(stepCount(own), 'step')}) stays until the new one is written.`
+    return confirmModal('info', `Rewrite your tour of #${this.prNumber}?`, detail, 'Rewrite')
   }
 
-  /** Write a tour of this PR: Claude Code writes it (one notification), and it opens. A failure, or a tour written
-   *  that can't be walked, offers Try again, as many times as the person asks. */
+  /** Write a tour of this PR: asked first (a tour of the person's own, a fork's pull request), then Claude Code writes
+   *  it (one notification), and it opens. A failure, or a tour written that can't be walked, offers Try again, as
+   *  many times as the person asks. */
   async write(): Promise<void> {
-    if (this.offer?.state?.kind === 'writing' || !(await this.rewriteOk())) return
+    if (this.shownWriting || !(await this.rewriteOk()) || !(await this.forkOk())) return
     for (;;) {
       const failed = await this.writeOnce()
       if (failed === undefined || !(await this.tryAgain(failed))) return
@@ -157,7 +154,7 @@ export class PrPage {
    *  else why it failed. */
   private async writeOnce(): Promise<string | undefined> {
     const folder = this.ctx.folder, change = this.change
-    if (!folder || !change || this.offer?.state?.kind === 'writing' || !(await this.forkOk())) return undefined
+    if (!folder || !change || this.shownWriting) return undefined
     this.setState({ kind: 'writing' })
     this.writingNow = true
     const out = await writePrTour(folder, change, this.ctx.personalFile, this.skillFolder()).finally(() => { this.writingNow = false })

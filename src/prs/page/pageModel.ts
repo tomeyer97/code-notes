@@ -7,6 +7,7 @@ import { groupChangedFiles } from '../../core/changedFiles'
 import { definedOnly } from '../../core/objects'
 import { repoLabel } from '../../core/prLink'
 import { changeSize, type ChangedFile } from '../../core/prSize'
+import { NEEDS_NEWER } from '../../core/prTour'
 import { writeEstimate } from '../../core/prTourPrompt'
 import { plural } from '../../core/text'
 import type { PrOffer, PrOfferNote } from '../../protocol/map'
@@ -46,6 +47,11 @@ export interface PageInput {
 
 export const NO_DEPS = 'Dependencies aren\'t installed in this worktree: errors about missing packages aren\'t the PR\'s.'
 
+/** Why a fork's pull request is a risk for the agent that writes its tour: the page's note and the write confirm. */
+const FORK_RISK = 'its files may carry instructions aimed at your agent'
+export const FORK_NOTE = `From a fork: ${FORK_RISK}.`
+export const FORK_DETAIL = `${FORK_RISK[0].toUpperCase()}${FORK_RISK.slice(1)}, which runs with your access. Read the change first.`
+
 export const NO_CLI = 'Claude Code isn\'t installed here: copy the prompt into your own agent.'
 
 /** "A small change (6 code lines): the diff is quicker than a tour." */
@@ -59,7 +65,7 @@ export function smallLine(files: readonly ChangedFile[]): string {
 function tourNotes(i: PageInput): PrOfferNote[] {
   const notes: PrOfferNote[] = []
   if (i.passedOver.some((p) => p.kind === 'newer')) {
-    notes.push({ text: 'This PR\'s tour needs a newer Code Journeys.', action: { label: 'Update', id: 'update' } })
+    notes.push({ text: `This PR's tour ${NEEDS_NEWER}.`, action: { label: 'Update', id: 'update' } })
   }
   const broken = i.passedOver.find((p) => p.kind === 'broken')
   if (broken) {
@@ -91,7 +97,7 @@ export function pageOf(i: PageInput): PrOffer {
   const blocked = tourNotes(i)
   const notes: PrOfferNote[] = [...blocked]
   if (i.signIn && !i.info?.title) notes.push({ text: 'Sign in to GitHub to see the title.', action: { label: 'Sign in', id: 'signin' } })
-  if (i.fork && !closed) notes.push({ text: 'From a fork: its files may carry instructions aimed at your agent.', warn: true })
+  if (i.fork && !closed) notes.push({ text: FORK_NOTE, warn: true })
   if (small && !closed) notes.push({ text: smallLine(i.diff!.numstat) })
   if (i.noDeps && !closed) notes.push({ text: NO_DEPS })
   const offer = !closed && !small

@@ -6,8 +6,7 @@
 // at the head whose steps lost their lines: Refresh Journey's rewrite. And what the tour leaves out, in words, hunk by
 // hunk: when it opens ("Not in the tour: a.js line 12"); after a Refresh, the new commits' ("… new changes at a.js line
 // 3"). No vscode here: the controller (tourController.ts) hands in the rewrite and the opening (unit-tested).
-import { baseName, shortList } from '../../core/changedFiles'
-import { uncoveredHunks, type Gap } from '../../core/prDiffMap'
+import { notInTourLine, uncoveredHunks, type Gap } from '../../core/prDiffMap'
 import { shortSha } from '../../core/prLink'
 import { withPr, type PrRef } from '../../core/prTour'
 import type { LoadedJourney } from '../../journeys/steps'
@@ -20,18 +19,6 @@ import { tourHash, type FoundTour } from './tourLookup'
 
 /** The changes a tour leaves out (hunk by hunk), and the commit they are counted from. */
 export interface TourGaps { from: string; gaps: Gap[] }
-
-/** "a.js line 12". */
-const gapText = (g: Gap) => `${baseName(g.file)} line ${g.line}`
-
-/** The changes no step covers, as the tour's line says them: when it `opened`, "Not in the tour: a.js line 12 and
- *  b.js line 3" (Code Journeys' own left out; a file with a step elsewhere is named at the change it misses);
- *  `refreshed`, the new commits' ("Not in the tour: new changes at a.js line 3"). Undefined when every change is on a
- *  step. */
-export function notInTourLine(gaps: readonly Gap[], when: 'opened' | 'refreshed'): string | undefined {
-  if (!gaps.length) return undefined
-  return `Not in the tour: ${when === 'refreshed' ? 'new changes at ' : ''}${shortList(gaps.map(gapText))}`
-}
 
 /** The changes of `from`..`to` no step of the tour covers; undefined when git can't say. */
 export async function uncoveredBy(wt: string, lj: LoadedJourney, from: string, to: string): Promise<Gap[] | undefined> {
