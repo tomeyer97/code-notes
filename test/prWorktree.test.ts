@@ -228,3 +228,17 @@ test('offline, a cold open is not called a fork: the clone saw the branch at tha
     assert.equal(online?.fork, false, 'online: asked again')
   } finally { r.cleanup() }
 })
+
+test('an existing worktree is found wherever it is: the folder setting changed since, or the link spells the repository in another case', async () => {
+  const r = prRepos()
+  try {
+    const sha = r.pushPr(3, { 'feature.js': 'v1\n' })
+    const wt = (await prepareWorktree(r.clone, 'origin', link(sha, 3), deps()))!.path
+    const moved = { same: path.join(r.root, 'reviews'), fork: path.join(r.root, 'reviews') }
+    const again = await prepareWorktree(r.clone, 'origin', link(sha, 3), deps(undefined, moved))
+    assert.deepEqual([again?.path, again?.state], [wt, 'current'], 'the setting applies to new worktrees only')
+    const upper = await prepareWorktree(r.clone, 'origin', { ...link(sha, 3), repo: 'Octo/Hello' }, deps())
+    assert.equal(upper?.path, wt, 'one worktree per pull request, whatever the case')
+    assert.equal(wtGit(r.clone, 'worktree', 'list').split('\n').length, 2)
+  } finally { r.cleanup() }
+})

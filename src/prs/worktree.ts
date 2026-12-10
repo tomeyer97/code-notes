@@ -85,11 +85,15 @@ async function worktreesOf(clone: string): Promise<string[]> {
   return out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => realPath(l.slice('worktree '.length)))
 }
 
-/** The pull request's worktree the clone has already: in either folder, or by the older name (`pr-<n>`). */
+/** The pull request's worktree the clone has already, wherever it is (the folder setting changed since, the link spelled
+ *  the repository in another case): a registered worktree named for this pull request, in any case, or by the older
+ *  name (`pr-<n>`) beside the clone. The folders given come first. */
 async function existingWorktree(clone: string, l: PrLink, folders: WorktreeFolders): Promise<string | undefined> {
-  const registered = new Set(await worktreesOf(clone))
-  const candidates = [worktreePath(folders.same, l), worktreePath(folders.fork, l), path.join(worktreesFolder(clone), oldWorktreeName(l.pr))]
-  return candidates.find((c) => fs.existsSync(c) && registered.has(realPath(c)))
+  const registered = (await worktreesOf(clone)).filter((w) => fs.existsSync(w))
+  const want = [worktreePath(folders.same, l), worktreePath(folders.fork, l)].map(realPath)
+  const name = worktreeName(l).toLowerCase()
+  const old = realPath(path.join(worktreesFolder(clone), oldWorktreeName(l.pr)))
+  return registered.find((w) => want.includes(w)) ?? registered.find((w) => path.basename(w).toLowerCase() === name || w === old)
 }
 
 /**

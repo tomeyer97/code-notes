@@ -3,6 +3,7 @@
 // with `git worktree remove`. Ones with edits or notes are removed only when the person confirmed it; cancelling that
 // question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
+import { baseName, shortList } from '../core/changedFiles'
 import { gitTry, statusPaths } from '../platform/git'
 import { prOfWorktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
@@ -73,11 +74,12 @@ export async function removePrWorktrees(clone: string, picked: readonly ListedWo
   return r
 }
 
-/** What removing the worktree would lose: ["2 edited files", "1 note of yours"] (or "uncommitted changes" when git
- *  can't list them); [] for nothing. */
+/** What removing the worktree would lose: ["1 edited file (README.md)", "1 note of yours"] (or "uncommitted changes"
+ *  when git can't list them); [] for nothing. */
 export function lostWork(w: ListedWorktree): string[] {
+  const n = w.edited.length
   return [
-    w.edited.length ? `${w.edited.length} edited file${w.edited.length === 1 ? '' : 's'}` : w.dirty ? 'uncommitted changes' : '',
+    n ? `${n} edited file${n === 1 ? '' : 's'} (${shortList(w.edited.map(baseName))})` : w.dirty ? 'uncommitted changes' : '',
     w.notes ? `${w.notes} note${w.notes === 1 ? '' : 's'} of yours` : '',
   ].filter(Boolean)
 }

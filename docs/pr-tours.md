@@ -192,7 +192,11 @@ it on when another window should act on it:
    owner/name." with Locate Another… and Clone…). Remembers the answer (global state, per host and repository).
 4. **Worktree**: `git fetch <remote> pull/<n>/head` (works for fork pull requests), then
    `git worktree add --detach <folder>/<repo>-pr-<n> <the fetched commit>`: the name tells windows and Recent apart.
-   `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder`. A **fork's** pull request (its
+   `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder` (for new worktrees: one the pull
+   request has already is used wherever it is, found among the clone's worktrees by its name in any case). The link's
+   repository is spelled as the clone's remote spells it, so a link in another case finds the same worktree, record
+   and tour. When the clone has the pull request's branch checked out (its author's), one question first: **Open
+   There** (that window, on the branch) or **Review Worktree**. A **fork's** pull request (its
    branch is not in this repository at that head, `git ls-remote`, asked again on every online open; offline, not a
    fork when the clone last saw the branch at the link's head, else unknown: no fork warning, but a new worktree goes
    where a fork's would) goes to the extension's
@@ -208,7 +212,10 @@ it on when another window should act on it:
    (`git stash apply <ref>`). Notes of the person's are never edits (below). **Offline**: the worktree at the
    link's head opens as it is; behind it, it opens with "Offline: showing a1b2c3d; the pull request may have moved
    on."; no worktree but the clone has the link's commit: made from it. git never prompts for credentials here.
-5. **Open** it: in this window when it is the worktree's, in the review window (switched to it), or in a new window.
+5. **Open** it: in this window when it is the worktree's, in the review window (switched to it; unsaved files there
+   are asked about first, "Switch this window to pull request #2?", **Save and Switch** / **Open in a New Window**,
+   and a cancel says the pull request wasn't opened), or in a new window. A window handed a link whose worktree folder
+   was deleted makes it again before it is brought to the front.
    The window picks up the intent from a small pending file (`pr-intents/<hash of the worktree path>.json`: repo, pr,
    head, branch, base, author, host, fork, a notice to show, created at), read and deleted when it starts; older than
    10 minutes it is ignored. What a worktree is (its pull request, title, state) is kept in `pr-review/records/`, so a
@@ -237,11 +244,15 @@ All of it runs under one progress notification ("Opening pull request #N of o/r�
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
 log. An unknown number is one short line, "Pull request #999 not found in o/r, or no access." with **Open on GitHub**.
 
-**Cleanup**: **Code Journeys: Remove Pull Request Worktrees** lists the open clones' pull request worktrees by number,
-title, state (merged, closed, open: asked of GitHub with the VS Code sign-in when there is one) and age; merged and
-closed ones (or, state unknown, untouched for 14 days) come picked. Worktrees open in a window are kept (and said).
-Ones with edits or with the person's notes (git-ignored, so git calls them clean) are named in one question; Cancel
-removes none. Personal tours live outside the worktree, so removing it never loses one.
+**Cleanup**: **Code Journeys: Remove Pull Request Worktrees** lists every review worktree the extension made (its
+records, whichever clone is open, and the open clones' own) by number, title (else the branch), state (merged, closed,
+open: asked of GitHub, signed in or not) and age, with the repository when there are several; merged and closed ones
+(or, state unknown, untouched for 14 days) come picked; with no state known and no sign-in the picker says "Sign in to
+GitHub to see which are merged". Worktrees open in a window are kept (and said). Ones with edits (named) or with the
+person's notes are named in one question (**Remove Anyway**); Cancel removes none. Personal tours live outside the
+worktree, so removing it never loses one. A removed worktree leaves Open Recent too; so does every review window when
+it opens (`_workbench.removeFromRecentlyOpened`; a VS Code without it keeps them): review worktrees never push the
+person's own projects off Recent.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
 offers the install links and **Try again**.

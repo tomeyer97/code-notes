@@ -61,6 +61,14 @@ export async function keepRecord(storage: string, r: Partial<PrRecord> & { workt
   return next
 }
 
+/** Every worktree's record kept (the cleanup lists them all, whichever clone is open). */
+export async function readRecords(storage: string): Promise<PrRecord[]> {
+  let names: string[]
+  try { names = await fs.promises.readdir(reviewDir(storage, 'records')) } catch { return [] }
+  const all = await Promise.all(names.filter((n) => n.endsWith('.json')).map((n) => readOwnJson<PrRecord>(path.join(reviewDir(storage, 'records'), n))))
+  return all.filter((r): r is PrRecord => !!r && typeof r.worktree === 'string')
+}
+
 export const forgetRecord = (storage: string, worktree: string) => fs.promises.rm(recordFile(storage, worktree), { force: true })
 
 /** Asks GitHub about a pull request (github.ts' prInfo; the tests' fake). */
@@ -72,6 +80,7 @@ export class ReviewStore {
 
   // ---------- records ----------
   read(worktree: string): Promise<PrRecord | undefined> { return readRecord(this.storage, worktree) }
+  all(): Promise<PrRecord[]> { return readRecords(this.storage) }
   keep(r: Partial<PrRecord> & { worktree: string }): Promise<PrRecord | undefined> { return keepRecord(this.storage, r) }
   forget(worktree: string): Promise<void> { return forgetRecord(this.storage, worktree) }
 

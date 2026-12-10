@@ -16,14 +16,16 @@ export const ageText = (ms: number) => {
   return d < 1 ? 'today' : `${d} day${d === 1 ? '' : 's'}`
 }
 
-/** A worktree's row. `seen`: when it was last opened (ms); `open`: a window has it. */
-export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { seen: number; now: number; open: boolean; where: string }): CleanupRow {
+/** A worktree's row: "#2 · Fix README typos" (the title, else the branch), "open · today · shop" (the repository only
+ *  when the list has several). `seen`: when it was last opened (ms); `open`: a window has it. */
+export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { seen: number; now: number; open: boolean; repo?: string }): CleanupRow {
   const state = rec?.state
   const age = o.now - o.seen
   const risk = [...lostWork(w), ...(o.open ? ['open in a window: kept'] : [])]
+  const name = rec?.title ?? rec?.branch
   return {
-    label: `#${w.pr}${rec?.title ? ` · ${rec.title}` : ''}`,
-    description: [state, ageText(age), o.where].filter(Boolean).join(' · '),
+    label: `#${w.pr}${name ? ` · ${name}` : ''}`,
+    description: [state, ageText(age), o.repo].filter(Boolean).join(' · '),
     ...(risk.length ? { detail: `$(warning) ${risk.join(' · ')}` } : {}),
     picked: !o.open && (isDone(rec) || (!state && age > STALE_DAYS * DAY)),
     open: o.open,

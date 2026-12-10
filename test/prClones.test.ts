@@ -33,17 +33,17 @@ test('an open folder with the repository as a remote comes first (its clone, its
     clones: { '/w/other': { root: '/w/other', remotes: [OTHER] }, '/w/hello/src': { root: '/w/hello', remotes: [HELLO('upstream')] }, '/r/hello': { root: '/r/hello', remotes: [HELLO()] } },
     remembered: { 'github.com/octo/hello': '/r/hello' },
   })
-  assert.deepEqual(await findClone(L, s.src), { dir: '/w/hello', remote: 'upstream', from: 'open' })
+  assert.deepEqual(await findClone(L, s.src), { dir: '/w/hello', remote: 'upstream', from: 'open', repo: 'Octo/Hello' }, 'with the remote\'s spelling of the name')
   assert.deepEqual(s.calls, ['remember /w/hello'], 'never asked; remembered for next time')
 })
 
 test('then the remembered clone, if it is still a clone with that remote', async () => {
   const ok = sources({ open: ['/w/other'], clones: { '/w/other': { root: '/w/other', remotes: [OTHER] }, '/r/hello': { root: '/r/hello', remotes: [HELLO()] } }, remembered: { 'github.com/octo/hello': '/r/hello' } })
-  assert.deepEqual(await findClone(L, ok.src), { dir: '/r/hello', remote: 'origin', from: 'remembered' })
+  assert.deepEqual(await findClone(L, ok.src), { dir: '/r/hello', remote: 'origin', from: 'remembered', repo: 'Octo/Hello' })
   assert.deepEqual(ok.calls, [], 'nothing asked, nothing to remember again')
 
   const gone = sources({ remembered: { 'github.com/octo/hello': '/r/deleted' }, answer: '/n/hello', clones: { '/n/hello': { root: '/n/hello', remotes: [HELLO()] } } })
-  assert.deepEqual(await findClone(L, gone.src), { dir: '/n/hello', remote: 'origin', from: 'asked' })
+  assert.deepEqual(await findClone(L, gone.src), { dir: '/n/hello', remote: 'origin', from: 'asked', repo: 'Octo/Hello' })
   assert.deepEqual(gone.calls, ['ask', 'remember /n/hello'])
   assert.equal(gone.remembered['github.com/octo/hello'], '/n/hello', 'the answer is remembered')
 

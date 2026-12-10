@@ -55,6 +55,8 @@ test('records: kept per worktree, merged with what was known, forgotten', async 
     await keepRecord(s, { worktree: '/wt/shop-pr-1', title: 'Refunds', state: 'merged' })
     assert.deepEqual(await readRecord(s, '/wt/shop-pr-1'), { worktree: path.resolve('/wt/shop-pr-1'), host: 'github.com', repo: 'octo/shop', pr: 1, seen: 'x', title: 'Refunds', state: 'merged' })
     assert.equal(await keepRecord(s, { worktree: '/wt/unknown', title: 'x' }), undefined, 'no record without its pull request')
+    await keepRecord(s, { worktree: '/other/docs-pr-2', host: 'github.com', repo: 'octo/docs', pr: 2, seen: 'y' })
+    assert.deepEqual((await new ReviewStore(s).all()).map((r) => r.pr).sort(), [1, 2], 'every record, whichever clone')
     await forgetRecord(s, '/wt/shop-pr-1')
     assert.equal(await readRecord(s, '/wt/shop-pr-1'), undefined)
   } finally { fs.rmSync(s, { recursive: true, force: true }) }
