@@ -5,6 +5,8 @@ import * as vscode from 'vscode'
 import { notesPorts } from './ports'
 import { byId } from './visible'
 import { showError } from '../platform/run'
+import { log } from '../platform/host'
+import { linkInFolders } from '../core/linkInFolder'
 import { ownSelection } from '../codeLinks/claudeChatLinks'
 import { markRead } from './seen'
 import { notesModel } from './model'
@@ -132,8 +134,16 @@ export function takeLinks(h: LinkHandler): vscode.Disposable {
   return new vscode.Disposable(() => { const i = linkHandlers.indexOf(h); if (i >= 0) linkHandlers.splice(i, 1) })
 }
 
-/** codeNotes.openAt (a link in a thread): the file at a line, unless a handler takes the link. */
+/** codeNotes.openAt (a link in a thread, or a tour's step): the file at a line, unless a handler takes the link. Only
+ *  a file inside one of the workspace's folders: the arguments come from text someone else may have written. */
 export const openAt = async (folderUri: string, file: string, line: number, end?: number, step?: number) => {
+  const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString())
+  const asked = typeof folderUri === 'string' ? vscode.Uri.parse(folderUri).toString() : ''
+  if (typeof file !== 'string' || !linkInFolders(folders, asked, file)) {
+    log().warn(`openAt: a link outside the workspace refused (${String(folderUri)} ${String(file)})`)
+    fireAndForget(showError('That link leads outside this workspace: not opened.'), 'reveal: showError')
+    return
+  }
   const link: LineLink = { folderUri, file, line, end, step }
   for (const h of linkHandlers) if (await h(link)) return
   const uri = vscode.Uri.joinPath(vscode.Uri.parse(folderUri), file)
