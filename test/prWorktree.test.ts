@@ -257,6 +257,21 @@ test('depsMissing: a manifest without its installed folder', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('depsMissing: a monorepo\'s manifests up to 2 folders down (services/api/package.json); deeper, hidden or installed ones don\'t count', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-deps-'))
+  const put = (rel: string) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), '{}') }
+  try {
+    put('a/b/c/package.json')
+    put('.github/x/package.json')
+    put('node_modules/dep/package.json')
+    assert.equal(depsMissing(dir), false, 'too deep, hidden, or a dependency\'s own')
+    put('services/api/package.json')
+    assert.equal(depsMissing(dir), true)
+    fs.mkdirSync(path.join(dir, 'services/api/node_modules'))
+    assert.equal(depsMissing(dir), false)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('a link seconds after a push: GitHub\'s pull ref lags, the link\'s newer commit is fetched itself and opened (no fork)', async () => {
   const r = prRepos()
   const forks = path.join(r.root, 'forks')

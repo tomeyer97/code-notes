@@ -330,7 +330,7 @@ sidebar and the status item bring the tour back from anywhere, the Journeys list
 
 **The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API, without a token
 for a public repository; the number alone when it can't be read, with "Sign in to GitHub to see the title · Sign in"
-when VS Code isn't signed in), one line when the worktree's dependencies aren't installed ("errors about missing
+when VS Code isn't signed in), one line when the worktree's dependencies aren't installed (a manifest at its root or up to 2 folders down without its install folder: "errors about missing
 packages aren't the PR's": a worktree never has them), the changed files by top folder (Code Journeys' own files left out; 6 names at most, then
 "… N more" listing them all), **each opening its diff** from the merge base to the head commit (the reader's own edits in the worktree are not
 the pull request's). Then, only when a tour is worth it:

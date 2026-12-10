@@ -72,8 +72,24 @@ const DEPS: [manifest: string, installed: string][] = [
   ['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor'],
 ]
 
-/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
-export const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
+/** How deep below the worktree a project's manifest is looked for (a monorepo's services/api/package.json). */
+const DEPS_DEPTH = 2
+
+/** The folders a manifest is looked for in: the worktree and its folders up to DEPS_DEPTH deep (hidden ones and
+ *  install folders left out). */
+function projectFolders(dir: string, depth = DEPS_DEPTH): string[] {
+  if (depth === 0) return [dir]
+  let entries: fs.Dirent[] = []
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { /* unreadable: only the folder itself */ }
+  const skip = new Set(DEPS.map(([, d]) => d.split('/')[0]))
+  const subs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.') && !skip.has(e.name))
+  return [dir, ...subs.flatMap((e) => projectFolders(path.join(dir, e.name), depth - 1))]
+}
+
+/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them): a project's
+ *  manifest, at its root or up to 2 folders down, without its install folder. */
+export const depsMissing = (wt: string) =>
+  projectFolders(wt).some((dir) => DEPS.some(([m, d]) => fs.existsSync(path.join(dir, m)) && !fs.existsSync(path.join(dir, d))))
 
 /** The default folder of a clone's pull request worktrees. */
 export const worktreesFolder = (clone: string) => `${path.resolve(clone)}.worktrees`
