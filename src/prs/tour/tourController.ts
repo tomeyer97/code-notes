@@ -24,6 +24,7 @@ import { PrPage } from '../page/prPage'
 import { PromptWatch } from './promptWatch'
 import { notInTourLine, refreshTour, uncoveredBy, type RefreshDeps, type TourGaps } from './refreshTour'
 import { removeThisWorktree } from '../cleanup/removeCommand'
+import { githubName } from '../github'
 import { mayShare, shareFlow } from '../share/shareFlow'
 import { newCommits, otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { diffHunks, headOf } from './tourGit'
@@ -78,6 +79,11 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   /** The author's tour is there but needs a newer Code Journeys (it is said beside yours, never dropped silently). */
   get newerAuthorTour(): boolean { return this.tours.passedOver.some((p) => p.kind === 'newer' && !isOwn(p)) }
 
+  /** The author's tour is there but can't be read (beside your own tour: said, never dropped silently). */
+  get brokenAuthorTour(): boolean { return this.tours.passedOver.some((p) => p.kind === 'broken' && !isOwn(p)) }
+  /** Every tour of the pull request found. */
+  get allTours(): readonly FoundTour[] { return this.tours.all }
+
   /** The pull request's other tour beside the one shown (yours, the author's). */
   get other(): FoundTour | undefined { return this.shown && otherTour(this.shown, this.tours.all) }
 
@@ -104,12 +110,21 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     if (!folder) return false
     this.tours = await this.ctx.lookup()
     const now = this.tours.all.find((t) => t.file === found.file) ?? found
-    const st = await standing(this.worktree, now, this.ctx.intent.author)
+    const st = await standing(this.worktree, now, await this.credit(now))
     const lj = await this.load(folder, now, st)
     if (!lj) return false
     this.become(now, st, lj)
     await this.walk(lj, now, st)
     return true
+  }
+
+  /** Whose `t` is when the tour doesn't say who shared it: the pull request's author, by their GitHub name when known
+   *  (core/prTour.ts tourCredit, as the PR comment says it). */
+  private async credit(t: FoundTour): Promise<{ author?: string; authorName?: string }> {
+    const { author, host } = this.ctx.intent
+    if (isOwn(t) || t.sharedBy || !author) return {}
+    const authorName = await githubName(author, host)
+    return authorName ? { author, authorName } : { author }
   }
 
   /** The tour as the panel's journey, with what its line says before the walk (whose, which commit, how far behind);
@@ -152,6 +167,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       own: !isOwn(now) && !hasOwn(this.tours.all),
       other: otherLabel(now, this.tours.all),
       newer: this.newerAuthorTour || undefined,
+      broken: (!this.newerAuthorTour && this.brokenAuthorTour && !otherTour(now, this.tours.all)) || undefined,
     })
   }
 
@@ -230,7 +246,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     },
     diff: ({ path }) => this.page.openChangedFile(path),
     files: () => this.page.pickFile(),
-    openFile: () => this.page.openBroken(),
+    openFile: () => this.page.openBroken(this.tours.passedOver),
     signin: () => this.page.signIn(),
     remove: () => removeThisWorktree(this.worktree, this.ports.store),
   }
@@ -279,7 +295,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   /** The pull request's page in the panel (`asked`: "Write my own"), with the way back to the tour that was shown; its
    *  walk ends first (its place kept), so the step card and the status item don't speak for a tour that is not shown. */
   private async showPage(o: { asked?: boolean; passedOver: LookupResult['passedOver'] }): Promise<void> {
-    const back = this.shown && `‹ ${tourTitle(this.shown)}`
+    const back = this.shown && `‹ ${tourTitle(this.shown, this.tours.all)}`
     if (back && this.ports.tour.touring()) await this.ports.tour.endJourney()
     const offer = await this.page.build({ ...o, back })
     this.ports.mapPanel.showOffer(offer, (a, path) => this.run(a, { path }))

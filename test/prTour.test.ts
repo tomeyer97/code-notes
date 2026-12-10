@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
-import { agentOf, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
+import { agentOf, behindText, canShareTour, tourBy, tourByline, tourCredit, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
 import { checkSchema, type SchemaFiles } from '../src/core/format/schemaCheck'
 import { HEAD, REF, tourOn } from './helpers/prTours'
 
@@ -62,7 +62,7 @@ test('behind, one wording for the panel and the PR comment: N commits, before a 
   assert.equal(behindText({ count: 0, rewritten: false }), '', 'current: nothing to say')
 })
 
-test('byline: plain words, never a model code name; personal "Written with Claude for <sha>", shared "Shared by <who>"', () => {
+test('byline: plain words, never a model code name; personal "Written with Claude for <sha>", shared "Tour by <who>"', () => {
   assert.equal(agentOf('claude-sonnet-4-5'), 'Claude')
   assert.equal(agentOf('sonnet'), 'Claude')
   assert.equal(agentOf('Placeholder'), '')
@@ -70,8 +70,21 @@ test('byline: plain words, never a model code name; personal "Written with Claud
   assert.equal(tourByline({ source: 'personal', model: 'sonnet', head: HEAD }), 'Written with Claude for aaaaaaa')
   assert.equal(tourByline({ source: 'personal', head: HEAD, behind: { count: 2, rewritten: false } }), 'Written for aaaaaaa · 2 commits behind')
   assert.equal(tourByline({ source: 'shared', by: 'Ann', model: 'opus', head: HEAD, behind: { count: 0, rewritten: true } }),
-    'Shared by Ann · written with Claude · for aaaaaaa · written before a force-push')
-  assert.equal(tourByline({ source: 'check' }), 'Shared on the pull request')
+    'Tour by Ann · written with Claude · for aaaaaaa · written before a force-push')
+  assert.equal(tourByline({ source: 'check' }), 'Tour')
+  assert.equal(tourByline({ source: 'copy', by: 'Ann', head: HEAD, behind: { count: 1, rewritten: false } }),
+    'Refreshed from Ann\'s tour · for aaaaaaa · 1 commit behind', 'a refreshed copy is the person\'s: never "Tour by"')
+  assert.equal(tourByline({ source: 'copy' }), 'Refreshed from the author\'s tour')
+})
+
+test('credit: who shared it, else the author\'s GitHub name, else their login; one line, never an @-mention', () => {
+  assert.equal(tourCredit({ sharedBy: 'Bob Martins', author: 'ann', authorName: 'Ann Lee' }), 'Bob Martins')
+  assert.equal(tourCredit({ author: 'bob', authorName: ' Bob\n Martins ' }), 'Bob Martins')
+  assert.equal(tourCredit({ author: '@bob' }), 'bob')
+  assert.equal(tourCredit({ sharedBy: '  ', author: 'bob' }), 'bob', 'a blank sharedBy is no credit')
+  assert.equal(tourCredit({}), undefined)
+  assert.equal(tourBy('Bob Martins'), 'Tour by Bob Martins')
+  assert.equal(tourBy(undefined), 'Tour')
 })
 
 test('the write estimate follows the tour\'s size', () => {

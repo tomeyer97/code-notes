@@ -106,9 +106,10 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    branch or a commit all work; `v<version>` when the runner gives none) links to the open page (part 2) with the
    repository, the pull request, its head commit, branch, base, author and host.
 2. **The tour's status**: "Tour by <name> · N steps" when the head has a shared tour (the understanding check file's
-   `journey`, else `.code-notes/tours/<branch-slug>.json`). The name is the tour's `pr.sharedBy` (written by the
-   author's VS Code when sharing), else the pull request author's login; never whoever last committed the file (a
-   reformat would take the credit), and never an @-mention (`@` is dropped). When the tour was written for an earlier
+   `journey`, else `.code-notes/tours/<branch-slug>.json`). The name is the panel's too, one rule
+   (`src/core/prTour.ts` `tourCredit`): the tour's `pr.sharedBy` (written by the author's VS Code when sharing), else
+   the pull request author's GitHub name, else their login; never whoever last committed the file (a reformat would
+   take the credit), and never an @-mention (`@` is dropped). When the tour was written for an earlier
    commit, how far behind it was when the job ran, in words: "2 commits behind" (commits that change only Code
    Journeys' own files, such as the one that shared it, don't count; the compare API, then each commit's files for up
    to 20), "written before a force-push" (its commit is not in the head's history), or "written for an earlier
@@ -288,8 +289,10 @@ and in the sidebar: "Author's tour needs a newer Code Journeys · Update"), a fi
 .code-notes/tours/x.json (line 12) can't be read · Open the file").
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
-"Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
-written before a force-push" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
+"Written with Claude for a1b2c3d · 3 commits behind" (yours), "Tour by Ann · written with Claude · for a1b2c3d ·
+written before a force-push" (the author's, credited as the PR comment credits it: its `pr.sharedBy`, else the pull
+request author's GitHub name, else their login; never who committed the file), "Refreshed from Ann's tour · for
+a1b2c3d" (your refreshed copy of it: "Your tour", or "Your refreshed tour" beside a tour of your own). Whose it is reads in the description colour; only how
 it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
 one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
@@ -353,8 +356,8 @@ author: the GitHub account VS Code is signed in with (asked silently, never a pr
 signed in to GitHub in VS Code, the person's git identity (`user.email`) wrote a commit of the pull request (the push
 decides the rest). One modal confirms it first: "Adds 1 commit (+N lines, collapsed on GitHub) to <branch>; CI runs
 again." It writes the tour into the check file's `journey` when the branch has a check file without a tour (and the
-tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` with `"sharedBy"` in its `pr` (the GitHub login,
-else the git name: the credit stays with whoever shared it); one commit "Add a tour of this change" (only that file:
+tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` with `"sharedBy"` in its `pr` (the GitHub name,
+else the login, else the git name: the credit stays with whoever shared it); one commit "Add a tour of this change" (only that file:
 the `.gitattributes` line that collapses it on GitHub is the setup command's, never this commit's), then
 `git push <remote> HEAD:<branch>`. A tour behind its head says so in the modal first ("This tour is 1 commit behind:
 reviewers get it as it is", **Refresh First**); "collapsed on GitHub" only when the repository has the line. The commit is made in
@@ -362,7 +365,7 @@ the author's own clone when it has the branch checked out at the pull request's 
 refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
 on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
 push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
-documentation (marked generated). The comment (part 1) will then say "Tour by <name>" (the tour's `pr.sharedBy`, else the pull request's author).
+documentation (marked generated). The comment (part 1) and the panel then both say "Tour by <name>".
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
 tour of the same code (its `head`, or a later commit that changed only Code Journeys' own files, such as the one that

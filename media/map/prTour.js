@@ -125,7 +125,7 @@ function tourButton(a, post) {
 }
 
 /**
- * The tour's line under the header: "Shared by Ann · written with Claude · for a1b2c3d" (muted), then how it stands,
+ * The tour's line under the header: "Tour by Ann · written with Claude · for a1b2c3d" (muted), then how it stands,
  * amber ("1 commit behind": a link to what the tour misses), then Refresh · Write my own · Your tour (3 steps); what a
  * Refresh found missing (Show: its diff); Add this tour to the pull request (its author only). None for other journeys.
  * @param {PrTourInfo['prTour']} pr
@@ -147,6 +147,11 @@ export function prTourLines(pr, post) {
     const newer = el('p', 'prline prnewer', 'Author\'s tour needs a newer Code Journeys')
     newer.append(' · ', tourButton({ cls: 'prupdate', label: 'Update', action: 'update' }, post))
     out.push(newer)
+  }
+  if (pr.broken) {
+    const broken = el('p', 'prline prnewer', 'Author\'s tour can\'t be read')
+    broken.append(' · ', tourButton({ cls: 'propenfile', label: 'Open the file', action: 'openFile' }, post))
+    out.push(broken)
   }
   if (pr.notCovered) {
     const missing = el('p', 'prline prmissing')

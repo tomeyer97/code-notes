@@ -50,13 +50,14 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   /** The tour shown (click: it again) and the other one (click: it opens instead); none yet: the page. */
   private tourRows(t: PrTourController): Row[] {
     const shown = t.shownTour
-    // The author's tour that needs a newer Code Journeys is named too (never dropped without a word).
-    const newer = t.newerAuthorTour ? [this.tourRow('Author\'s tour', 'needs a newer Code Journeys', [])] : []
+    // The author's tour that needs a newer Code Journeys, or can't be read, is named too (never dropped without a word).
+    const unusable = t.newerAuthorTour ? 'needs a newer Code Journeys' : t.brokenAuthorTour ? 'can\'t be read' : undefined
+    const newer = unusable ? [this.tourRow('Author\'s tour', unusable, [])] : []
     if (!shown) return newer.length ? newer : [this.tourRow('No tour yet', undefined, [])]
     const other = t.other
     return [
-      this.tourRow(tourName(shown), `${stepCount(shown)} steps · shown`, []),
-      ...(other ? [this.tourRow(tourName(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : newer),
+      this.tourRow(tourName(shown, t.allTours), `${stepCount(shown)} steps · shown`, []),
+      ...(other ? [this.tourRow(tourName(other, t.allTours), `${stepCount(other)} steps`, [OTHER_TOUR])] : newer),
     ]
   }
 

@@ -12,7 +12,7 @@ import type { PrTourInfo } from '../../protocol/map'
 import { gitOut } from '../../platform/git'
 import { log } from '../../platform/host'
 import { fireAndForget, showError } from '../../platform/run'
-import { githubLogins } from '../github'
+import { githubLogins, githubName } from '../github'
 import { readPersonalTour } from '../tour/personalTour'
 import type { PrContext } from '../tour/prContext'
 import { REFRESH_FIRST, SHARE_YES, shareFailureText, sharedText, shareQuestion } from './shareTexts'
@@ -72,10 +72,12 @@ export async function shareFlow(lj: LoadedJourney, d: ShareDeps): Promise<void> 
   } else if (refreshFirst) await d.refresh()
 }
 
-/** Who shares the tour, for its credit: the GitHub account VS Code is signed in with (the pull request's author's
- *  first), else the git name. */
+/** Who shares the tour, for its credit (core/prTour.ts tourCredit): the GitHub account VS Code is signed in with (the
+ *  pull request's author's first), by its GitHub name when it has one, else its login; not signed in, the git name. */
 async function sharer(ctx: PrContext): Promise<string | undefined> {
-  return (await githubLogin(ctx.intent.author)) ?? (await gitOut(ctx.worktree, ['config', 'user.name']))
+  const login = await githubLogin(ctx.intent.author)
+  if (login) return (await githubName(login, ctx.intent.host)) ?? login
+  return gitOut(ctx.worktree, ['config', 'user.name'])
 }
 
 /** The person on GitHub: the login VS Code is signed in with, the pull request's `author` first when it is one. */

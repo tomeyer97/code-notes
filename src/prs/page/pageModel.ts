@@ -62,7 +62,9 @@ function tourNotes(i: PageInput): PrOfferNote[] {
   const broken = i.passedOver.find((p) => p.kind === 'broken')
   if (broken) {
     const at = broken.line ? ` (line ${broken.line})` : ''
-    notes.push({ text: `The tour in ${i.rel(broken.file)}${at} can't be read.`, action: { label: 'Open the file', id: 'openFile' }, warn: true })
+    // Your own tour is named as yours: its file is in the extension's storage, a path that means nothing here.
+    const which = broken.source === 'personal' ? 'Your tour' : `The tour in ${i.rel(broken.file)}`
+    notes.push({ text: `${which}${at} can't be read.`, action: { label: 'Open the file', id: 'openFile' }, warn: true })
   }
   return notes
 }

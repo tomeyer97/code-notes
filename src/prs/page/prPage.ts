@@ -107,8 +107,8 @@ export class PrPage {
   }
 
   /** The tour file that can't be read, at the line it fails on. */
-  async openBroken(): Promise<void> {
-    const b = this.passedOver.find((x) => x.kind === 'broken')
+  async openBroken(passedOver: readonly PassedOver[] = this.passedOver): Promise<void> {
+    const b = passedOver.find((x) => x.kind === 'broken')
     if (!b) return
     const line = Math.max(0, (b.line ?? 1) - 1)
     await vscode.window.showTextDocument(vscode.Uri.file(b.file), { selection: new vscode.Range(line, 0, line, 0) })

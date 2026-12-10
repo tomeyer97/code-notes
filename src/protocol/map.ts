@@ -116,16 +116,16 @@ export interface CheckInfo {
 /** What a pull request tour's line does: Refresh (any tour; a shared one is copied first), Write my own, the other tour
  *  (yours, the author's), Add this tour to the pull request; `back`: the header's crumb (over the tour: the pull
  *  request's page; over another journey: back to the tour); `missed`: the diff since the tour's commit; `uncovered`: the
- *  diff of the changed files no step covers. */
-export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update'
+ *  diff of the changed files no step covers; `openFile`: the author's tour that can't be read. */
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update' | 'openFile'
 
-/** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Shared by Ann
+/** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Tour by Ann
  *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
  *  (`sharing` while it is committed and pushed). `back`: another journey is shown in a pull request's window: "‹ the
  *  tour" goes back to it. */
 export interface PrTourInfo {
   prTour?: {
-    /** Whose it is, written with what, for which commit (core/prTour.ts tourByline): "Shared by Ann · written with
+    /** Whose it is, written with what, for which commit (core/prTour.ts tourByline): "Tour by Ann · written with
      *  Claude · for a1b2c3d". Its actions follow it on the same line. */
     by: string
     /** How far behind the worktree it is ("1 commit behind", "written before a force-push"): amber, after `by`. */
@@ -146,6 +146,8 @@ export interface PrTourInfo {
     notCovered?: string
     /** The author's tour is there but needs a newer Code Journeys (beside your own): said, with Update. */
     newer?: boolean
+    /** The author's tour is there but can't be read (beside your own): said, with Open the file. */
+    broken?: boolean
     /** Show Add this tour to the pull request: `offer` the button, `sharing` it disabled while the tour is pushed. */
     share?: 'offer' | 'sharing'
   }

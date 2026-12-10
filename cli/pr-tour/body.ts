@@ -6,7 +6,7 @@
 //   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
-import { behindText } from '../../src/core/prTour'
+import { behindText, tourBy } from '../../src/core/prTour'
 import type { PassedOver } from '../../src/core/prTourLookup'
 import type { JourneyPick } from './journeys'
 import { isProblem, type FoundTour } from './tour'
@@ -65,7 +65,7 @@ const journeysLine = (p: CommentParts) =>
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
-  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ''}`, count(tour.steps, 'step'), behindText(tour.behind)]
+  const parts = [tourBy(tour.by && plain(tour.by, 40)), count(tour.steps, 'step'), behindText(tour.behind)]
   return parts.filter(Boolean).join(' · ')
 }
 

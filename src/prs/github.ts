@@ -43,6 +43,34 @@ export async function githubLogins(): Promise<string[]> {
   try { return (await vscode.authentication.getAccounts('github')).map((a) => a.label) } catch { return [] }
 }
 
+/** How long a login's name may take to come (the tour's line waits for it). */
+const NAME_WAIT_MS = 1500
+const names = new Map<string, Promise<string | undefined>>()
+
+/** A login's GitHub name (its profile's), on github.com, asked once per login per window; undefined when it has none
+ *  or GitHub doesn't say (the login stands for it then: core/prTour.ts tourCredit). */
+export function githubName(login: string | undefined, host = 'github.com'): Promise<string | undefined> {
+  if (!login || host !== 'github.com') return Promise.resolve(undefined)
+  let asked = names.get(login.toLowerCase())
+  if (!asked) {
+    asked = (async () => {
+      const token = (await session())?.accessToken
+      try {
+        const res = await fetch(`https://api.github.com/users/${encodeURIComponent(login)}`, {
+          headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          signal: AbortSignal.timeout(NAME_WAIT_MS),
+        })
+        const name = res.ok ? ((await res.json()) as { name?: unknown }).name : undefined
+        return typeof name === 'string' && name.trim() ? name.trim() : undefined
+      } catch {
+        return undefined
+      }
+    })()
+    names.set(login.toLowerCase(), asked)
+  }
+  return asked
+}
+
 /** The pull request as GitHub's API says it, on github.com: its title, whether it is open, closed or merged, its base
  *  branch. Undefined elsewhere, offline, or when GitHub doesn't say. */
 export async function prInfo(ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> {

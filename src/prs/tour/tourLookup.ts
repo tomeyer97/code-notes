@@ -74,13 +74,18 @@ export async function findPrTour(i: LookupInput): Promise<LookupResult> {
 export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTour | undefined =>
   all.find((t) => t !== shown && isOwn(t) !== isOwn(shown))
 
-/** "Your tour", "Author's tour". */
-export const tourName = (t: Pick<FoundTour, 'source'>) => (isOwn(t) ? 'Your tour' : 'Author\'s tour')
+/** "Your tour", "Author's tour". The person's refreshed copy of the author's tour is theirs: "Your tour", or "Your
+ *  refreshed tour" beside a tour of their own (`all`: the pull request's tours). */
+export function tourName(t: Pick<FoundTour, 'source' | 'copy'>, all: readonly Pick<FoundTour, 'source'>[] = []): string {
+  if (isOwn(t)) return 'Your tour'
+  if (!t.copy) return 'Author\'s tour'
+  return all.some(isOwn) ? 'Your refreshed tour' : 'Your tour'
+}
 
 /** "Author's tour (4 steps)". */
-export function tourTitle(t: Pick<FoundTour, 'source' | 'tour'>): string {
+export function tourTitle(t: Pick<FoundTour, 'source' | 'tour' | 'copy'>, all: readonly Pick<FoundTour, 'source'>[] = []): string {
   const n = stepCount(t)
-  return `${tourName(t)} (${n} step${n === 1 ? '' : 's'})`
+  return `${tourName(t, all)} (${n} step${n === 1 ? '' : 's'})`
 }
 
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */

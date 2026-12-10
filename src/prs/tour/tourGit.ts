@@ -116,13 +116,6 @@ export async function diffHunks(wt: string, from: string, to?: string): Promise<
   return all
 }
 
-/** The git author name of the commit that added `rel` (who shared a tour that doesn't say: never whoever touched the
- *  file last); undefined when git doesn't say. */
-export async function addedBy(wt: string, rel: string): Promise<string | undefined> {
-  const out = await gitOut(wt, ['log', '--diff-filter=A', '--format=%an', '--', rel])
-  return out?.split('\n').pop()?.trim() || undefined
-}
-
 /** The person's git identity (user.email) wrote a commit of `from`..HEAD (an author of the pull request). */
 export async function committedHere(wt: string, from: string): Promise<boolean> {
   const email = await gitOut(wt, ['config', 'user.email'])
