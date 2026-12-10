@@ -2,6 +2,7 @@
 // written with what, for which commit, how it stands against the worktree (behind, rewritten), which steps are on
 // the change, and whether the other tour of the pull request (yours, the author's) is there too.
 import * as path from 'path'
+import { definedOnly } from '../core/objects'
 import { changedRanges, changedSteps, type LineRange } from '../core/prDiffMap'
 import { behindText, tourByline, type TourBehind } from '../core/prTour'
 import type { LoadedJourney } from '../journeys/steps'
@@ -18,8 +19,8 @@ export async function standing(wt: string, found: FoundTour, author?: string): P
   const written = found.pr?.head
   const behind = written && head && written !== head ? await commitsBehind(wt, written, head) : undefined
   const sharer = found.source === 'personal' ? undefined : (await lastAuthor(wt, path.relative(wt, found.file))) ?? author
-  const by = tourByline({ source: found.source, ...(sharer ? { by: sharer } : {}), model: found.tour.model, ...(written ? { head: written } : {}), ...(behind ? { behind } : {}) })
-  return { by, ...(behind ? { behind } : {}), behindText: behindText(behind), ...(head ? { head } : {}) }
+  const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined, behind }))
+  return definedOnly({ by, behind, behindText: behindText(behind), head: head || undefined })
 }
 
 /** The steps where they are now, as ranges with their file. */
