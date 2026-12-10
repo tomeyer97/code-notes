@@ -69,7 +69,7 @@
 
   // web/open/page.ts
   var HELP_AFTER_MS = 2e3;
-  var MIN_VERSION = (true ? "0.27.0" : "").split(".").slice(0, 2).join(".");
+  var MIN_VERSION = "0.27.0".split(".").slice(0, 2).join(".");
   var el = (id) => document.getElementById(id);
   function broken(e) {
     const why = brokenLinkReason(e);
@@ -93,22 +93,15 @@
     el("github").href = prWebUrl(l);
     el("elsewhere").hidden = false;
   }
-  function opening(l) {
-    setBreakable(el("title"), `Opening pull request ${prLabel(l)} in VS Code…`);
-    el("wait").hidden = false;
-  }
-  function done(l) {
-    setBreakable(el("title"), `Opened pull request ${prLabel(l)} in VS Code`);
-    el("wait").hidden = true;
-    el("done").hidden = false;
-  }
-  function allow() {
-    el("wait").hidden = true;
-    el("allow").hidden = false;
-  }
-  function help() {
-    for (const id of ["wait", "done", "allow"]) el(id).hidden = true;
-    el("help").hidden = false;
+  var SHOWN = { opening: "wait", done: "done", allow: "allow", help: "help" };
+  var TITLE = {
+    opening: (l) => `Opening pull request ${prLabel(l)} in VS Code…`,
+    done: (l) => `Opened pull request ${prLabel(l)} in VS Code`
+  };
+  function show(state, l) {
+    const title = TITLE[state];
+    if (title) setBreakable(el("title"), title(l));
+    for (const [s, id] of Object.entries(SHOWN)) el(id).hidden = s !== state;
   }
   function noVsCode(l) {
     setBreakable(el("title"), `Pull request ${prLabel(l)} opens in VS Code on a computer`);
@@ -116,24 +109,21 @@
     el("elsewhere").hidden = true;
   }
   var mobile = () => navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  var AFTER = { away: "done", back: "allow", here: "help" };
   function watchFocus(decide) {
-    let left = false, back = false;
-    window.addEventListener("blur", () => {
-      left = true;
-      back = false;
-    });
+    let focus = "here";
+    const away = () => {
+      focus = "away";
+    };
+    window.addEventListener("blur", away);
     window.addEventListener("focus", () => {
-      if (left) back = true;
+      if (focus !== "here") focus = "back";
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        left = true;
-        back = false;
-      }
+      if (document.hidden) away();
     });
-    const now = () => !left ? "here" : back ? "back" : "away";
     setTimeout(() => {
-      if (left || document.hasFocus()) return decide(now());
+      if (focus !== "here" || document.hasFocus()) return decide(focus);
       window.addEventListener("focus", () => decide("here"), { once: true });
     }, HELP_AFTER_MS);
   }
@@ -146,12 +136,12 @@
     };
     linkBack(l);
     if (mobile()) return noVsCode(l);
-    if (MIN_VERSION) el("version").textContent = MIN_VERSION;
-    opening(l);
+    el("version").textContent = MIN_VERSION;
+    show("opening", l);
     el("again").addEventListener("click", go);
-    for (const id of ["notopened", "notallowed"]) el(id).addEventListener("click", help);
+    for (const id of ["notopened", "notallowed"]) el(id).addEventListener("click", () => show("help", l));
     go();
-    watchFocus((f) => f === "away" ? done(l) : f === "back" ? allow() : help());
+    watchFocus((f) => show(AFTER[f], l));
   }
   open();
   window.addEventListener("hashchange", () => location.reload());

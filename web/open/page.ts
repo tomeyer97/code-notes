@@ -3,19 +3,17 @@
 // extension's own rules (src/core/prLink.ts, bundled in) and opens the one vscode:// link it builds itself: it never
 // goes to a URL it was given. A bad fragment gets a plain message and no navigation. A good one also gets a way back to
 // the pull request (built from the checked values), and a host other than github.com is named (prLink.ts namesHost).
-// Then: opening ("If VS Code asks, allow it") → done (the page lost the focus within a moment and didn't get it back:
-// VS Code took it; only then "You can close this tab"), allow (it lost the focus and got it back: a prompt of the
-// browser's own took it; VS Code's may wait behind this window), or help (it never lost it: no VS Code, no Code
-// Journeys, or VS Code's permission prompt behind the browser). On a phone or tablet nothing is opened (no VS Code
-// there): the way back to the pull request leads. The version to update to is package.json's (written in by the build).
+// Then one State at a time (SHOWN), opening first, then by what the focus did (AFTER). On a phone or tablet nothing is
+// opened (no VS Code there): the way back to the pull request leads. The version to update to is package.json's.
 import { brokenLinkReason, namesHost, parsePrFragment, prLabel, prLinkUri, prWebUrl, type PrLink, type PrLinkError } from '../../src/core/prLink'
 
 /** How long VS Code gets to take the focus before the page decides whether it did. */
 const HELP_AFTER_MS = 2000
 
+/** package.json's version, written in by the build (scripts/build/openPage.mjs). */
 declare const CODE_NOTES_VERSION: string
-/** The Code Journeys version that opens these links, as people say it ("0.28"): package.json's, written in by the build. */
-const MIN_VERSION = (typeof CODE_NOTES_VERSION === 'string' ? CODE_NOTES_VERSION : '').split('.').slice(0, 2).join('.')
+/** The Code Journeys version that opens these links, as people say it ("0.28"). */
+const MIN_VERSION = CODE_NOTES_VERSION.split('.').slice(0, 2).join('.')
 
 const el = (id: string) => document.getElementById(id) as HTMLElement
 
@@ -47,29 +45,27 @@ function linkBack(l: PrLink): void {
   el('elsewhere').hidden = false
 }
 
-// ---------- the states after a good link: opening, then done or help ----------
+// ---------- the states after a good link: opening, then done, allow or help ----------
 
-function opening(l: PrLink): void {
-  setBreakable(el('title'), `Opening pull request ${prLabel(l)} in VS Code…`)
-  el('wait').hidden = false
+/** opening: "If VS Code asks, allow it". done: VS Code took the focus and kept it ("You can close this tab"). allow:
+ *  the focus went and came back (a prompt of the browser's own): VS Code's question may wait behind this window. help:
+ *  it never went (no VS Code, no Code Journeys, or VS Code's permission prompt behind the browser), or the reader
+ *  says it didn't open. */
+type State = 'opening' | 'done' | 'allow' | 'help'
+
+/** The one element each state shows; the others' are hidden. */
+const SHOWN: Record<State, string> = { opening: 'wait', done: 'done', allow: 'allow', help: 'help' }
+
+/** The title a state gives the page (none: it keeps the last one). */
+const TITLE: Partial<Record<State, (l: PrLink) => string>> = {
+  opening: (l) => `Opening pull request ${prLabel(l)} in VS Code…`,
+  done: (l) => `Opened pull request ${prLabel(l)} in VS Code`,
 }
 
-/** VS Code took the focus and kept it: it opened. */
-function done(l: PrLink): void {
-  setBreakable(el('title'), `Opened pull request ${prLabel(l)} in VS Code`)
-  el('wait').hidden = true
-  el('done').hidden = false
-}
-
-/** The focus went and came back (a prompt of the browser's own): VS Code's question may wait behind this window. */
-function allow(): void {
-  el('wait').hidden = true
-  el('allow').hidden = false
-}
-
-function help(): void {
-  for (const id of ['wait', 'done', 'allow']) el(id).hidden = true
-  el('help').hidden = false
+function show(state: State, l: PrLink): void {
+  const title = TITLE[state]
+  if (title) setBreakable(el('title'), title(l))
+  for (const [s, id] of Object.entries(SHOWN)) el(id).hidden = s !== state
 }
 
 /** A phone or a tablet: no VS Code there. Nothing is opened; the way back to the pull request leads. */
@@ -87,19 +83,22 @@ const mobile = () => (navigator as Navigator & { userAgentData?: { mobile?: bool
  *  prompt of the browser's own), or never went. */
 type Focus = 'away' | 'back' | 'here'
 
+/** The state each of them leads to. */
+const AFTER: Record<Focus, State> = { away: 'done', back: 'allow', here: 'help' }
+
 /**
  * `decide(focus)` HELP_AFTER_MS from now: whether the page lost the focus meanwhile (the window lost it, or the tab was
  * hidden: VS Code taking the focus is the only sign it opened), and whether it got it back. A tab opened in the
  * background never had the focus: it decides when the reader comes to it.
  */
 function watchFocus(decide: (f: Focus) => void): void {
-  let left = false, back = false
-  window.addEventListener('blur', () => { left = true; back = false })
-  window.addEventListener('focus', () => { if (left) back = true })
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { left = true; back = false } })
-  const now = (): Focus => (!left ? 'here' : back ? 'back' : 'away')
+  let focus: Focus = 'here'
+  const away = () => { focus = 'away' }
+  window.addEventListener('blur', away)
+  window.addEventListener('focus', () => { if (focus !== 'here') focus = 'back' })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away() })
   setTimeout(() => {
-    if (left || document.hasFocus()) return decide(now())
+    if (focus !== 'here' || document.hasFocus()) return decide(focus)
     window.addEventListener('focus', () => decide('here'), { once: true })
   }, HELP_AFTER_MS)
 }
@@ -111,12 +110,12 @@ function open(): void {
   const go = () => { location.href = prLinkUri(l) }
   linkBack(l)
   if (mobile()) return noVsCode(l)
-  if (MIN_VERSION) el('version').textContent = MIN_VERSION
-  opening(l)
+  el('version').textContent = MIN_VERSION
+  show('opening', l)
   el('again').addEventListener('click', go)
-  for (const id of ['notopened', 'notallowed']) el(id).addEventListener('click', help)
+  for (const id of ['notopened', 'notallowed']) el(id).addEventListener('click', () => show('help', l))
   go()
-  watchFocus((f) => (f === 'away' ? done(l) : f === 'back' ? allow() : help()))
+  watchFocus((f) => show(AFTER[f], l))
 }
 
 open()
