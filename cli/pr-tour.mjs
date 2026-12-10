@@ -420,6 +420,7 @@ var OWN_EXCLUDES = [
 ];
 
 // src/core/prTour.ts
+var GENERATED_TOURS = `${SHARED_TOURS_DIR}/** linguist-generated=true`;
 function readPrRef(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return '"pr" must be { "host", "repo", "number", "head" }';
   const p = v;
