@@ -7,7 +7,7 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { gitRaw } from '../../platform/git'
-import { shortSha } from '../../core/prLink'
+import { changeTitle, gapTitle, isRangeTitle, rangeFileTitle, rangeTitle } from './diffTitles'
 import { diffHunks, headOf } from './tourGit'
 
 export const BASE_SCHEME = 'code-notes-pr'
@@ -35,7 +35,7 @@ export async function openDiff(wt: string, base: string, rel: string, pr: number
 /** The `vscode.diff` command's arguments for the change of `rel` from `base` to the worktree's head commit: both sides
  *  and the title ("refund.js (#7, changes)"). */
 export async function diffArgs(wt: string, base: string, rel: string, pr: number): Promise<[vscode.Uri, vscode.Uri, string]> {
-  return [atCommit(wt, base, rel), await atHead(wt, rel), `${path.basename(rel)} (#${pr}, changes)`]
+  return [atCommit(wt, base, rel), await atHead(wt, rel), changeTitle(rel, pr)]
 }
 
 /** The file `rel` as the worktree's head commit has it. */
@@ -46,9 +46,9 @@ export const atHead = async (wt: string, rel: string) => atCommit(wt, (await hea
 export async function openChanges(wt: string, from: string, to: string, pr: number, only?: readonly string[]): Promise<void> {
   const all = [...((await diffHunks(wt, from, to))?.keys() ?? [])]
   const files = only ? all.filter((f) => only.includes(f)) : all
-  const title = `#${pr}: ${only ? 'not in the tour' : 'since the tour'} (${shortSha(from)}..${shortSha(to)})`
+  const title = rangeTitle(pr, only ? 'not in the tour' : 'since the tour', from, to)
   if (files.length === 1) {
-    await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, files[0]), atCommit(wt, to, files[0]), `${path.basename(files[0])} (${title})`)
+    await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, files[0]), atCommit(wt, to, files[0]), rangeFileTitle(files[0], title))
     return
   }
   const rows = files.map((f) => [vscode.Uri.file(path.join(wt, ...f.split('/'))), atCommit(wt, from, f), atCommit(wt, to, f)])
@@ -58,13 +58,9 @@ export async function openChanges(wt: string, from: string, to: string, pr: numb
 /** The change of `gap`'s file from `from` to `to`, its diff opened at the gap's line (what the tour leaves out). */
 export async function openDiffAt(wt: string, from: string, to: string, gap: { file: string; line: number }, pr: number): Promise<void> {
   const line = Math.max(0, gap.line - 1)
-  const title = `${path.basename(gap.file)} (#${pr}: not in the tour)`
-  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, gap.file), atCommit(wt, to, gap.file), title,
+  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, gap.file), atCommit(wt, to, gap.file), gapTitle(gap.file, pr),
     { preview: true, selection: new vscode.Range(line, 0, line, 0) })
 }
-
-/** A tab of a range of commits (openChanges' title, alone or after a file name). */
-const RANGE_TAB = /(?:^|\()#\d+: (?:not in the tour|since the tour)(?: \(|\))/
 
 /** The worktree and commit a BASE_SCHEME side is read from. */
 function sideOf(u: vscode.Uri): { wt: string; ref: string } | undefined {
@@ -77,7 +73,7 @@ function sideOf(u: vscode.Uri): { wt: string; ref: string } | undefined {
 export async function closeStaleDiffs(wt: string): Promise<void> {
   const head = await headOf(wt)
   const stale = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => {
-    if (RANGE_TAB.test(t.label)) return true
+    if (isRangeTitle(t.label)) return true
     if (!(t.input instanceof vscode.TabInputTextDiff)) return false
     const right = sideOf(t.input.modified)
     return !!right && (right.wt !== wt || (!!head && right.ref !== head))
