@@ -9,6 +9,17 @@ import { isCommitSha, shortSha, validLinkValue, validRepo } from './prLink'
 export interface PrRef { host: string; repo: string; number: number; head: string }
 
 export { SHARED_TOURS_DIR }
+
+/** The .gitattributes line that marks shared tours generated: GitHub collapses them in Files changed and leaves them
+ *  out of language stats. Sharing a tour and Add PR Tours to This Repo both add it. */
+export const GENERATED_TOURS = `${SHARED_TOURS_DIR}/** linguist-generated=true`
+
+/** `attrs` (a .gitattributes' text) with GENERATED_TOURS added on its own line; undefined when shared tours are marked
+ *  generated already (any line of theirs with linguist-generated). */
+export function withGeneratedTours(attrs: string): string | undefined {
+  if (attrs.split('\n').some((l) => l.trim().startsWith(`${SHARED_TOURS_DIR}/`) && /linguist-generated/.test(l))) return undefined
+  return `${attrs}${attrs && !attrs.endsWith('\n') ? '\n' : ''}${GENERATED_TOURS}\n`
+}
 /** Personal tours, inside the notes folder (never committed: the folder has its own .gitignore). */
 export const PERSONAL_TOURS_DIR = 'pr-tours'
 

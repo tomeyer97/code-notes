@@ -11,15 +11,13 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../../cli/understanding/checkFile'
 import type { Check } from '../../../cli/understanding/types'
-import { SHARED_TOURS_DIR, sharedTourPath, withPr, type PrRef } from '../../core/prTour'
+import { sharedTourPath, withGeneratedTours, withPr, type PrRef } from '../../core/prTour'
 import { gitTry, NETWORK_GIT } from '../../platform/git'
 import { adoptTour } from '../../check/sharedTour'
 import { checkedOut } from '../open/cloneGit'
 import { pushRefusal, type PushRefusal } from './pushRefusal'
 
 export const SHARE_COMMIT = 'Add a tour of this change'
-/** The .gitattributes line that marks shared tours generated: collapsed in GitHub's diff, left out of language stats. */
-export const GENERATED_LINE = `${SHARED_TOURS_DIR}/** linguist-generated=true`
 
 /** Where the tour goes on the branch (relative to the repository), the file's new text, and how many lines it adds. */
 export interface ShareTarget { kind: 'check' | 'shared'; file: string; text: string; added: number; write(abs: string): void }
@@ -58,12 +56,6 @@ export function shareTarget(wt: string, branch: string, tour: Record<string, unk
   }
 }
 
-/** The repository's .gitattributes with GENERATED_LINE, when it lacks it (undefined: it has it). */
-export function withGeneratedLine(attrs: string): string | undefined {
-  if (attrs.split('\n').some((l) => l.trim().startsWith(`${SHARED_TOURS_DIR}/`) && /linguist-generated/.test(l))) return undefined
-  return `${attrs}${attrs && !attrs.endsWith('\n') ? '\n' : ''}${GENERATED_LINE}\n`
-}
-
 /** What the commit will be, for the person to confirm: its lines, whether GitHub collapses it. */
 export interface SharePlan { added: number; collapsed: boolean; branch: string }
 
@@ -76,7 +68,7 @@ export type ShareResult =
   | { ok: false; step: 'cancelled' }
 
 /** GitHub collapses a shared tour in "Files changed": the repository's .gitattributes (at `file`) has the line. */
-const collapsedOnGitHub = (file: string) => withGeneratedLine(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') === undefined
+const collapsedOnGitHub = (file: string) => withGeneratedTours(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') === undefined
 
 /** The person's own clone of the worktree `wt` when it has `branch` checked out at `head` (else undefined). */
 export async function ownCheckout(wt: string, branch: string, head: string): Promise<string | undefined> {

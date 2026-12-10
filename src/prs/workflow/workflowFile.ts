@@ -6,6 +6,7 @@
 import { promises as fs } from 'fs'
 import * as path from 'path'
 import { remoteRepo, type Remote } from '../../core/gitRemote'
+import { withGeneratedTours } from '../../core/prTour'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../../core/prTourRecipe'
 
 /** The workflow file's path, and whether this call wrote it (false: it was there, left as it was). */
@@ -24,10 +25,8 @@ export async function writePrTourWorkflow(folder: string, version: string): Prom
   }
 }
 
-/** Shared tours are generated files: GitHub collapses them in Files changed and leaves them out of language stats. */
-export const GENERATED_TOURS = '.code-notes/tours/** linguist-generated=true'
-
-/** Adds GENERATED_TOURS to the folder's .gitattributes (made when missing); false when the line was there already. */
+/** Adds GENERATED_TOURS (src/core/prTour.ts) to the folder's .gitattributes (made when missing); false when shared
+ *  tours are marked generated there already. */
 export async function markToursGenerated(folder: string): Promise<boolean> {
   const file = path.join(folder, '.gitattributes')
   let text = ''
@@ -36,8 +35,9 @@ export async function markToursGenerated(folder: string): Promise<boolean> {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
   }
-  if (text.split(/\r?\n/).some((l) => l.trim().split(/\s+/).join(' ') === GENERATED_TOURS)) return false
-  await fs.writeFile(file, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${GENERATED_TOURS}\n`)
+  const marked = withGeneratedTours(text)
+  if (marked === undefined) return false
+  await fs.writeFile(file, marked)
   return true
 }
 

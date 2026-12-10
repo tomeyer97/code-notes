@@ -8,7 +8,8 @@ import * as path from 'path'
 import type { Check } from '../cli/understanding/types'
 import { pushRefusal } from '../src/prs/share/pushRefusal'
 import { planText, refusalText, shareFailureText, sharedText, shareQuestion } from '../src/prs/share/shareTexts'
-import { GENERATED_LINE, SHARE_COMMIT, shareTarget, shareTour, withGeneratedLine } from '../src/prs/share/shareTour'
+import { GENERATED_TOURS, withGeneratedTours } from '../src/core/prTour'
+import { SHARE_COMMIT, shareTarget, shareTour } from '../src/prs/share/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'
@@ -135,9 +136,9 @@ test('confirmed first, with what it does; no: nothing is written or committed', 
 })
 
 test('.gitattributes: the generated line added once, after what the repository has', () => {
-  assert.equal(withGeneratedLine(''), `${GENERATED_LINE}\n`)
-  assert.equal(withGeneratedLine('*.png binary'), `*.png binary\n${GENERATED_LINE}\n`)
-  assert.equal(withGeneratedLine(`${GENERATED_LINE}\n`), undefined)
+  assert.equal(withGeneratedTours(''), `${GENERATED_TOURS}\n`)
+  assert.equal(withGeneratedTours('*.png binary'), `*.png binary\n${GENERATED_TOURS}\n`)
+  assert.equal(withGeneratedTours(`${GENERATED_TOURS}\n`), undefined)
 })
 
 test('the author\'s own clone has the branch at the pull request\'s head: the commit is made there (their next push is not refused)', async () => {
@@ -158,7 +159,7 @@ test('the author\'s own clone has the branch at the pull request\'s head: the co
 test('the plan says "collapsed on GitHub" only when the repository marks shared tours generated', async () => {
   const r = prRepos()
   try {
-    const head = onBranch(r, { '.gitattributes': `${GENERATED_LINE}\n` })
+    const head = onBranch(r, { '.gitattributes': `${GENERATED_TOURS}\n` })
     const plans: { collapsed: boolean }[] = []
     await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
     assert.equal(plans[0]?.collapsed, true)
