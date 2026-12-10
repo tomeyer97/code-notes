@@ -35,10 +35,12 @@ own version tag; the line appended to `.gitattributes` unless it is there) and o
 them into the default branch: `pull_request_target` runs the workflow as the base branch has it, so the pull request
 that adds it gets no comment, and open pull requests get theirs when reopened or when their tour changes. In a
 repository with no GitHub remote it first asks ("This repository has no GitHub remote: PR tours need GitHub pull requests.") and writes only
-on **Add Anyway**. A workflow already there is opened, never overwritten; when its pin (`uses:` at
+on **Add Anyway**. A workflow already there is opened, never overwritten, and nothing is written before the person answers (the folder
+may be their work in progress): a missing `.gitattributes` line is asked about ("Add a .gitattributes line (shared
+tours collapsed on GitHub)?", **Add**), or named in Update's message; when its pin (`uses:` at
 another ref than this version; a `# v<version>` comment after a commit counts), its triggers or its permissions are
 not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.28.0),
-triggers and permissions." **Update** replaces only those (the `on:` and `permissions:` blocks, the pin moved to
+triggers and permissions, and adds a .gitattributes line (shared tours collapsed on GitHub)." **Update** replaces only those (the `on:` and `permissions:` blocks, the pin moved to
 `v<version>`), keeps the job, its name and its `with:` inputs, and says what it changed. An older grant of
 `checks: write` alone doesn't count as out of date (harmless, unused). A pin to a commit is kept (its new sha can't be
 known here): the message asks to update the sha to `v<version>`'s commit. The `.gitattributes` line is written here,
