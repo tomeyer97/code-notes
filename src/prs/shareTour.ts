@@ -1,35 +1,62 @@
-// "Add this tour to the pull request" (its author only, docs/pr-tours.md): the personal tour committed on the head
-// branch and pushed, so every later reviewer gets it at once. Into the check file's `journey` when the branch has a
-// check file without a tour (and the tour fits it, as the check would take it), else as the shared tour
-// .code-notes/tours/<branch-slug>.json. One commit, one push to the branch; a refused push is explained, never forced.
-// No vscode here (unit-tested against temporary repositories).
+// "Add this tour to the pull request" (docs/pr-tours.md): the personal tour committed on the head branch and pushed,
+// so every later reviewer gets it at once. Into the check file's `journey` when the branch has a check file without a
+// tour (and the tour fits it, as the check would take it), else as the shared tour .code-notes/tours/<branch-slug>.json,
+// with the .gitattributes line that marks shared tours generated (GitHub collapses them in "Files changed") when the
+// repository hasn't got it. The person confirms first (one commit, its size, CI runs again). The commit is made in the
+// person's own clone when it has the branch checked out at the pull request's head (so their next push isn't refused),
+// else in the worktree. One commit, one push; a refused push is explained, never forced. No vscode here (unit-tested
+// against temporary repositories).
 import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../cli/understanding/checkFile'
 import type { Check } from '../../cli/understanding/types'
-import { sharedTourPath, withPr, type PrRef } from '../core/prTour'
+import { SHARED_TOURS_DIR, sharedTourPath, withPr, type PrRef } from '../core/prTour'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { adoptTour } from '../check/sharedTour'
 
 export const SHARE_COMMIT = 'Add a tour of this change'
+/** The .gitattributes line that marks shared tours generated: collapsed in GitHub's diff, left out of language stats. */
+export const GENERATED_LINE = `${SHARED_TOURS_DIR}/** linguist-generated=true`
 
-/** Where the tour goes on the branch (relative to the repository), and the file's new content. */
-export interface ShareTarget { kind: 'check' | 'shared'; file: string; write(abs: string): void }
+/** Where the tour goes on the branch (relative to the repository), the file's new text, and how many lines it adds. */
+export interface ShareTarget { kind: 'check' | 'shared'; file: string; text: string; added: number; write(abs: string): void }
+
+/** The lines of `text` that `old` hasn't (as many times as they are new): what a diff counts as added, near enough. */
+function addedLines(old: string, text: string): number {
+  const had = new Map<string, number>()
+  for (const l of old.split('\n')) had.set(l, (had.get(l) ?? 0) + 1)
+  let added = 0
+  for (const l of text.split('\n').slice(0, -1)) {
+    const n = had.get(l) ?? 0
+    if (n) had.set(l, n - 1)
+    else added++
+  }
+  return added
+}
 
 /** The check file's tour when the branch has a check file without one that the tour fits; else the shared tour. */
 export function shareTarget(wt: string, branch: string, tour: Record<string, unknown>, ref: PrRef, now: Date): ShareTarget {
   const checkRel = fileFor(branch)
-  let check: Check | undefined
-  try { check = JSON.parse(fs.readFileSync(path.join(wt, checkRel), 'utf8')) as Check } catch { /* no check file */ }
+  let old = '', check: Check | undefined
+  try { old = fs.readFileSync(path.join(wt, checkRel), 'utf8'); check = JSON.parse(old) as Check } catch { /* no check file */ }
   if (check && !check.journey) {
     const r = adoptTour(check, tour, now)
-    if (r.ok) return { kind: 'check', file: checkRel, write: (abs) => writeCheck(abs, r.check) }
+    if (r.ok) {
+      const text = `${JSON.stringify(r.check, null, 2)}\n`
+      return { kind: 'check', file: checkRel, text, added: addedLines(old, text), write: (abs) => writeCheck(abs, r.check) }
+    }
   }
   const text = `${JSON.stringify(withPr(tour, ref), null, 2)}\n`
   return {
-    kind: 'shared', file: sharedTourPath(slugOf(branch)),
+    kind: 'shared', file: sharedTourPath(slugOf(branch)), text, added: text.split('\n').length - 1,
     write: (abs) => { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, text) },
   }
+}
+
+/** The repository's .gitattributes with GENERATED_LINE, when it lacks it (undefined: it has it). */
+export function withGeneratedLine(attrs: string): string | undefined {
+  if (attrs.split('\n').some((l) => l.trim().startsWith(`${SHARED_TOURS_DIR}/`) && /linguist-generated/.test(l))) return undefined
+  return `${attrs}${attrs && !attrs.endsWith('\n') ? '\n' : ''}${GENERATED_LINE}\n`
 }
 
 /** Why a push was refused, as the person can act on it. */
@@ -51,22 +78,59 @@ export function refusalText(r: PushRefusal, branch: string): string {
   }
 }
 
-export type ShareResult =
-  | { ok: true; target: ShareTarget['kind']; file: string; commit: string }
-  | { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
+/** What the commit will be, for the person to confirm: its lines, whether GitHub collapses it. */
+export interface SharePlan { added: number; collapsed: boolean; branch: string }
 
-/** Commits the tour on HEAD (the pull request's head, detached) and pushes it to `branch` on `remote`. */
+/** "Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again." */
+export const planText = (p: SharePlan) =>
+  `Adds 1 commit (+${p.added} line${p.added === 1 ? '' : 's'}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
+
+export type ShareResult =
+  | { ok: true; target: ShareTarget['kind']; file: string; commit: string; where: 'clone' | 'worktree' }
+  | { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
+  | { ok: false; step: 'cancelled' }
+
+/** The person's own clone of the worktree `wt` when it has `branch` checked out at `head` (else undefined). */
+export async function ownCheckout(wt: string, branch: string, head: string): Promise<string | undefined> {
+  const common = await gitTry(wt, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
+  if (!common.ok || path.basename(common.out) !== '.git') return undefined
+  const clone = path.dirname(common.out)
+  if (path.resolve(clone) === path.resolve(wt)) return undefined
+  const [b, h] = await Promise.all([gitTry(clone, ['branch', '--show-current']), gitTry(clone, ['rev-parse', 'HEAD'])])
+  return b.ok && h.ok && b.out === branch && h.out === head ? clone : undefined
+}
+
+/**
+ * Commits the tour (and the .gitattributes line, for a shared tour) and pushes it to `branch` on `remote`: in the
+ * person's own clone when it has the branch at the pull request's head, else on the worktree's HEAD (detached).
+ * `confirm` is asked first with what the commit will be; no: nothing is written.
+ */
 export async function shareTour(o: {
   wt: string; remote: string; branch: string; tour: Record<string, unknown>; ref: PrRef; now: Date
+  confirm?: (p: SharePlan) => Promise<boolean>
 }): Promise<ShareResult> {
-  const target = shareTarget(o.wt, o.branch, o.tour, o.ref, o.now)
-  target.write(path.join(o.wt, target.file))
+  const head = (await gitTry(o.wt, ['rev-parse', 'HEAD'])).out
+  const clone = await ownCheckout(o.wt, o.branch, head)
+  const dir = clone ?? o.wt
+  const target = shareTarget(dir, o.branch, o.tour, o.ref, o.now)
+  const attrsFile = path.join(dir, '.gitattributes')
+  const attrs = target.kind === 'shared' ? withGeneratedLine(fs.existsSync(attrsFile) ? fs.readFileSync(attrsFile, 'utf8') : '') : undefined
+  const plan = { added: target.added + (attrs ? 1 : 0), collapsed: target.kind === 'shared', branch: o.branch }
+  if (o.confirm && !(await o.confirm(plan))) return { ok: false, step: 'cancelled' }
+  target.write(path.join(dir, target.file))
+  if (attrs) fs.writeFileSync(attrsFile, attrs)
+  const files = [target.file, ...(attrs ? ['.gitattributes'] : [])]
   // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it.
-  const add = await gitTry(o.wt, ['add', '-f', '--', target.file])
-  const commit = add.ok ? await gitTry(o.wt, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', target.file]) : add
+  const add = await gitTry(dir, ['add', '-f', '--', ...files])
+  const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', ...files]) : add
   if (!commit.ok) return { ok: false, step: 'commit', detail: commit.err }
-  const sha = (await gitTry(o.wt, ['rev-parse', 'HEAD'])).out
-  const push = await gitTry(o.wt, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], NETWORK_GIT)
+  const sha = (await gitTry(dir, ['rev-parse', 'HEAD'])).out
+  const push = await gitTry(dir, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], NETWORK_GIT)
   if (!push.ok) return { ok: false, step: 'push', refusal: pushRefusal(push.err), detail: push.err }
-  return { ok: true, target: target.kind, file: target.file, commit: sha }
+  return { ok: true, target: target.kind, file: target.file, commit: sha, where: clone ? 'clone' : 'worktree' }
 }
+
+/** What the author is told once it is pushed: from the worktree, their own clone is one commit behind now. */
+export const sharedText = (n: number, branch: string, where: 'clone' | 'worktree') => where === 'clone'
+  ? `Tour added to #${n} as one commit on ${branch} (in your clone).`
+  : `Tour added to #${n} as one commit on ${branch}: pull before you push again.`

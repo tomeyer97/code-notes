@@ -91,6 +91,8 @@ export const Cmd = {
   journeysHereAll: 'codeNotes.journeysHereAll', // Show All Journeys in This File
   removePrWorktrees: 'codeNotes.removePrWorktrees', // Remove Pull Request Worktrees
   addPrTours: 'codeNotes.addPrTours', // Add PR Tours to This Repo
+  showPullRequest: 'codeNotes.showPullRequest', // Show Pull Request
+  removeThisPrWorktree: 'codeNotes.removeThisPrWorktree', // Remove This Pull Request Worktree
 } as const
 
 /**

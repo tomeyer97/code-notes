@@ -13,11 +13,12 @@ import { stepCountProblem, tourCheckProblems } from './stagedTour'
 
 export type WriteOutcome = { kind: 'written' } | { kind: 'not-started' } | { kind: 'cancelled' } | { kind: 'failed'; why: string }
 
-/** Writes the tour of `change` with Claude Code into `output` (the personal tour's absolute path). */
-export async function writePrTour(folder: vscode.WorkspaceFolder, change: PrChange, output: string): Promise<WriteOutcome> {
+/** Writes the tour of `change` with Claude Code into `output` (the personal tour's absolute path). `skill`: the skill's
+ *  folder a copied prompt names (without Claude Code, the prompt goes on the clipboard). */
+export async function writePrTour(folder: vscode.WorkspaceFolder, change: PrChange, output: string, skill: string): Promise<WriteOutcome> {
   const ready = await prepareJourneyRun(folder, {
     what: 'write tours',
-    ownAgent: { prompt: copyPrompt({ ...change, output }), notice: 'Copied a prompt for your agent to write the tour' },
+    ownAgent: { prompt: copyPrompt({ ...change, output, skill }), notice: 'Copied a prompt for your agent to write the tour' },
   })
   if (!ready.ok) {
     reportNotReady(ready)

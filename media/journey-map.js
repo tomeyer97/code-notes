@@ -282,7 +282,7 @@ function render() {
     return
   }
   // The storyline leads: the map beside it (wide) or above it (narrow, foldable under "Map").
-  const story = j.steps.length ? storyline.column() : el('p', 'note', 'This journey has no steps yet.')
+  const story = j.steps.length ? storyline.column() : el('p', 'note', `This ${walk.tour.prTour ? 'tour' : 'journey'} has no steps yet.`)
   if (L.wide) {
     body.classList.add('wide')
     body.classList.toggle('anim', L.anim)

@@ -1,21 +1,17 @@
-// The person's own tour of a pull request saved in the notes folder (src/prs/personalTour.ts): its folder ignores
-// itself, so the worktree never shows it as a change.
+// The person's own tour of a pull request (src/prs/personalTour.ts): saved outside the worktree, its folders made.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
+import * as os from 'os'
 import * as path from 'path'
-import { personalTourPath } from '../src/core/prTour'
 import { savePersonalTour } from '../src/prs/personalTour'
-import { gitRepo } from './helpers/gitRepo'
 import { REF, tourOn } from './helpers/prTours'
 
-test('saved where the lookup finds it; git status stays clean', async () => {
-  const repo = gitRepo()
+test('saved with its folders made, as JSON with its pr', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-personal-'))
   try {
-    const file = path.join(repo.dir, personalTourPath('.code-notes', REF))
+    const file = path.join(dir, 'pr-tours', 'github.com', 'octo', 'hello', '7.json')
     await savePersonalTour(file, tourOn(['a.js', 'b.js']))
     assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).pr, REF)
-    assert.equal(fs.readFileSync(path.join(repo.dir, '.code-notes/pr-tours/.gitignore'), 'utf8'), '*\n')
-    assert.equal(repo.git('status', '--porcelain'), '')
-  } finally { fs.rmSync(repo.dir, { recursive: true, force: true }) }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })

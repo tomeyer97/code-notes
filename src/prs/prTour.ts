@@ -1,139 +1,232 @@
-// The tour in the window a pull request link opened (docs/pr-tours.md, "Where the tour comes from"): the tour found
-// (tourLookup.ts) opens at once, walked like a check's tour and never listed with the journeys; a personal tour of an
-// older head gets the "behind" bar with Refresh, and its author may add it to the pull request. No tour: the panel
-// offers to write one (writePrTour.ts) or to copy a prompt for any agent, then watches for the file. Never written
-// on its own (Decision 1).
-import * as path from 'path'
+// The tour in a pull request's window (docs/pr-tours.md, "Where the tour comes from"): the tour found (tourLookup.ts)
+// opens at once, walked like a check's tour and never listed with the journeys, with one line under its header (whose
+// it is, for which commit, how it stands; Refresh, Write my own, the other tour; Add this tour to the pull request).
+// No tour, or "Write my own": the pull request's page (prPage.ts). The change is marked in the editor meanwhile.
 import * as vscode from 'vscode'
-import { groupChangedFiles } from '../core/changedFiles'
-import { behindLine, canShareTour, withPr, type PrRef } from '../core/prTour'
-import { copyPrompt, type PrChange } from '../core/prTourPrompt'
+import { mapRange } from '../core/prDiffMap'
+import { canShareTour, withPr, type PrRef } from '../core/prTour'
 import type { Journeys } from '../journeys/journeys'
 import type { MapPanel } from '../journeys/mapPanel'
 import type { PrTourPanel } from '../journeys/panel/features/prTour'
-import type { LoadedJourney } from '../journeys/steps'
-import type { PrOffer, PrTourInfo } from '../protocol/map'
+import { fileOf, type LoadedJourney } from '../journeys/steps'
+import type { PrTourAction, PrTourInfo } from '../protocol/map'
 import type { TourApi } from '../tour/api'
-import { folderName } from '../notes/notesFolder'
-import { agentRunner } from '../platform/agent/runner'
 import { log } from '../platform/host'
-import { readJsonFile, writeJsonFile } from '../platform/jsonFile'
+import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { refreshJourney } from '../write/refreshJourney'
+import { ChangeMarks } from './changeMarks'
 import { realPath } from './cloneGit'
-import { githubLogins, prTitle } from './github'
+import { githubLogins } from './github'
 import type { PrIntent } from './intent'
-import { ignorePersonalTours } from './personalTour'
-import { refusalText, shareTour } from './shareTour'
-import { branchIsHere, commitsBehind, headOf, prDiff, remoteOf, tourShape } from './tourGit'
-import { findPrTour, personalTourFile, type FoundTour } from './tourLookup'
-import { writePrTour } from './writePrTour'
+import { savePersonalTour } from './personalTour'
+import { PrPage } from './prPage'
+import { refreshed } from './refreshTour'
+import { planText, refusalText, sharedText, shareTour, type SharePlan } from './shareTour'
+import { otherLabel, standing, stepsOnChange } from './tourBar'
+import { branchIsHere, committedHere, diffHunks, headOf, prDiff, remoteOf, type PrDiff } from './tourGit'
+import { findPrTour, passedOverLine, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
 
-/** What the tour needs of the other features. */
+/** What the tour needs of the other features, and where it keeps its files. */
 export interface PrTourPorts {
-  journeys: Pick<Journeys, 'setTour'>
-  mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update'>
+  journeys: Pick<Journeys, 'setTour' | 'followTo'>
+  mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update' | 'offering' | 'close'>
   tour: Pick<TourApi, 'walkJourney'>
+  /** The extension's global storage folder (personal tours are kept there, never in the worktree). */
+  storage: string
+  /** The extension's own skills folder (the copied prompt names the code-journey skill there). */
+  skills: string
 }
 
 type Bar = NonNullable<PrTourInfo['prTour']>
 
 export class PrTour implements PrTourPanel, vscode.Disposable {
-  /** The tour shown, and its bar. */
+  /** The tours of the pull request, the one shown, its journey and its line. */
+  private tours: LookupResult = { all: [], passedOver: [] }
+  private shown: FoundTour | undefined
   private lj: LoadedJourney | undefined
-  private bar: Bar = {}
-  /** No tour: the offer, and the change it is about (undefined when git couldn't read it). */
-  private offer: PrOffer | undefined
-  private change: PrChange | undefined
-  /** After Copy the prompt: the watch for the file the agent writes. */
-  private watcher: vscode.Disposable | undefined
+  private bar: Bar = { by: '' }
+  /** The change against the base branch (undefined until read, or when git can't). */
+  private diff: PrDiff | undefined
+  private diffRead: Promise<PrDiff | undefined> | undefined
+  private readonly marks: ChangeMarks
+  private readonly page: PrPage
 
-  constructor(private readonly intent: PrIntent, private readonly ports: PrTourPorts) {}
+  constructor(private readonly intent: PrIntent, private readonly ports: PrTourPorts) {
+    this.marks = new ChangeMarks(this.wt)
+    this.page = new PrPage({
+      intent, ports, wt: () => this.wt, folder: () => this.folder, diff: () => this.change(), personal: () => this.personalFile,
+      lookup: () => this.lookup(), opened: (found) => this.open(found),
+    })
+  }
 
-  private get n(): number { return this.intent.pr }
-  private get ref(): Pick<PrRef, 'host' | 'repo' | 'number'> { return { host: this.intent.host, repo: this.intent.repo, number: this.n } }
+  get n(): number { return this.intent.pr }
+  /** The pull request this window is for (the sidebar shows it). */
+  get pr(): PrIntent { return this.intent }
+  /** The tour shown, if any, and the others found. */
+  get tour(): FoundTour | undefined { return this.shown }
+  get others(): FoundTour[] { return this.tours.all.filter((t) => t !== this.shown) }
   /** The worktree's workspace folder (the window was opened on it). */
-  private get folder(): vscode.WorkspaceFolder | undefined {
+  get folder(): vscode.WorkspaceFolder | undefined {
     const all = vscode.workspace.workspaceFolders ?? []
     return all.find((f) => realPath(f.uri.fsPath) === realPath(this.intent.worktree)) ?? all[0]
   }
-  private get wt(): string { return this.folder?.uri.fsPath ?? this.intent.worktree }
-  private lookup() { return { worktree: this.wt, branch: this.intent.branch, notesFolder: folderName(), ref: this.ref } }
+  get wt(): string { return this.folder?.uri.fsPath ?? this.intent.worktree }
+  private get ref(): Pick<PrRef, 'host' | 'repo' | 'number'> { return { host: this.intent.host, repo: this.intent.repo, number: this.n } }
+  private get personalFile(): string { return personalTourFile({ personalDir: this.personalDir, ref: this.ref }) }
+  private get personalDir(): string { return `${this.ports.storage}/pr-tours` }
+  private lookup() { return findPrTour({ worktree: this.wt, branch: this.intent.branch, personalDir: this.personalDir, ref: this.ref }) }
   private say(s: string): void { log().info(`pull request #${this.n} of ${this.intent.repo}: ${s}`) }
 
-  /** The tour of the pull request opened, or the offer. */
+  /** The change against the base branch, read once (the base fetched in the worktree). */
+  change(): Promise<PrDiff | undefined> {
+    this.diffRead ??= (async () => {
+      const remote = await remoteOf(this.wt, this.intent.host, this.intent.repo)
+      this.diff = remote ? await prDiff(this.wt, remote, this.intent.base) : undefined
+      if (this.diff) fireAndForget(this.marks.load(this.diff.from), 'pull request: mark the change')
+      else this.say('the change could not be read from git (no base branch)')
+      return this.diff
+    })()
+    return this.diffRead
+  }
+
+  /** The tour of the pull request opened, or its page. */
   async start(): Promise<void> {
-    const r = await findPrTour(this.lookup())
-    for (const why of r.passedOver) log().warn(`pull request #${this.n}: passed over the ${why}`)
-    if (r.found && (await this.open(r.found))) return
-    await this.showOffer()
+    if (this.intent.notice) fireAndForget(vscode.window.showInformationMessage(this.intent.notice), 'pull request: notice')
+    this.tours = await this.lookup()
+    for (const p of this.tours.passedOver) log().warn(`pull request #${this.n}: passed over the ${passedOverLine(p)}`)
+    if (this.tours.found && (await this.open(this.tours.found))) return
+    await this.page.show({ passedOver: this.tours.passedOver })
   }
 
   /** The tour walked in the panel (step 1, or where it was left); false when it can't be read as a journey. */
-  private async open(found: FoundTour): Promise<boolean> {
+  async open(found: FoundTour): Promise<boolean> {
     const folder = this.folder
     if (!folder) return false
-    const of = { source: found.source, ...(found.pr ? { ref: found.pr } : {}) }
+    this.tours = await this.lookup()
+    const now = this.tours.all.find((t) => t.file === found.file) ?? found
+    const st = await standing(this.wt, now, this.intent.author)
+    const of = { source: now.source, ...(now.pr ? { ref: now.pr } : {}), ...(st.behindText ? { behind: st.behindText } : {}) }
     const branch = this.intent.branch ?? `pr-${this.n}`
-    const lj = await this.ports.journeys.setTour(folder, vscode.Uri.file(found.file), found.tour, branch, { id: `pr-${this.n}`, of })
+    const lj = await this.ports.journeys.setTour(folder, vscode.Uri.file(now.file), now.tour, branch, { id: `pr-${this.n}`, of })
     if (!lj) return false
-    this.stopWatching()
+    this.page.stop()
+    // The pull request's page gives way: the walk decides afresh whether the panel fits beside the code.
+    if (this.ports.mapPanel.offering) this.ports.mapPanel.close()
+    this.shown = now
     this.lj = lj
-    this.bar = {}
-    this.say(`the ${found.source} tour opens (${lj.j.steps.length} steps)`)
+    this.bar = { by: st.by, ...(st.behind ? { behind: true } : {}), refresh: !!st.behind || lj.at.some((a) => a.stale), own: now.source !== 'personal' }
+    const other = otherLabel(now, this.tours.all)
+    if (other) this.bar.other = other
+    await this.reanchor(lj, now, st.head)
+    this.say(`the ${now.source} tour opens (${lj.j.steps.length} step${lj.j.steps.length === 1 ? '' : 's'})`)
     await this.ports.tour.walkJourney(lj)
-    if (found.source === 'personal' && found.pr) fireAndForget(this.followPersonal(found.pr), 'pull request: the tour\'s bar')
+    fireAndForget(this.followUp(lj, now), 'pull request: the tour\'s line')
     return true
   }
 
-  /** A personal tour's bar: behind the worktree's head, and Add this tour to the pull request (its author only). */
-  private async followPersonal(pr: PrRef): Promise<void> {
-    const head = await headOf(this.wt)
-    if (head && head !== pr.head) {
-      const behind = await commitsBehind(this.wt, pr.head, head)
-      this.bar.behind = behind === undefined ? `Written for ${pr.head.slice(0, 7)}` : behindLine(pr.head, behind)
+  /** Steps whose lines new commits rewrote go where git says those lines went (not blank: "can't find these lines"). */
+  private async reanchor(lj: LoadedJourney, found: FoundTour, head?: string): Promise<void> {
+    const written = found.pr?.head
+    const lost = lj.at.flatMap((a, i) => (a.stale ? [i + 1] : []))
+    if (!written || !head || written === head || !lost.length) return
+    const hunks = await diffHunks(this.wt, written, head)
+    for (const n of lost) {
+      const hs = hunks?.get(fileOf(lj, n))
+      if (!hs?.length) continue
+      const r = mapRange(hs, lj.j.steps[n - 1].range)
+      await this.ports.journeys.followTo(lj, n, { start: r.start - 1, end: r.end - 1 })
     }
-    if (await this.mayShare([pr.head, this.intent.head, ...(head ? [head] : [])])) this.bar.share = 'offer'
+    if (lost.length) this.say(`steps ${lost.join(', ')} followed through the new commits`)
+  }
+
+  /** What takes longer: the steps on the change, and Add this tour to the pull request. */
+  private async followUp(lj: LoadedJourney, found: FoundTour): Promise<void> {
+    const diff = await this.change()
+    if (diff) this.bar.changed = await stepsOnChange(this.wt, diff.from, lj)
+    if (found.source === 'personal' && found.pr && (await this.mayShare(found.pr, diff))) this.bar.share = 'offer'
     this.ports.mapPanel.update()
   }
 
-  /** The signed-in GitHub account is the pull request's author, and its branch is in this repository (no fork). */
-  private async mayShare(heads: string[]): Promise<boolean> {
+  /** The head branch is in this repository (no fork) and the person is its author: the signed-in GitHub account is
+   *  the link's author; not signed in, their git identity wrote a commit of it (the push decides the rest). */
+  private async mayShare(pr: PrRef, diff: PrDiff | undefined): Promise<boolean> {
     const { author, branch } = this.intent
-    if (!author || !branch) return false
-    const login = (await githubLogins()).find((l) => l.toLowerCase() === author.toLowerCase())
-    if (!login) return false
+    if (!branch || this.intent.fork) return false
+    const head = await headOf(this.wt)
     const remote = await remoteOf(this.wt, this.intent.host, this.intent.repo)
-    const sameRepo = !!remote && (await branchIsHere(this.wt, remote, branch, heads))
-    return canShareTour({ login, author, sameRepo })
+    const sameRepo = !!remote && (await branchIsHere(this.wt, remote, branch, [pr.head, this.intent.head, ...(head ? [head] : [])]))
+    const logins = await githubLogins()
+    const login = logins.find((l) => l.toLowerCase() === author?.toLowerCase()) ?? logins[0]
+    const mine = !login && !!diff && (await committedHere(this.wt, diff.from))
+    return canShareTour({ ...(login ? { login } : {}), ...(author ? { author } : {}), sameRepo, committedHere: mine })
   }
 
   // ---------- the panel (journeys/panel/features/prTour.ts) ----------
 
   info(lj: LoadedJourney): PrTourInfo['prTour'] {
-    return lj.key === this.lj?.key && (this.bar.behind || this.bar.share) ? { ...this.bar } : undefined
+    return lj.key === this.lj?.key ? { ...this.bar } : undefined
   }
 
-  act(lj: LoadedJourney, action: 'refresh' | 'share'): void {
+  back(lj: LoadedJourney): string | undefined {
+    return this.lj && lj.key !== this.lj.key ? `‹ PR #${this.n} tour` : undefined
+  }
+
+  act(lj: LoadedJourney, action: PrTourAction): void {
+    if (action === 'back') { if (this.lj) fireAndForget(this.ports.tour.walkJourney(this.lj), 'pull request: back'); return }
     if (lj.key !== this.lj?.key) return
-    fireAndForget(action === 'refresh' ? this.refresh(lj) : this.share(lj), `pull request: ${action}`, 'toast')
+    const run = { refresh: () => this.refresh(lj), own: () => this.page.show({ asked: true, passedOver: [] }), other: () => this.openOther(), share: () => this.share(lj) }[action]
+    fireAndForget(run(), `pull request: ${action}`, 'toast')
   }
 
-  /** Refresh: the out-of-date steps rewritten (refreshJourney), then the tour marked as written for today's head. */
+  /** The other tour of the pull request (yours, the author's). */
+  async openOther(): Promise<void> {
+    const other = this.others.find((t) => (t.source === 'personal') !== (this.shown?.source === 'personal'))
+    if (other) await this.open(other)
+  }
+
+  /** Shows the tour again, or the page when there is none (the sidebar, Show Pull Request). */
+  async show(): Promise<void> {
+    if (this.lj && this.shown) { await this.ports.tour.walkJourney(this.lj); return }
+    await this.start()
+  }
+
+  /**
+   * Refresh (any tour): a shared tour becomes the person's own copy first. Steps out of date are rewritten (Refresh
+   * Journey's run); then the new commits are compared with the steps: changes no step covers are listed (the tour is
+   * not called current), else the tour is marked as written for today's head.
+   */
   private async refresh(lj: LoadedJourney): Promise<void> {
-    const ref = lj.pr?.ref
     const head = await headOf(this.wt)
-    if (!ref || !head) return
+    const shown = this.shown
+    if (!head || !shown) return
+    if (shown.source !== 'personal') {
+      const ref = { ...this.ref, head: shown.pr?.head ?? this.intent.head }
+      await savePersonalTour(this.personalFile, withPr(shown.tour, ref))
+      this.say('a copy of the shared tour is now your own, to refresh')
+      const r = await this.lookup()
+      const mine = r.all.find((t) => t.source === 'personal')
+      if (!mine || !(await this.open(mine))) return
+      if (this.lj) await this.refresh(this.lj)
+      return
+    }
     if (lj.at.some((a) => a.stale) && !(await refreshJourney(lj.key))) return
     const raw = await readJsonFile(lj.uri.fsPath)
-    if (!raw || typeof raw !== 'object') return
-    await writeJsonFile(lj.uri.fsPath, withPr(raw as Record<string, unknown>, { ...ref, head }))
+    if (!raw || typeof raw !== 'object' || !shown.pr) return
+    const r = await refreshed({ wt: this.wt, lj: this.lj ?? lj, written: shown.pr.head, head })
+    if (r.notCovered) {
+      this.bar.notCovered = r.notCovered
+      this.say(`refresh: ${r.notCovered}`)
+      this.ports.mapPanel.update()
+      return
+    }
+    await savePersonalTour(lj.uri.fsPath, withPr(raw as Record<string, unknown>, { ...shown.pr, head }))
     this.say(`the tour is now written for ${head.slice(0, 12)}`)
-    const r = await findPrTour(this.lookup())
-    if (r.found) await this.open(r.found)
+    const again = (await this.lookup()).all.find((t) => t.source === 'personal')
+    if (again) await this.open(again)
   }
 
-  /** Add this tour to the pull request: committed on its branch and pushed (shareTour.ts); a refusal explained. */
+  /** Add this tour to the pull request: confirmed, committed on its branch and pushed (shareTour.ts). */
   private async share(lj: LoadedJourney): Promise<void> {
     const ref = lj.pr?.ref, branch = this.intent.branch
     const remote = await remoteOf(this.wt, this.intent.host, this.intent.repo)
@@ -141,15 +234,12 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
     if (!ref || !branch || !remote || !tour || typeof tour !== 'object' || this.bar.share !== 'offer') return
     this.bar.share = 'sharing'
     this.ports.mapPanel.update()
-    const title = `Adding the tour to pull request #${this.n}…`
-    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () =>
-      shareTour({ wt: this.wt, remote, branch, tour: tour as Record<string, unknown>, ref, now: new Date() }))
+    const r = await shareTour({ wt: this.wt, remote, branch, tour: tour as Record<string, unknown>, ref, now: new Date(), confirm: (p) => this.confirmShare(p) })
+    this.bar.share = r.ok ? undefined : 'offer'
     if (r.ok) {
-      this.bar.share = undefined
-      this.say(`tour added: ${r.file} in ${r.commit.slice(0, 12)}, pushed to ${branch}`)
-      fireAndForget(vscode.window.showInformationMessage(`Tour added to pull request #${this.n}: every reviewer gets it now.`), 'pull request: shared')
-    } else {
-      this.bar.share = 'offer'
+      this.say(`tour added: ${r.file} in ${r.commit.slice(0, 12)} (${r.where}), pushed to ${branch}`)
+      fireAndForget(vscode.window.showInformationMessage(sharedText(this.n, branch, r.where)), 'pull request: shared')
+    } else if (r.step !== 'cancelled') {
       log().error(`pull request #${this.n}: adding the tour failed at ${r.step}: ${r.detail}`)
       const text = r.step === 'commit' ? `Couldn't commit the tour: ${r.detail.split('\n')[0]}` : refusalText(r.refusal ?? 'other', branch)
       fireAndForget(showError(text), 'pull request: share failed')
@@ -157,81 +247,14 @@ export class PrTour implements PrTourPanel, vscode.Disposable {
     this.ports.mapPanel.update()
   }
 
-  // ---------- no tour: the offer ----------
-
-  /** The pull request's title and changed files, with Write a tour of this PR and Copy the prompt. */
-  private async showOffer(): Promise<void> {
-    const { repo, branch, base, host } = this.intent
-    const remote = await remoteOf(this.wt, host, repo)
-    const diff = remote ? await prDiff(this.wt, remote, base) : undefined
-    const ref = { ...this.ref, head: this.intent.head }
-    const from = diff?.from ?? `${remote ?? 'origin'}/${base ?? 'main'}`
-    this.change = { ref, base: diff?.base ?? base ?? 'main', from, ...(diff ? tourShape(diff) : { kind: 'code' as const, steps: [2, 10] as [number, number] }) }
-    const [cli, title] = await Promise.all([agentRunner().cli(), prTitle(ref)])
-    const to = diff?.base ?? base
-    this.offer = {
-      title: title ? `#${this.n} · ${title}` : `Pull request #${this.n}`,
-      sub: [repo, branch && to ? `${branch} → ${to}` : branch].filter(Boolean).join(' · '),
-      ...(diff ? { files: groupChangedFiles(diff.files) } : {}),
-      write: !!cli,
-      ...(cli ? {} : { why: 'Claude Code isn\'t installed here: copy the prompt into your own agent.' }),
-    }
-    if (!diff) this.say('the change could not be read from git (no base branch)')
-    this.ports.mapPanel.showOffer(this.offer, (a) => fireAndForget(a === 'write' ? this.write() : this.copy(), `pull request: ${a}`, 'toast'))
+  /** One modal: what adding the tour does to the branch. */
+  private async confirmShare(p: SharePlan): Promise<boolean> {
+    const yes = 'Add to Pull Request'
+    return (await vscode.window.showInformationMessage(`Add this tour to pull request #${this.n}?`, { modal: true, detail: planText(p) }, yes)) === yes
   }
 
-  private setOffer(state: PrOffer['state']): void {
-    if (!this.offer) return
-    this.offer = { ...this.offer, state }
-    this.ports.mapPanel.updateOffer(this.offer)
+  dispose(): void {
+    this.page.dispose()
+    this.marks.dispose()
   }
-
-  /** Write a tour of this PR: Claude Code writes it (one notification), then it opens; a failure offers Try again. */
-  private async write(): Promise<void> {
-    const folder = this.folder, change = this.change
-    if (!folder || !change || this.offer?.state?.kind === 'writing') return
-    this.setOffer({ kind: 'writing' })
-    const out = await writePrTour(folder, change, personalTourFile(this.lookup()))
-    if (out.kind === 'written') {
-      const r = await findPrTour(this.lookup())
-      if (r.found && (await this.open(r.found))) return
-    }
-    if (out.kind === 'cancelled' || out.kind === 'not-started') return this.setOffer(undefined)
-    this.say(`the tour was not written: ${out.kind === 'failed' ? out.why : 'it could not be read'}`)
-    this.setOffer({ kind: 'failed' })
-    const again = await showError('Couldn\'t write the tour.', 'Try again')
-    if (again) await this.write()
-  }
-
-  /** Copy the prompt: for any agent, naming the change and where to save the tour; the panel opens it once it is there. */
-  private async copy(): Promise<void> {
-    if (!this.change) return
-    const output = personalTourFile(this.lookup())
-    await ignorePersonalTours(output)
-    await vscode.env.clipboard.writeText(copyPrompt({ ...this.change, output }))
-    this.setOffer({ kind: 'copied', path: path.relative(this.wt, output).split(path.sep).join('/') })
-    this.watch(output)
-  }
-
-  /** Watches `file`; when a usable tour is there, it opens. */
-  private watch(file: string): void {
-    if (this.watcher) return
-    const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)))
-    const seen = () => fireAndForget(this.openWritten(), 'pull request: the copied prompt\'s tour')
-    this.watcher = vscode.Disposable.from(w, w.onDidCreate(seen), w.onDidChange(seen))
-  }
-
-  /** The agent saved the tour: it opens (one still being written, or broken, waits for the next save). */
-  private async openWritten(): Promise<void> {
-    const r = await findPrTour(this.lookup())
-    if (r.found?.source === 'personal') await this.open(r.found)
-    else if (r.passedOver.length) this.say(`not yet a tour: ${r.passedOver.join('; ')}`)
-  }
-
-  private stopWatching(): void {
-    this.watcher?.dispose()
-    this.watcher = undefined
-  }
-
-  dispose(): void { this.stopWatching() }
 }

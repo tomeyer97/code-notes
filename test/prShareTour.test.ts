@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { Check } from '../cli/understanding/types'
-import { pushRefusal, refusalText, SHARE_COMMIT, shareTarget, shareTour } from '../src/prs/shareTour'
+import { GENERATED_LINE, planText, pushRefusal, refusalText, SHARE_COMMIT, sharedText, shareTarget, shareTour, withGeneratedLine } from '../src/prs/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'
@@ -63,7 +63,9 @@ test('shared: one commit "Add a tour of this change" pushed to the head branch, 
     assert.equal(r.upstream.git('rev-parse', BRANCH), res.commit, 'pushed')
     assert.equal(r.upstream.git('log', '-1', '--format=%s', BRANCH), SHARE_COMMIT)
     assert.equal(r.upstream.git('rev-parse', `${BRANCH}~1`), head, 'one commit on the head')
-    assert.equal(r.upstream.git('diff', '--name-only', head, BRANCH), SHARED, 'only the tour')
+    assert.equal(r.upstream.git('diff', '--name-only', head, BRANCH), `${SHARED}\n.gitattributes`, 'only the tour, and the line that marks it generated')
+    assert.equal(r.upstream.git('show', `${BRANCH}:.gitattributes`), GENERATED_LINE)
+    assert.equal(res.where, 'worktree')
     const shared = JSON.parse(r.upstream.git('show', `${BRANCH}:${SHARED}`))
     assert.deepEqual(shared.pr, { ...REF, head })
   } finally { r.cleanup() }
@@ -109,4 +111,42 @@ test('push refusals in words', () => {
   assert.equal(pushRefusal('fatal: unable to access: Could not resolve host'), 'other')
   assert.match(refusalText('behind', BRANCH), /^feat\/refunds has commits this worktree hasn't/)
   assert.match(refusalText('denied', BRANCH), /^You can't push to feat\/refunds/)
+})
+
+test('confirmed first, with what it does; no: nothing is written or committed', async () => {
+  const r = prRepos()
+  try {
+    const head = onBranch(r)
+    const plans: unknown[] = []
+    const res = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
+    assert.deepEqual(res, { ok: false, step: 'cancelled' })
+    assert.equal(plans.length, 1)
+    const p = plans[0] as { added: number; collapsed: boolean; branch: string }
+    assert.deepEqual([p.collapsed, p.branch], [true, BRANCH])
+    assert.ok(p.added > 10, 'the tour\'s lines and the .gitattributes line')
+    assert.equal(r.inClone('status', '--porcelain'), '', 'nothing written')
+    assert.equal(r.inClone('rev-parse', 'HEAD'), head)
+    assert.equal(planText({ added: 559, collapsed: true, branch: 'feat/x' }), 'Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again.')
+  } finally { r.cleanup() }
+})
+
+test('.gitattributes: the generated line added once, after what the repository has', () => {
+  assert.equal(withGeneratedLine(''), `${GENERATED_LINE}\n`)
+  assert.equal(withGeneratedLine('*.png binary'), `*.png binary\n${GENERATED_LINE}\n`)
+  assert.equal(withGeneratedLine(`${GENERATED_LINE}\n`), undefined)
+})
+
+test('the author\'s own clone has the branch at the pull request\'s head: the commit is made there (their next push is not refused)', async () => {
+  const r = prRepos()
+  try {
+    const head = onBranch(r)
+    r.inClone('checkout', '-q', '-B', BRANCH, head)
+    const wt = `${r.clone}.worktrees/hello-pr-7`
+    r.inClone('worktree', 'add', '-q', '--detach', wt, head)
+    const res = await shareTour({ wt, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date() })
+    assert.ok(res.ok && res.where === 'clone', JSON.stringify(res))
+    assert.equal(r.inClone('rev-parse', 'HEAD'), r.upstream.git('rev-parse', BRANCH), 'the clone\'s branch is the pushed one')
+    assert.equal(sharedText(7, BRANCH, 'clone'), 'Tour added to #7 as one commit on feat/refunds (in your clone).')
+    assert.equal(sharedText(7, BRANCH, 'worktree'), 'Tour added to #7 as one commit on feat/refunds: pull before you push again.')
+  } finally { r.cleanup() }
 })

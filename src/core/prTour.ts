@@ -56,16 +56,55 @@ export function journeyProblem(v: unknown): string | undefined {
   return read.value.journey.steps.length ? undefined : 'the tour has no steps'
 }
 
-/** "Written for a1b2c3d · 3 commits behind": the bar over a personal tour of an older head. */
-export function behindLine(head: string, behind: number): string {
-  return `Written for ${head.slice(0, 7)} · ${behind} commit${behind === 1 ? '' : 's'} behind`
+/** How a tour stands against the worktree's head: N commits behind, or its commit rewritten (a force-push). */
+export interface TourBehind { count: number; rewritten: boolean }
+
+/** "3 commits behind", "rewritten (force-push)", '' when current. */
+export function behindText(b: TourBehind | undefined): string {
+  if (!b) return ''
+  if (b.rewritten) return 'rewritten (force-push)'
+  return b.count ? `${b.count} commit${b.count === 1 ? '' : 's'} behind` : ''
 }
 
-/** Who may add a tour to the pull request: the signed-in GitHub account is the link's author, and the head branch is
- *  in the clone's repository (a fork's branch is someone else's to push to). Logins compare in any case. */
-export function canShareTour(o: { login?: string; author?: string; sameRepo: boolean }): boolean {
-  return !!o.login && !!o.author && o.login.toLowerCase() === o.author.toLowerCase() && o.sameRepo
+/** "Written for a1b2c3d · 3 commits behind", or "Written for a1b2c3d, which was rewritten (force-push)". */
+export function behindLine(head: string, b: TourBehind): string {
+  const sha = head.slice(0, 7)
+  return b.rewritten ? `Written for ${sha}, which was rewritten (force-push)` : `Written for ${sha} · ${behindText(b)}`
 }
+
+/** The agent a tour was written with, in plain words: "Claude" for any Claude model (its code name means nothing to a
+ *  reader), another agent's name as written, '' when unknown. */
+export function agentOf(model: unknown): string {
+  if (typeof model !== 'string' || !model.trim() || /^placeholder$/i.test(model)) return ''
+  return /^(claude|sonnet|opus|haiku|fable)\b/i.test(model) ? 'Claude' : model.trim()
+}
+
+/** The tour's byline: whose it is, written with what, for which commit, and how it stands.
+ *  Personal: "Written with Claude for a1b2c3d · 3 commits behind". Shared: "Shared by Ann · written with Claude · for
+ *  a1b2c3d · rewritten (force-push)". */
+export function tourByline(o: { source: 'check' | 'shared' | 'personal'; by?: string; model?: unknown; head?: string; behind?: TourBehind }): string {
+  const agent = agentOf(o.model)
+  const sha = o.head ? o.head.slice(0, 7) : ''
+  const stand = behindText(o.behind)
+  if (o.source === 'personal') {
+    const written = `Written${agent ? ` with ${agent}` : ''}${sha ? ` for ${sha}` : ''}`
+    return [written, stand].filter(Boolean).join(' · ')
+  }
+  return [o.by ? `Shared by ${o.by}` : 'Shared on the pull request', agent ? `written with ${agent}` : '', sha ? `for ${sha}` : '', stand]
+    .filter(Boolean).join(' · ')
+}
+
+/** Who may add a tour to the pull request. Its head branch must be in the clone's repository (a fork's branch is
+ *  someone else's to push to). Then: the GitHub account VS Code is signed in with is the link's author (any case); not
+ *  signed in, the person's git identity wrote a commit of the pull request (the push decides the rest). */
+export function canShareTour(o: { login?: string; author?: string; sameRepo: boolean; committedHere?: boolean }): boolean {
+  if (!o.sameRepo) return false
+  if (o.login) return !!o.author && o.login.toLowerCase() === o.author.toLowerCase()
+  return !!o.committedHere
+}
+
+/** How long writing a tour of `hi` steps takes, about ("about 3 min"; measured: 3 steps ~1 min, 10 steps ~2.5 min). */
+export const writeEstimate = (hi: number) => `about ${Math.max(1, Math.ceil(0.5 + hi * 0.2))} min`
 
 /** The tour as it is shared or saved: `pr` set to `ref` (any `pr` it had replaced). */
 export const withPr = (tour: Record<string, unknown>, ref: PrRef): Record<string, unknown> => ({ ...tour, pr: { ...ref } })

@@ -1,6 +1,7 @@
 // Finding the clone a pull request link is about, in order: an open workspace folder whose remote is the repository,
 // then a clone remembered from an earlier link (still there, still with that remote), then the person's answer
 // (askClone.ts). The answer is remembered. No vscode here: the order is unit-tested with fakes.
+import * as path from 'path'
 import { remoteFor, shownUrl, type Remote } from '../core/gitRemote'
 import type { PrLink } from '../core/prLink'
 import type { CloneInfo } from './cloneGit'
@@ -47,10 +48,19 @@ export async function findClone(l: PrLink, src: CloneSources): Promise<Clone | u
   return found
 }
 
-/** Why a folder the person located is not the link's clone (undefined: it is). */
-export function locateRefusal(info: CloneInfo | undefined, l: PrLink): string | undefined {
-  if (!info) return 'That folder is not a git clone.'
+/** Why the folder `dir` the person located is not the link's clone (undefined: it is): "<folder> isn't a clone of
+ *  owner/name." and, when it has remotes, which. */
+export function locateRefusal(dir: string, info: CloneInfo | undefined, l: PrLink): string | undefined {
+  const repo = l.host === 'github.com' ? l.repo : `${l.host}/${l.repo}`
+  if (!info) return `${dir} isn't a git clone.`
   if (remoteFor(info.remotes, l.host, l.repo)) return undefined
   const names = (rs: Remote[]) => rs.map((r) => `${r.name} (${shownUrl(r.url)})`).join(', ')
-  return `That clone has no remote for ${l.repo} on ${l.host}${info.remotes.length ? `: its remotes are ${names(info.remotes)}` : ': it has no remote'}.`
+  return `${dir} isn't a clone of ${repo}.${info.remotes.length ? ` Its remotes: ${names(info.remotes)}.` : ''}`
+}
+
+/** The folder new clones go in: the one most remembered clones are in, else `fallback` (git.defaultCloneDirectory). */
+export function cloneParent(remembered: readonly string[], fallback?: string): string | undefined {
+  const count = new Map<string, number>()
+  for (const d of remembered) { const p = path.dirname(d); count.set(p, (count.get(p) ?? 0) + 1) }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? fallback
 }

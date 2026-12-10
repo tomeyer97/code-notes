@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import { inspectClone } from '../src/prs/cloneGit'
-import { cloneKey, findClone, locateRefusal, type CloneSources } from '../src/prs/clones'
+import { cloneKey, cloneParent, findClone, locateRefusal, type CloneSources } from '../src/prs/clones'
 import type { CloneInfo } from '../src/prs/cloneGit'
 import type { PrLink } from '../src/core/prLink'
 import { prepareWorktree } from '../src/prs/worktree'
@@ -59,11 +59,15 @@ test('nothing known: the person is asked; cancelling opens nothing', async () =>
 })
 
 test('a located folder without the repository as a remote is refused, saying why', () => {
-  assert.equal(locateRefusal(undefined, L), 'That folder is not a git clone.')
-  assert.equal(locateRefusal({ root: '/x', remotes: [] }, L), 'That clone has no remote for octo/hello on github.com: it has no remote.')
-  assert.match(locateRefusal({ root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!, /its remotes are origin \(https:\/\/gitlab\.com\/octo\/hello\)/)
-  assert.ok(!locateRefusal({ root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!.includes('secret'))
-  assert.equal(locateRefusal({ root: '/x', remotes: [HELLO()] }, L), undefined)
+  assert.equal(locateRefusal('/x', undefined, L), "/x isn't a git clone.")
+  assert.equal(locateRefusal('/x', { root: '/x', remotes: [] }, L), "/x isn't a clone of octo/hello.", 'names the folder, says it once')
+  assert.match(locateRefusal('/x', { root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!, /Its remotes: origin \(https:\/\/gitlab\.com\/octo\/hello\)/)
+  assert.ok(!locateRefusal('/x', { root: '/x', remotes: [{ name: 'origin', url: 'https://u:secret@gitlab.com/octo/hello' }] }, L)!.includes('secret'))
+  assert.equal(locateRefusal('/x', { root: '/x', remotes: [HELLO()] }, L), undefined)
+  assert.equal(locateRefusal('/x', { root: '/x', remotes: [] }, { ...L, host: 'git.example.com' }), "/x isn't a clone of git.example.com/octo/hello.", 'another host is named')
+  assert.equal(cloneParent(['/src/a', '/src/b', '/tmp/c']), '/src', 'where most clones are')
+  assert.equal(cloneParent([], '/home/me/code'), '/home/me/code', 'else git.defaultCloneDirectory')
+  assert.equal(cloneParent([]), undefined)
   assert.equal(cloneKey({ host: 'github.com', repo: 'Octo/Hello' }), 'github.com/octo/hello')
 })
 

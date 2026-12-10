@@ -196,6 +196,20 @@ export class StepLocator<L extends Locatable = LoadedJourney> {
     this.ports.moved(lj)
   }
 
+  /**
+   * Step `n`'s code is at `loc` (0-based lines of its file) now, as git's history says (a pull request's new commits
+   * rewrote its lines): it is found there from now on, like lines the reader edited, instead of "can't find these lines".
+   */
+  async followTo(lj: L, n: number, loc: Loc): Promise<void> {
+    await this.oneAtATime(lj, async () => {
+      const lines = await this.ports.lines(lj, fileOf(lj, n))
+      if (!lines || loc.start < 0 || loc.end >= lines.length || loc.end < loc.start) return
+      this.places.setEdited(this.stepKey(lj, n), loc)
+      await this.locateNow(lj, (k) => k === n)
+    })
+    this.ports.moved(lj)
+  }
+
   /** Renamed files (old -> new path) the journey's steps followed: refs to the old path say where it went. */
   renames(lj: L): Map<string, string> {
     const out = new Map<string, string>()

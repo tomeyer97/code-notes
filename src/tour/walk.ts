@@ -147,7 +147,7 @@ export class Walk {
       this.followRemovedStep(lj)
       return
     }
-    if (tour.step !== n) this.say(`$(info) Journey updated: this step is now ${n}/${stepCount(lj)}`, 'change')
+    if (tour.step !== n) this.say(`$(info) ${lj.pr ? 'Tour' : 'Journey'} updated: this step is now ${n}/${stepCount(lj)}`, 'change')
     tour.step = n
     fireAndForget(this.savePos(lj, n), 'walk: savePos')
     const was = tour.shownAt
@@ -179,9 +179,9 @@ export class Walk {
     tour.step = n
     tour.stepId = stepOf(lj, n).id
     // Said on the card, where the eyes are, and the editor goes with it.
-    const text = `The step you were on was removed from the journey. This is the next one (${n}/${total}).`
+    const text = `The step you were on was removed from the ${lj.pr ? 'tour' : 'journey'}. This is the next one (${n}/${total}).`
     tour.cardNotice = { id: tour.stepId, text }
-    this.say(`$(info) The step you were on was removed from the journey: now at ${n}/${total}`, 'change')
+    this.say(`$(info) The step you were on was removed from the ${lj.pr ? 'tour' : 'journey'}: now at ${n}/${total}`, 'change')
     fireAndForget(this.savePos(lj, n), 'walk: savePos')
     // Map, card AND editor on the new step.
     fireAndForget(this.goToStep(lj, n, { focus: false }), 'walk: goToStep')

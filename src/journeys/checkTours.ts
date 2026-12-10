@@ -21,7 +21,9 @@ export const tourKey = (checkFile: vscode.Uri) => `${checkFile.toString()}#tour`
 const tourId = (branch: string) => `check-${branch.replace(/[^\w.-]+/g, '-')}`
 
 /** Two pull request origins are the same (both none counts). */
-const sameOrigin = (a: PrTourOf | undefined, b: PrTourOf | undefined) => JSON.stringify(a) === JSON.stringify(b)
+/** The same tour of the same pull request and head (how it stands against the worktree is not part of it). */
+const sameOrigin = (a: PrTourOf | undefined, b: PrTourOf | undefined) =>
+  JSON.stringify([a?.source, a?.ref]) === JSON.stringify([b?.source, b?.ref])
 
 export class CheckTours {
   /** By tourKey: each tour and the text it was made from (the same text again changes nothing). */

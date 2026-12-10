@@ -19,6 +19,10 @@ export interface PrIntent {
   host: string
   /** The worktree's folder. */
   worktree: string
+  /** The pull request comes from a fork. */
+  fork?: boolean
+  /** One line to show when the window opens (offline, edits kept in a stash). */
+  notice?: string
   /** ISO time. */
   createdAt: string
 }
@@ -35,10 +39,11 @@ export function intentFile(storage: string, worktree: string): string {
 }
 
 /** Leaves the intent for the window that will open `worktree`. */
-export async function writeIntent(storage: string, worktree: string, l: PrLink, head: string, now: Date): Promise<PrIntent> {
+export async function writeIntent(storage: string, worktree: string, l: PrLink, head: string, now: Date, extra: Pick<PrIntent, 'fork' | 'notice'> = {}): Promise<PrIntent> {
   const intent: PrIntent = {
     repo: l.repo, pr: l.pr, head, host: l.host, worktree: path.resolve(worktree), createdAt: now.toISOString(),
     ...(l.branch ? { branch: l.branch } : {}), ...(l.base ? { base: l.base } : {}), ...(l.author ? { author: l.author } : {}),
+    ...(extra.fork ? { fork: true } : {}), ...(extra.notice ? { notice: extra.notice } : {}),
   }
   const file = intentFile(storage, worktree)
   await fs.promises.mkdir(path.dirname(file), { recursive: true })

@@ -23,9 +23,11 @@ export class TourStatusItem {
     }
     // The journey's name is the map tab's title; a one-line tooltip.
     const total = stepCount(lj)
-    items.pos.text = `$(map) ${step}/${total}`
-    items.pos.accessibilityInformation = { label: `${lj.j.title}, step ${step} of ${total}. Opens the map.` }
-    items.pos.tooltip = `${lj.j.title}: open the map`
+    // A pull request's tour that is behind its worktree says so here too: the panel is often closed (narrow windows).
+    const behind = lj.pr?.behind
+    items.pos.text = `$(map) ${step}/${total}${behind ? ' · behind' : ''}`
+    items.pos.accessibilityInformation = { label: `${lj.j.title}, step ${step} of ${total}${behind ? `, the tour is ${behind}` : ''}. Opens the map.` }
+    items.pos.tooltip = `${lj.j.title}${behind ? ` (the tour is ${behind})` : ''}: open the map`
     items.pos.show()
     items.prev.hide()
     items.next.hide()
