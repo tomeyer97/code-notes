@@ -14,3 +14,6 @@ export const expandHome = (p: string) => p.replace(/^~(?=$|[\\/])/, os.homedir()
 /** A pull request in a list: "#2 · Fix README typos" (its title, else its branch, else only its number: a pull request is
  *  told apart by more than its number). */
 export const prRowLabel = (pr: number, name?: string) => `#${pr}${name ? ` · ${name}` : ''}`
+
+/** The same repository: GitHub's names are in any case ("Octo/Shop" is octo/shop). */
+export const sameRepoName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()

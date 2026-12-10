@@ -26,7 +26,6 @@ import { STATE } from '../platform/state'
 import { removePrWorktreesCommand, removeThisWorktree } from './cleanup/removeCommand'
 import { restoreKeptCommand } from './cleanup/restoreKept'
 import { prInfo } from './github'
-import { openPrLink } from './open/openPr'
 import { openPrCommand } from './open/openPrCommand'
 import { isOtherTour, PR_VIEW } from './page/prView'
 import { registerDiffView } from './tour/diffView'
@@ -34,6 +33,7 @@ import type { PrTourPorts } from './tour/tourController'
 import { openFolders } from './window/openFolders'
 import { ReviewStore } from './window/prRecords'
 import { ReviewWindow } from './window/reviewWindow'
+import { WindowBus } from './window/windowRegistry'
 import { addPrToursCommand } from './workflow/addWorkflowCommand'
 
 export type { PrIntent } from './window/intent'
@@ -55,8 +55,10 @@ const hosts = {
 export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTourPorts, 'storage' | 'store' | 'skills' | 'extensionId'>): PrsFeature {
   const storage = context.globalStorageUri.fsPath
   const store = new ReviewStore(storage, prInfo)
+  const bus = new WindowBus(storage)
   const skills = path.join(context.extensionPath, 'skills')
-  const win = new ReviewWindow(store, vscode.env.sessionId, { ...ports, storage, store, skills, extensionId: context.extension.id }, hosts)
+  const tourPorts = { ...ports, storage, store, skills, extensionId: context.extension.id }
+  const win = new ReviewWindow(store, bus, vscode.env.sessionId, tourPorts, hosts)
   // This window's pull request: the one its link opened it for, else the one its worktree is (a reload).
   const folder = openFolders()[0]?.uri.fsPath
   const mine = folder ? win.pullRequestOf(folder) : Promise.resolve(undefined)
@@ -74,7 +76,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
     return win.current
   }
   registerCommands(context, {
-    [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(store),
+    [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(store, bus),
     [Cmd.restoreKeptEdits]: () => restoreKeptCommand(store),
     [Cmd.addPrTours]: () => addPrToursCommand(version),
     [Cmd.showPullRequest]: async (arg?: unknown) => {
@@ -84,13 +86,13 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
       win.view.refresh()
     },
     [Cmd.removeThisPrWorktree]: () => (win.current ? removeThisWorktree(win.current.worktree, store) : undefined),
-    [Cmd.openPullRequest]: () => openPrCommand(prInfo, (query) => openPrLink(query, win.deps)),
+    [Cmd.openPullRequest]: () => openPrCommand(prInfo, (query) => win.openLink(query)),
     [Cmd.writePrTour]: () => here()?.writeOwn(),
     [Cmd.refreshPrTour]: () => here()?.refreshShown(),
     [Cmd.closePrTour]: () => here()?.close(),
   })
   return {
-    openLink: (query) => openPrLink(query, win.deps),
+    openLink: (query) => win.openLink(query),
     showTour: () => win.showWhenReady(mine),
   }
 }
