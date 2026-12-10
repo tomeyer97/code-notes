@@ -1,7 +1,7 @@
 {
   "name": "code-notes",
   "displayName": "Code Journeys",
-  "description": "Understand code you did not write: notes your coding agent answers, journeys through how it works, and an understanding check before you merge.",
+  "description": "Understand code you did not write: a tour of any pull request in VS Code, journeys through how the code works, notes your coding agent answers, and an understanding check before you merge.",
   "version": "0.27.0",
   "publisher": "tomeyer97",
   "license": "MIT",
@@ -1581,6 +1581,7 @@
       ]
     },
     "configuration": {
+      "id": "codeNotes",
       "title": "Code Journeys",
       "properties": {
         "codeNotes.author": {
