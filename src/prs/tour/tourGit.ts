@@ -5,7 +5,7 @@ import { isDoc, own } from '../../../cli/understanding/changeFiles'
 import { parseRemotes, remoteFor } from '../../core/gitRemote'
 import type { ChangedFile } from '../../core/prSize'
 import { parseHunks, type Hunk } from '../../core/prDiffMap'
-import { gitOut, gitTry, NETWORK_GIT } from '../../platform/git'
+import { gitOut, gitTry, hasCommit, NETWORK_GIT } from '../../platform/git'
 
 /** The worktree's HEAD commit. */
 export const headOf = (wt: string) => gitOut(wt, ['rev-parse', 'HEAD'])
@@ -18,8 +18,7 @@ export interface Behind { count: number; rewritten: boolean }
 /** `to` against `from` (Behind); undefined when git can't say (git failed on `to`). */
 export async function commitsBehind(wt: string, from: string, to: string): Promise<Behind | undefined> {
   if (from === to) return { count: 0, rewritten: false }
-  const known = await gitTry(wt, ['cat-file', '-e', `${from}^{commit}`])
-  const ancestor = known.ok && (await gitTry(wt, ['merge-base', '--is-ancestor', from, to])).ok
+  const ancestor = (await hasCommit(wt, from)) && (await gitTry(wt, ['merge-base', '--is-ancestor', from, to])).ok
   if (!ancestor) return { count: 0, rewritten: true }
   const log = await gitOut(wt, ['log', '--format=%x00%H', '--name-only', `${from}..${to}`], true)
   if (log === undefined) return undefined

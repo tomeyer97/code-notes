@@ -10,9 +10,11 @@ import * as os from 'os'
 import { execFileSync } from 'child_process'
 import { failureMessage, PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
-import { depsMissing, localCommits, prepareWorktree, systemFolder, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/open/prepareWorktree'
+import { localCommits, prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/open/prepareWorktree'
+import { depsMissing } from '../src/prs/open/depsCheck'
+import { systemFolder } from '../src/platform/folderCheck'
 import { conflictQuestion, dirtyQuestion, fileList, keepButton, openedNotice } from '../src/prs/open/openTexts'
-import { applyEdits, dropEdits, keptFiles, keptRef, KEPT_REFS, listKept, saveEdits } from '../src/prs/open/keptEdits'
+import { applyEdits, dropEdits, keptBranch, keptFiles, keptRef, KEPT_REFS, listKept, parseStamp, saveEdits, stamp } from '../src/prs/open/keptEdits'
 import './helpers/realGit'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 
@@ -385,4 +387,13 @@ test('no branch in the link (Open Pull Request… without GitHub): unknown is no
     const told = await prepareWorktree(r.clone, 'origin', link(elsewhere, 3, 'patch-1'), { ...deps(undefined, folders), github: { fork: false } })
     assert.equal(told?.fork, false)
   } finally { r.cleanup() }
+})
+
+test('kept names: one stamp, read back as written', () => {
+  const at = new Date('2026-12-10T14:19:22Z')
+  assert.equal(stamp(at), '20261210-141922')
+  assert.equal(parseStamp(stamp(at))?.toISOString(), at.toISOString(), 'round trip')
+  assert.equal(keptRef(3, at), 'refs/code-notes/kept/pr-3-20261210-141922')
+  assert.equal(keptBranch(3, at), 'pr-3-local-20261210-1419', 'the branch: to the minute')
+  assert.equal(parseStamp('20261210-1419'), undefined)
 })

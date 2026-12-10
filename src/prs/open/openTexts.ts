@@ -74,14 +74,16 @@ export function dirtyQuestion(name: string, info: DirtyInfo): { message: string;
   const n = info.files.length
   const commits = info.commits ?? []
   const shas = `${shortSha(info.from)} → ${shortSha(info.to)}`
-  const moved = info.rewritten
-    ? `The pull request was force-pushed (${shas}).`
-    : `The pull request has ${info.newCommits ? plural(info.newCommits, 'new commit') : 'new commits'} (${shas}).`
-  const has = [n ? `${plural(n, 'edited file')}: ${fileList(info.files)}` : '', commits.length ? yourCommits(commits) : ''].filter(Boolean)
-  const keeps = [commits.length && info.branch ? `keeps your ${commits.length === 1 ? 'commit' : 'commits'} on branch ${info.branch}` : '', n ? 'puts your edits back' : '']
+  const newCommits = info.newCommits ? plural(info.newCommits, 'new commit') : 'new commits'
+  const moved = info.rewritten ? `The pull request was force-pushed (${shas}).` : `The pull request has ${newCommits} (${shas}).`
+  const filesPart = n ? `${plural(n, 'edited file')}: ${fileList(info.files)}` : ''
+  const commitsPart = commits.length ? yourCommits(commits) : ''
+  const commitWord = commits.length === 1 ? 'commit' : 'commits'
+  const branchPart = commits.length && info.branch ? `keeps your ${commitWord} on branch ${info.branch}` : ''
+  const editsPart = n ? 'puts your edits back' : ''
   return {
-    message: `${name} has ${has.join(' and ')}.`,
-    detail: `${moved} Update moves the worktree to the new head and ${keeps.filter(Boolean).join(' and ')}.`,
+    message: `${name} has ${[filesPart, commitsPart].filter(Boolean).join(' and ')}.`,
+    detail: `${moved} Update moves the worktree to the new head and ${[branchPart, editsPart].filter(Boolean).join(' and ')}.`,
   }
 }
 

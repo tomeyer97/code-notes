@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { openWindows, repoKeyOf, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/window/windowRegistry'
+import { openWindows, repoKeyOf, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, targetWindow, LINK_TIMINGS, type OpenWindow } from '../src/prs/window/windowRegistry'
 import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/window/prRecords'
 import { intentOf } from '../src/prs/window/intent'
 
@@ -45,7 +45,7 @@ test('windows say they are open; one not heard from for a while, or closed, is n
     await sayOpen(s, win('a', 1, 1000))
     await sayOpen(s, win('b', 2, 5000))
     assert.deepEqual((await openWindows(s, 5000)).map((w) => w.session).sort(), ['a', 'b'])
-    assert.deepEqual((await openWindows(s, 1000 + WINDOW_TTL_MS + 1)).map((w) => w.session), ['b'], 'a went quiet')
+    assert.deepEqual((await openWindows(s, 1000 + LINK_TIMINGS.windowTtlMs + 1)).map((w) => w.session), ['b'], 'a went quiet')
     await sayClosed(s, 'b')
     assert.deepEqual((await openWindows(s, 5000)).map((w) => w.session), ['a'])
   } finally { fs.rmSync(s, { recursive: true, force: true }) }

@@ -44,13 +44,20 @@ export function intentFile(storage: string, worktree: string): string {
 /** What a link, an intent and a worktree's record all say of the pull request. */
 export type PrFields = Pick<PrLink, 'host' | 'repo' | 'pr' | 'branch' | 'base' | 'author'>
 
+/** The pull request's own fields of `p` (a link, an intent or a record), an empty one left out: what an intent and a
+ *  record both keep of it. */
+export function prFieldsOf(p: PrFields): PrFields {
+  const { host, repo, pr, branch, base, author } = p
+  return definedOnly({ host, repo, pr, branch: branch || undefined, base: base || undefined, author: author || undefined })
+}
+
 /** The intent of the pull request `p` (a link, or a worktree's record) for the worktree at `o.worktree`. */
 export function intentOf(p: PrFields, o: { worktree: string; head: string; now: Date } & Pick<PrIntent, 'fork' | 'notice' | 'conflicts'>): PrIntent {
   return definedOnly({
-    repo: p.repo, pr: p.pr, head: o.head, host: p.host, worktree: path.resolve(o.worktree), createdAt: o.now.toISOString(),
-    branch: p.branch || undefined,
-    base: p.base || undefined,
-    author: p.author || undefined,
+    ...prFieldsOf(p),
+    head: o.head,
+    worktree: path.resolve(o.worktree),
+    createdAt: o.now.toISOString(),
     fork: o.fork || undefined,
     notice: o.notice || undefined,
     conflicts: o.conflicts,

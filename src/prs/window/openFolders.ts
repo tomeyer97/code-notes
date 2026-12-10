@@ -13,3 +13,9 @@ export const openFolderAt = (p: string): vscode.WorkspaceFolder | undefined =>
 
 /** `p` is open in this window. */
 export const isOpenHere = (p: string): boolean => !!openFolderAt(p)
+
+/** The folder `p` as this window's kind of URI (a remote window opens a remote folder). */
+export function folderUri(p: string): vscode.Uri {
+  const remote = openFolders().find((f) => f.uri.scheme !== 'file')
+  return remote ? remote.uri.with({ path: p }) : vscode.Uri.file(p)
+}

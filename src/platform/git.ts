@@ -101,3 +101,8 @@ export function gitTry(cwd: string, args: string[], limits: GitLimits = {}): Pro
     resolve({ ok: !err, out: out.trim(), err: errOut.trim() || why, spawnFailed })
   }))
 }
+
+/** The repository at `dir` has commit `sha` (false for none, or anything that is no commit). */
+export async function hasCommit(dir: string, sha: string | undefined): Promise<boolean> {
+  return !!sha && (await gitTry(dir, ['cat-file', '-e', `${sha}^{commit}`])).ok
+}

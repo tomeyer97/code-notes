@@ -6,7 +6,8 @@
 //                            opened again), and deletes the file as its answer.
 // Which window takes a link (targetWindow): the one with that pull request's worktree; else, in "reuse" mode, the
 // repository's review window the person used last (it switches to the new worktree). A window that closes, or doesn't
-// take a link handed to it, is forgotten at once. No vscode here (unit-tested).
+// take a link handed to it, is forgotten at once. The protocol's timings are LINK_TIMINGS; WindowBus is all of it for
+// one storage folder; the sending and the receiving windows' sides are linkRouting.ts'. No vscode here (unit-tested).
 import * as fs from 'fs'
 import * as path from 'path'
 import { readOwnJson, writeJsonFile } from '../../platform/jsonFile'
@@ -14,9 +15,33 @@ import { readOwnJson, writeJsonFile } from '../../platform/jsonFile'
 /** A window open on a pull request's worktree; `at`: when it last said so; `focused`: when it last had the focus. */
 export interface OpenWindow { session: string; worktree: string; repoKey: string; pr: number; at: number; focused?: number }
 
-/** How long a window counts as open after it last said so (it says every HEARTBEAT_MS). */
-export const HEARTBEAT_MS = 20_000
-export const WINDOW_TTL_MS = 3 * HEARTBEAT_MS
+/** Every timing of the hand-off protocol, in one place: a link handed to a window can't time out before that window
+ *  looked for it (handOffWaitMs is three of its requestPollMs). */
+export const LINK_TIMINGS = {
+  /** A review window says it is open this often… */
+  heartbeatMs: 20_000,
+  /** …and counts as open this long after it last said so (gone without saying: closed). */
+  windowTtlMs: 60_000,
+  /** A review window looks for a link handed to it this often. */
+  requestPollMs: 500,
+  /** The sender waits this long for the window to take the link, then acts on it itself (the window is forgotten). */
+  handOffWaitMs: 1500,
+  /** The sender looks whether it was taken this often. */
+  takenPollMs: 100,
+  /** A window that took a link may take this long to make its deleted worktree again (a fetch, a checkout)… */
+  folderBackMs: 60_000,
+  /** …and the sender looks for the folder this often. */
+  folderPollMs: 250,
+} as const
+
+/** True once `done()` is, checked every `step` ms; false when it still isn't after `ms`. */
+export async function waitUntil(done: () => boolean, ms: number, step: number): Promise<boolean> {
+  for (let waited = 0; ; waited += step) {
+    if (done()) return true
+    if (waited >= ms) return false
+    await new Promise((r) => setTimeout(r, step))
+  }
+}
 
 /** The folder of one kind of file about review windows (prRecords.ts keeps its records beside them). */
 export const reviewDir = (storage: string, kind: 'windows' | 'requests' | 'records') => path.join(storage, 'pr-review', kind)
@@ -24,7 +49,7 @@ const safe = (session: string) => session.replace(/[^A-Za-z0-9-]/g, '_')
 
 // ---------- windows ----------
 
-/** This window is open on `w.worktree` (said again every HEARTBEAT_MS). */
+/** This window is open on `w.worktree` (said again every heartbeatMs). */
 export const sayOpen = (storage: string, w: OpenWindow) => writeJsonFile(path.join(reviewDir(storage, 'windows'), `${safe(w.session)}.json`), w)
 
 /** This window is closing (or no longer on a worktree). */
@@ -36,12 +61,12 @@ export function sayClosedNow(storage: string, session: string): void {
   try { fs.rmSync(path.join(reviewDir(storage, 'windows'), `${safe(session)}.json`), { force: true }) } catch { /* gone */ }
 }
 
-/** The windows open now (said so within WINDOW_TTL_MS). */
+/** The windows open now (said so within windowTtlMs). */
 export async function openWindows(storage: string, now: number): Promise<OpenWindow[]> {
   let names: string[]
   try { names = await fs.promises.readdir(reviewDir(storage, 'windows')) } catch { return [] }
   const all = await Promise.all(names.filter((n) => n.endsWith('.json')).map((n) => readOwnJson<OpenWindow>(path.join(reviewDir(storage, 'windows'), n))))
-  return all.filter((w): w is OpenWindow => !!w && now - w.at <= WINDOW_TTL_MS)
+  return all.filter((w): w is OpenWindow => !!w && now - w.at <= LINK_TIMINGS.windowTtlMs)
 }
 
 /** One review window per repository, or a window per pull request (the setting codeNotes.pullRequests.window). */
@@ -79,16 +104,26 @@ export async function takeRequest(storage: string, session: string): Promise<Lin
 }
 
 /** Waits until the window took the request (true), or `ms` passed (false: the request is withdrawn). */
-export async function taken(storage: string, session: string, ms: number, poll = 100): Promise<boolean> {
+export async function taken(storage: string, session: string, ms: number, poll: number = LINK_TIMINGS.takenPollMs): Promise<boolean> {
   const file = requestFile(storage, session)
-  for (let waited = 0; waited < ms; waited += poll) {
-    if (!fs.existsSync(file)) return true
-    await new Promise((r) => setTimeout(r, poll))
-  }
-  if (!fs.existsSync(file)) return true
+  if (await waitUntil(() => !fs.existsSync(file), ms, poll)) return true
   await fs.promises.rm(file, { force: true })
   return false
 }
 
 /** The repository key of a record or a link: host/owner/name, in any case. */
 export const repoKeyOf = (r: { host: string; repo: string }) => `${r.host}/${r.repo}`.toLowerCase()
+
+/** The review windows and their handed links, for one storage folder. */
+export class WindowBus {
+  constructor(readonly storage: string) {}
+
+  sayOpen(w: OpenWindow): Promise<void> { return sayOpen(this.storage, w) }
+  sayClosed(session: string): Promise<void> { return sayClosed(this.storage, session) }
+  sayClosedNow(session: string): void { sayClosedNow(this.storage, session) }
+  openWindows(now = Date.now()): Promise<OpenWindow[]> { return openWindows(this.storage, now) }
+  sendRequest(session: string, query: string, now = Date.now()): Promise<void> { return sendRequest(this.storage, session, query, now) }
+  takeRequest(session: string): Promise<LinkRequest | undefined> { return takeRequest(this.storage, session) }
+  /** The window `session` took the link handed to it within handOffWaitMs (else it is withdrawn). */
+  taken(session: string): Promise<boolean> { return taken(this.storage, session, LINK_TIMINGS.handOffWaitMs) }
+}
