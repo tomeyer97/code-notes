@@ -6,7 +6,7 @@
 
 - **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
-  (`<clone>.worktrees/pr-<n>`) and opens that in a new window. Your own checkout is never touched. **Code Notes:
+  (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Notes:
   Remove Pull Request Worktrees** cleans them up.
 - **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment and a "PR tour"
   check run (merge box, Checks tab) on every pull request: a **Tour this PR in VS Code** badge that opens it from that
@@ -26,6 +26,19 @@
   tour of this PR · about 3 min** or **Copy the prompt** for any agent; nothing is written until you ask. The author
   can **Add this tour to the pull request** (one commit on its branch), and the understanding check then uses that
   tour instead of writing a second one.
+- **PR tours in VS Code, reviewed.** One review window per repository switches to the pull request clicked (setting
+  `codeNotes.pullRequests.window`: `new` for a window each); a link goes to the window that has its pull request.
+  Worktrees are named `<repo>-pr-<n>` (`codeNotes.pullRequests.worktreeFolder` moves them); a fork's goes outside your
+  trusted folders. A repeat click just opens it; edits are kept across an update (Update, Keep My Edits), discarded
+  ones stay in the stash list; offline, the worktree on disk opens. The pull request's page shows its title and state,
+  each changed file opens its diff, and a tour is offered only when one is worth it (not for small or docs-only
+  changes, nor merged or closed pull requests). A tour marks the changed lines and tags each step changed or context;
+  its line says whose it is, for which commit and how far behind (or rewritten by a force-push), with Refresh for any
+  tour (it lists new changes no step covers), Write my own, and the other tour. Personal tours live outside the
+  worktree, and nothing is written into it on open. A **Pull Request** sidebar section and **Code Notes: Show Pull
+  Request** bring it back. Adding a tour to the pull request asks first, marks shared tours generated in
+  `.gitattributes`, and commits in your own clone when it has the branch. Cleanup shows titles, states and ages, and
+  Cancel removes nothing. A link to another host than github.com is asked about once.
 
 ## 0.27.0
 

@@ -19,6 +19,17 @@ export function makeHeader(ctx) {
     return b
   }
 
+  /** In a pull request's window, over a journey a tour step led to: back to the tour, in place of "‹ Journeys". */
+  function prBackButton(label) {
+    const b = el('button', 'link homeb prback', label)
+    b.title = 'Back to the pull request\'s tour'
+    b.onclick = () => post({ type: 'prTour', action: 'back' })
+    return b
+  }
+
+  /** What the reader is walking: a pull request's "tour", else a "journey" of the repository. */
+  const noun = () => (state.walk.tour.prTour ? 'tour' : 'journey')
+
   /** The heading, its whole text on hover when `tip`. */
   function title(text, tip) {
     const q = tutorialTarget(el('h1', 'q', text), 'title')
@@ -44,7 +55,7 @@ export function makeHeader(ctx) {
     const j = /** @type {import('./state.js').Journey} */ (state.walk.journey)
     const h = el('header')
     const top = el('div', 'top')
-    h.append(homeButton(false))
+    h.append(state.walk.tour.prBack ? prBackButton(state.walk.tour.prBack) : homeButton(false))
     top.append(title(j.title || j.question, false), stepControls())
     h.append(top)
     if (j.title && j.question && j.question.toLowerCase() !== j.title.toLowerCase()) {
@@ -78,7 +89,7 @@ export function makeHeader(ctx) {
     if (prov.changed) {
       const steps = `${prov.changed} step${prov.changed === 1 ? '' : 's'}`
       const c = el('span', 'changed', `${prov.text ? ' · ' : ''}⚠ ${steps} out of date`)
-      c.title = 'The code changed after this journey was written'
+      c.title = `The code changed after this ${noun()} was written`
       p.append(c)
     }
     return p
@@ -111,7 +122,7 @@ export function makeHeader(ctx) {
     if (!journey || !journey.steps.length || deleted || !cur || cur === journey.steps.length) return t
     // It says what it closes.
     const end = el('button', 'tbtn end', 'End')
-    end.title = 'Stop walking this journey'
+    end.title = `Stop walking this ${noun()}`
     end.onclick = () => { state.listen.session = ''; post({ type: 'end' }) }
     t.append(end)
     return t

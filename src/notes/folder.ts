@@ -9,6 +9,7 @@ import { log, stored } from '../platform/host'
 import { notesChanged } from './model'
 import { me } from './identity'
 import { DEFAULT_FOLDER, folderName, readFolderSetting, writeGitignore, writeReadme } from './notesFolder'
+import { isPrWorktreeFolder } from '../platform/prWorktreeFolder'
 import { plural } from '../core/text'
 import { wfs } from '../platform/workspaceFs'
 import { exists } from '../platform/exists'
@@ -99,7 +100,9 @@ async function moveNotesFolder(f: vscode.WorkspaceFolder, files: string[], from:
 
 /** Each workspace folder with notes gets its notes folder's README (for agents) written again. */
 export async function rewriteReadmes(): Promise<void> {
-  for (const f of vscode.workspace.workspaceFolders ?? []) if (visibleNotes().some((n) => n.folder === f)) await writeReadme(f, me())
+  for (const f of vscode.workspace.workspaceFolders ?? []) {
+    if (visibleNotes().some((n) => n.folder === f) && !isPrWorktreeFolder(f.uri.fsPath)) await writeReadme(f, me())
+  }
 }
 
 /** How long the git hint stays. */

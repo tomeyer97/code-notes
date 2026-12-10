@@ -89,6 +89,11 @@
           "when": "!codeNotes.checkOnBase"
         },
         {
+          "id": "codeNotes.pullRequest",
+          "name": "Pull Request",
+          "when": "codeNotes.prWindow"
+        },
+        {
           "id": "codeNotes.journeys",
           "name": "Journeys"
         },
@@ -565,6 +570,16 @@
       {
         "command": "codeNotes.addPrTours",
         "title": "Add PR Tours to This Repo",
+        "category": "Code Notes"
+      },
+      {
+        "command": "codeNotes.showPullRequest",
+        "title": "Show Pull Request",
+        "category": "Code Notes"
+      },
+      {
+        "command": "codeNotes.removeThisPrWorktree",
+        "title": "Remove This Pull Request Worktree",
         "category": "Code Notes"
       },
       {
@@ -1515,6 +1530,14 @@
           "when": "workspaceFolderCount > 0"
         },
         {
+          "command": "codeNotes.showPullRequest",
+          "when": "codeNotes.prWindow"
+        },
+        {
+          "command": "codeNotes.removeThisPrWorktree",
+          "when": "codeNotes.prWindow"
+        },
+        {
           "command": "codeNotes.playPodcast",
           "when": "codeNotes.hasJourneys"
         },
@@ -1640,6 +1663,18 @@
           "default": 0.8,
           "minimum": 0,
           "description": "Listening: after the code scrolled or switched files, the audio waits this many seconds with the new highlight lit, so you can find it. 0: no wait."
+        },
+        "codeNotes.pullRequests.window": {
+          "type": "string",
+          "enum": ["reuse", "new"],
+          "enumDescriptions": ["One review window per repository: a pull request link switches it to that pull request.", "A new window for each pull request."],
+          "default": "reuse",
+          "description": "Where a pull request link (Tour this PR in VS Code) opens the pull request."
+        },
+        "codeNotes.pullRequests.worktreeFolder": {
+          "type": "string",
+          "default": "",
+          "description": "Folder for pull request worktrees (an absolute path or ~/…). Empty: beside the clone, in <clone>.worktrees. Pull requests from forks always go to the extension's own storage, outside your trusted folders."
         },
         "codeNotes.journeys.folder": {
           "type": "string",

@@ -1,14 +1,18 @@
-// A pull request's tour in the journey panel: the bar over a personal tour of an older head (Refresh) and Add this tour
-// to the pull request. What they say and do is the pull requests feature's (src/prs/), registered here when it starts.
+// A pull request's tour in the journey panel: its line under the header (whose, for which commit, how it stands;
+// Refresh, Write my own, the other tour) and Add this tour to the pull request; in a pull request's window, "‹ the
+// tour" over another journey. What they say and do is the pull requests feature's (src/prs/), registered here when it
+// starts.
 
-import type { PrTourInfo } from '../../../protocol/map'
+import type { PrTourAction, PrTourInfo } from '../../../protocol/map'
 import type { LoadedJourney } from '../../steps'
 import type { PanelFeature } from '../controller'
 
 /** What the pull requests feature gives the panel about one of its tours. */
 export interface PrTourPanel {
   info(lj: LoadedJourney): PrTourInfo['prTour']
-  act(lj: LoadedJourney, action: 'refresh' | 'share'): void
+  /** Over another journey in a pull request's window: the way back to the tour's label ("‹ PR #4 tour"). */
+  back(lj: LoadedJourney): string | undefined
+  act(lj: LoadedJourney, action: PrTourAction): void
 }
 
 let host: PrTourPanel | undefined
@@ -23,6 +27,10 @@ export function prTourFeature(): PanelFeature {
   return {
     name: 'the pull request\'s tour',
     handlers: { prTour: (lj, m) => host?.act(lj, m.action) },
-    slice: (lj): PrTourInfo => (lj.pr && host ? { prTour: host.info(lj) } : {}),
+    slice: (lj): PrTourInfo => {
+      if (!host) return {}
+      const back = lj.pr ? undefined : host.back(lj)
+      return { ...(lj.pr ? { prTour: host.info(lj) } : {}), ...(back ? { prBack: back } : {}) }
+    },
   }
 }

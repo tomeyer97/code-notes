@@ -23,3 +23,14 @@ export function codeRoomMove(i: CodeRoomInput): CodeRoomMove {
   if (i.readerChose || i.codePx + SLACK_PX >= i.needPx) return 'keep'
   return i.share > 0 ? { share: i.share } : 'cardOnly'
 }
+
+/** More than this between two sums of the groups' widths is a resize of the editor area, not rounding. */
+const AREA_SLACK_PX = 8
+
+/** The editor area changed width (the window was resized, a side bar opened), not just the split between the groups
+ *  (a drag of the sash keeps the sum): then the 80 columns rule runs again. */
+export function areaResized(before: readonly number[] | undefined, now: readonly number[]): boolean {
+  if (!before) return false
+  const sum = (xs: readonly number[]) => xs.reduce((a, w) => a + w, 0)
+  return Math.abs(sum(before) - sum(now)) > AREA_SLACK_PX
+}

@@ -1,8 +1,8 @@
 // A change's files as a short list for the reader: grouped by their top folder, a few names, then "… N more". No
 // vscode here (unit-tested).
 
-/** One top folder ('' for files at the root) and the names of its files shown. */
-export interface FileGroup { folder: string; names: string[] }
+/** One top folder ('' for files at the root), the names of its files shown, and each one's whole path (to open it). */
+export interface FileGroup { folder: string; names: string[]; paths: string[] }
 
 /** The groups to show and how many files are left out. */
 export interface ChangedFiles { groups: FileGroup[]; more: number; total: number }
@@ -26,7 +26,8 @@ export function groupChangedFiles(paths: readonly string[], max = MAX_NAMES): Ch
   let left = max
   for (const [folder, names] of ordered) {
     if (left <= 0) break
-    groups.push({ folder, names: names.slice(0, left) })
+    const shown = names.slice(0, left)
+    groups.push({ folder, names: shown, paths: shown.map((n) => (folder ? `${folder}/${n}` : n)) })
     left -= Math.min(left, names.length)
   }
   const total = [...byFolder.values()].reduce((n, xs) => n + xs.length, 0)

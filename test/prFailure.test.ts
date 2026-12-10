@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { brokenLinkMessage, failureMessage, failureOfGit, type PrFailureKind } from '../src/core/prFailure'
+import { brokenLinkMessage, failureMessage, failureOfGit, prLabel, type PrFailureKind } from '../src/core/prFailure'
 
 const L = { pr: 42, repo: 'octo/hello', host: 'github.com' }
 
@@ -36,4 +36,11 @@ test('each failure is one message: what failed and what to do, no git output', (
 
 test('a broken link names the parameter', () => {
   assert.equal(brokenLinkMessage({ param: 'pr', reason: 'invalid' }), 'This pull request link can\'t be opened: its "pr" is invalid. Copy the link again from the pull request.')
+})
+
+test('a host other than github.com is named wherever the pull request is (a look-alike repository on a stranger\'s server)', () => {
+  assert.equal(prLabel(L), `#${L.pr} of ${L.repo}`)
+  const other = { ...L, host: 'example.com' }
+  assert.equal(prLabel(other), `#${L.pr} of example.com/${L.repo}`)
+  assert.ok(failureMessage('network', other).startsWith(`Couldn't open pull request #${L.pr} of example.com/${L.repo}`))
 })

@@ -17,7 +17,8 @@ export function panelLayout(): PanelLayout {
   if (made?.panel !== panel) {
     const layout = new PanelLayout({
       viewColumn: () => panel.viewColumn,
-      isOpen: () => !!panel.journey,
+      // The pull request's page counts as open: a tour opening from it closes it when there is no room (no stale page).
+      isOpen: () => !!panel.journey || panel.offering,
       close: () => panel.close(),
       codeColumn: () => walk().codeColumn(),
       episodeOn: () => walk().episodeOn(),

@@ -25,13 +25,14 @@ export const diffRange = (c: PrChange) => `git diff ${c.from}...${c.ref.head}`
 function rules(c: PrChange): string {
   const [lo, hi] = c.steps
   const what = c.kind === 'docs'
-    ? 'on the EXISTING code the edited text describes, never on the text itself'
+    ? 'on the edited text and on the EXISTING code it describes (does the text still say what the code does?)'
     : c.kind === 'removal'
-      ? 'on code that is still there: where the removed code used to be called (or that nothing calls it), and why removing it is safe'
+      ? 'on where the code was removed and on code that is still there: where the removed code used to be called (or that nothing calls it), and why removing it is safe'
       : 'through the changed code AND the unchanged code it depends on (the caller, the table, the retry loop), in the order a request or the data flows'
   return [
     `- ${lo}-${hi} steps ${what}. No step that only says something stayed the same.`,
-    '- Its title names the change ("Dropping refundReport"), not the area; its question is the one a reviewer would ask.',
+    '- Every changed file is in a step, and every changed hunk is on (or inside) a step\'s lines: the tour never skips part of the change. Group nearby hunks into one step.',
+    '- Its title names what the change does, not the area; its question is the one a reviewer would ask.',
     '- Each step title is one fact on the exact lines; 1-3 links per step; no values, no animations.',
     `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has ${lo}-${hi}).`,
   ].join('\n')
@@ -44,10 +45,11 @@ const changeLine = (c: PrChange) =>
 /** The `pr` field the tour file carries, as JSON. */
 const prField = (ref: PrRef) => JSON.stringify({ pr: ref }).slice(1, -1)
 
-/** For any agent: write the tour with the code-journey skill and save it at `output` (an absolute path). */
-export function copyPrompt(c: PrChange & { output: string }): string {
+/** For any agent: write the tour with the code-journey skill at `skill` (an absolute folder: the agent may not have it
+ *  installed, so it is named by its path) and save it at `output` (an absolute path). */
+export function copyPrompt(c: PrChange & { output: string; skill: string }): string {
   return [
-    `Use the ${SKILL} skill to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
+    `Read ${c.skill}/SKILL.md and follow it (the ${SKILL} skill; its script is ${c.skill}/scripts/journey.py) to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
     changeLine(c),
     rules(c),
     `Save the journey file as ${c.output}, with one more top-level field:\n${prField(c.ref)}`,

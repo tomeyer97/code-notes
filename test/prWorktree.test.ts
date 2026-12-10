@@ -1,3 +1,6 @@
+// The pull request's worktree (src/prs/worktree.ts) against temporary repositories: made beside the clone (named
+// <repo>-pr-<n>) or, for a fork, in its own folder; updated without a question when it has no edits or is at the head
+// already; with edits, the person's answer (update keeping them, as is, discard into a stash); offline, opened as it is.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
@@ -5,25 +8,26 @@ import * as path from 'path'
 import { execFileSync } from 'child_process'
 import { PrFailure } from '../src/core/prFailure'
 import type { PrLink } from '../src/core/prLink'
-import { prepareWorktree, worktreePath, type DirtyAnswer } from '../src/prs/worktree'
+import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
+import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 
-const link = (head: string, pr = 1): PrLink => ({ repo: 'octo/hello', pr, head, host: 'github.com' })
+const link = (head: string, pr = 1, branch?: string): PrLink => ({ repo: 'octo/hello', pr, head, host: 'github.com', ...(branch ? { branch } : {}) })
+const at = (r: PrRepos, pr = 1) => worktreePath(worktreesFolder(r.clone), { repo: 'octo/hello', pr })
 
 /** Deps that answer the dirty question with `answer` and record what was asked and logged. */
-function deps(answer?: DirtyAnswer) {
-  const asked: string[] = [], logged: string[] = []
-  return { asked, logged, askDirty: async () => { asked.push('dirty'); return answer }, log: (s: string) => { logged.push(s) } }
+function deps(answer?: DirtyAnswer, folders?: { same: string; fork: string }) {
+  const asked: DirtyInfo[] = [], logged: string[] = []
+  return { asked, logged, askDirty: async (i: DirtyInfo) => { asked.push(i); return answer }, log: (s: string) => { logged.push(s) }, ...(folders ? { folders } : {}) }
 }
 
 /** The person's own clone as it must stay: branch, HEAD, status (index and working tree). */
 const ownState = (r: PrRepos) => ({ branch: r.inClone('branch', '--show-current'), head: r.inClone('rev-parse', 'HEAD'), status: r.inClone('status', '--porcelain') })
 const wtGit = (wt: string, ...args: string[]) => execFileSync('git', args, { cwd: wt, encoding: 'utf8' }).trim()
 
-test('fresh: the pull request is fetched and checked out, detached, in <clone>.worktrees/pr-<n>; the own clone untouched', async () => {
+test('fresh: fetched and checked out, detached, in <clone>.worktrees/<repo>-pr-<n>; the own clone untouched', async () => {
   const r = prRepos()
   try {
-    // The person is mid-work in their clone: a local edit and a staged file.
     r.inClone('checkout', '-q', '-b', 'mine')
     fs.writeFileSync(path.join(r.clone, 'a.js'), 'edited\n')
     fs.writeFileSync(path.join(r.clone, 'new.js'), 'staged\n')
@@ -32,54 +36,111 @@ test('fresh: the pull request is fetched and checked out, detached, in <clone>.w
     const sha = r.pushPr(1, { 'feature.js': 'pr one\n' })
     const d = deps()
     const wt = await prepareWorktree(r.clone, 'origin', link(sha), d)
-    assert.deepEqual(wt, { path: worktreePath(r.clone, 1), head: sha, state: 'created' })
-    assert.equal(wt!.path, `${r.clone}.worktrees${path.sep}pr-1`)
+    assert.deepEqual(wt, { path: at(r), head: sha, state: 'created', fork: false })
+    assert.equal(path.basename(wt!.path), 'hello-pr-1', 'the repository and the pull request: windows can be told apart')
     assert.equal(wtGit(wt!.path, 'rev-parse', 'HEAD'), sha)
     assert.equal(wtGit(wt!.path, 'branch', '--show-current'), '', 'detached')
-    assert.equal(fs.readFileSync(path.join(wt!.path, 'feature.js'), 'utf8'), 'pr one\n')
     assert.deepEqual(ownState(r), before, 'same branch, HEAD and git status')
     assert.deepEqual(d.asked, [])
   } finally { r.cleanup() }
 })
 
-test('update: an existing worktree is fetched again and moved to the new head; a newer head than the link\'s is used and logged', async () => {
+test('a fork\'s pull request (its branch is not in this repository) goes to the forks\' folder; the clone\'s own to the usual one', async () => {
+  const r = prRepos()
+  const forks = path.join(r.root, 'forks')
+  try {
+    const folders = { same: worktreesFolder(r.clone), fork: forks }
+    const fromFork = r.pushPr(1, { 'f.js': 'fork\n' })
+    const wt = await prepareWorktree(r.clone, 'origin', link(fromFork, 1, 'patch-1'), deps(undefined, folders))
+    assert.deepEqual([wt?.fork, path.dirname(wt!.path)], [true, forks])
+    // A branch of this repository at the pull request's head: not a fork.
+    r.upstream.git('checkout', '-q', '-b', 'feat/x')
+    r.upstream.commit('x', { 'x.js': 'x\n' })
+    const head = r.upstream.git('rev-parse', 'HEAD')
+    r.upstream.git('update-ref', 'refs/pull/2/head', head)
+    r.upstream.git('checkout', '-q', 'main')
+    const own = await prepareWorktree(r.clone, 'origin', link(head, 2, 'feat/x'), deps(undefined, folders))
+    assert.deepEqual([own?.fork, path.dirname(own!.path)], [false, worktreesFolder(r.clone)])
+    // Opened again: found where it is, still a fork.
+    assert.equal((await prepareWorktree(r.clone, 'origin', link(fromFork, 1, 'patch-1'), deps(undefined, folders)))?.fork, true)
+  } finally { r.cleanup() }
+})
+
+test('update: moved to the new head without a question when clean; at the head already, opened as it is (no question, even with edits)', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(1, { 'feature.js': 'v1\n' })
     await prepareWorktree(r.clone, 'origin', link(first), deps())
-    const before = ownState(r)
     const second = r.pushPr(1, { 'feature.js': 'v2\n' })
     const d = deps()
-    const wt = await prepareWorktree(r.clone, 'origin', link(first), d) // the link still names the first commit
-    assert.deepEqual(wt, { path: worktreePath(r.clone, 1), head: second, state: 'moved' })
-    assert.equal(fs.readFileSync(path.join(wt!.path, 'feature.js'), 'utf8'), 'v2\n')
-    assert.ok(d.logged.some((l) => l.includes(first.slice(0, 12)) && l.includes(second.slice(0, 12))), 'the newer head is logged')
-    assert.deepEqual(ownState(r), before)
+    const wt = await prepareWorktree(r.clone, 'origin', link(first), d)
+    assert.deepEqual(wt, { path: at(r), head: second, state: 'moved', fork: false })
+    assert.ok(d.logged.some((l) => l.includes(second.slice(0, 12))), 'the newer head is logged')
+    fs.writeFileSync(path.join(wt!.path, 'scratch.txt'), 'mine\n')
+    const again = deps('discard')
+    assert.equal((await prepareWorktree(r.clone, 'origin', link(second), again))?.state, 'current')
+    assert.deepEqual(again.asked, [], 'nothing to decide')
+    assert.ok(fs.existsSync(path.join(wt!.path, 'scratch.txt')))
   } finally { r.cleanup() }
 })
 
-test('a worktree with edits: the person is asked; never discarded without that answer', async () => {
+test('edits and new commits: the question names the files and the commits; cancel, as is, update keeping them, discard into a stash', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(1, { 'feature.js': 'v1\n', 'other.js': 'o\n' })
+    const wt = (await prepareWorktree(r.clone, 'origin', link(first), deps()))!.path
+    const second = r.pushPr(1, { 'feature.js': 'v2\n' })
+    fs.writeFileSync(path.join(wt, 'other.js'), 'my edit\n')
+    fs.writeFileSync(path.join(wt, 'scratch.txt'), 'mine\n')
+
+    const cancelled = deps(undefined)
+    assert.equal(await prepareWorktree(r.clone, 'origin', link(second), cancelled), undefined)
+    assert.deepEqual(cancelled.asked, [{ files: ['other.js', 'scratch.txt'], newCommits: 1, rewritten: false }])
+
+    assert.deepEqual(await prepareWorktree(r.clone, 'origin', link(second), deps('asIs')), { path: wt, head: first, state: 'asIs', fork: false })
+
+    const kept = await prepareWorktree(r.clone, 'origin', link(second), deps('keep'))
+    assert.deepEqual(kept, { path: wt, head: second, state: 'moved', fork: false })
+    assert.equal(fs.readFileSync(path.join(wt, 'feature.js'), 'utf8'), 'v2\n', 'at the new head')
+    assert.equal(fs.readFileSync(path.join(wt, 'other.js'), 'utf8'), 'my edit\n', 'the edits back')
+    assert.ok(fs.existsSync(path.join(wt, 'scratch.txt')))
+    assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'nothing left in the stash list')
+
+    const third = r.pushPr(1, { 'feature.js': 'v3\n' })
+    const discarded = await prepareWorktree(r.clone, 'origin', link(third), deps('discard'))
+    assert.deepEqual(discarded?.stash, { name: 'code-notes: pull request #1 edits (discarded)', conflict: false })
+    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'clean at the new head')
+    assert.match(wtGit(wt, 'reflog', 'show', '--format=%gs', 'refs/stash'), /code-notes: pull request #1 edits \(discarded\)/, 'kept as a stash: nothing lost')
+  } finally { r.cleanup() }
+})
+
+test('update keeping edits that conflict with the new commits: the stash stays, and says so', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(1, { 'feature.js': 'v1\n' })
     const wt = (await prepareWorktree(r.clone, 'origin', link(first), deps()))!.path
     const second = r.pushPr(1, { 'feature.js': 'v2\n' })
-    fs.writeFileSync(path.join(wt, 'a.js'), 'my edit\n')
-    fs.writeFileSync(path.join(wt, 'scratch.txt'), 'mine\n')
+    fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
+    const kept = await prepareWorktree(r.clone, 'origin', link(second), deps('keep'))
+    assert.equal(kept?.stash?.conflict, true)
+    assert.match(wtGit(wt, 'reflog', 'show', '--format=%gs', 'refs/stash'), /code-notes: pull request #1 edits/)
+    assert.match(openedNotice(kept!)!, /conflict with the new commits: they are kept in the stash/)
+  } finally { r.cleanup() }
+})
 
-    const cancelled = deps(undefined)
-    assert.equal(await prepareWorktree(r.clone, 'origin', link(second), cancelled), undefined, 'closed the question: nothing opens')
-    assert.deepEqual(cancelled.asked, ['dirty'])
-    assert.equal(fs.readFileSync(path.join(wt, 'a.js'), 'utf8'), 'my edit\n')
-
-    const asIs = await prepareWorktree(r.clone, 'origin', link(second), deps('asIs'))
-    assert.deepEqual(asIs, { path: wt, head: first, state: 'asIs' })
-    assert.equal(fs.readFileSync(path.join(wt, 'a.js'), 'utf8'), 'my edit\n', 'as is: the edits stay')
-
-    const discarded = await prepareWorktree(r.clone, 'origin', link(second), deps('discard'))
-    assert.deepEqual(discarded, { path: wt, head: second, state: 'moved' })
-    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'discarded: clean at the new head')
-    assert.ok(!fs.existsSync(path.join(wt, 'scratch.txt')))
+test('offline: the worktree at the link\'s head opens as it is; behind it, opens with a note; none and no commit: the failure', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(1, { 'feature.js': 'v1\n' })
+    await prepareWorktree(r.clone, 'origin', link(first), deps())
+    const second = r.pushPr(1, { 'feature.js': 'v2\n' })
+    r.inClone('remote', 'set-url', 'origin', 'http://127.0.0.1:9/hello.git')
+    const same = await prepareWorktree(r.clone, 'origin', link(first), deps())
+    assert.deepEqual([same?.state, same?.offline], ['current', undefined], 'at the link\'s head: nothing missed')
+    const behind = await prepareWorktree(r.clone, 'origin', link(second), deps())
+    assert.deepEqual([behind?.state, behind?.offline, behind?.head], ['asIs', true, first])
+    assert.equal(openedNotice(behind!), `Offline: showing ${first.slice(0, 7)}; the pull request may have moved on.`)
+    await assert.rejects(prepareWorktree(r.clone, 'origin', link('e'.repeat(40), 5), deps()), (e) => e instanceof PrFailure && e.kind === 'network')
   } finally { r.cleanup() }
 })
 
@@ -89,10 +150,10 @@ test('no such pull request, a folder that is not its worktree: failures with the
     await assert.rejects(prepareWorktree(r.clone, 'origin', link('a'.repeat(40), 9), deps()), (e) => e instanceof PrFailure && e.kind === 'prNotFound')
     await assert.rejects(prepareWorktree(r.clone, 'nope', link('a'.repeat(40), 9), deps()), (e) => e instanceof PrFailure && e.kind === 'notGitHub')
     const sha = r.pushPr(2, { 'b.js': 'x\n' })
-    fs.mkdirSync(worktreePath(r.clone, 2), { recursive: true })
-    fs.writeFileSync(path.join(worktreePath(r.clone, 2), 'keep.txt'), 'not ours\n')
+    fs.mkdirSync(at(r, 2), { recursive: true })
+    fs.writeFileSync(path.join(at(r, 2), 'keep.txt'), 'not ours\n')
     await assert.rejects(prepareWorktree(r.clone, 'origin', link(sha, 2), deps()), (e) => e instanceof PrFailure && e.kind === 'worktreeFolderTaken')
-    assert.ok(fs.existsSync(path.join(worktreePath(r.clone, 2), 'keep.txt')), 'left alone')
+    assert.ok(fs.existsSync(path.join(at(r, 2), 'keep.txt')), 'left alone')
   } finally { r.cleanup() }
 })
 
@@ -104,4 +165,14 @@ test('a worktree whose folder was deleted is made again', async () => {
     fs.rmSync(wt, { recursive: true, force: true })
     assert.equal((await prepareWorktree(r.clone, 'origin', link(sha), deps()))?.state, 'created')
   } finally { r.cleanup() }
+})
+
+test('the question\'s words: the files (3 named), the new commits or the force-push', () => {
+  assert.equal(fileList(['src/a.js']), 'a.js')
+  assert.equal(fileList(['a', 'b']), 'a and b')
+  assert.equal(fileList(['a', 'b', 'c', 'd', 'e']), 'a, b, c and 2 more')
+  const q = dirtyQuestion('hello-pr-1', { files: ['test/refunds.test.js'], newCommits: 2, rewritten: false })
+  assert.equal(q.message, 'hello-pr-1 has 1 edited file: refunds.test.js.')
+  assert.match(q.detail, /^The pull request has 2 new commits\. Update moves to them and puts your edits back; Discard keeps your edits in a stash\.$/)
+  assert.match(dirtyQuestion('x', { files: ['a', 'b'], rewritten: true }).detail, /^The pull request was rewritten \(force-push\)\./)
 })

@@ -3,6 +3,9 @@
 import type { LoadedJourney } from '../journeys/steps'
 import type { Note } from '../notes/store'
 
+/** The hint under a step's question box: when Enter starts Claude (a run that takes time and costs), it says so. */
+export const askHint = (claudeAnswers: boolean) => (claudeAnswers ? 'Enter asks Claude (about 30 s) · Esc keeps the draft' : 'Enter saves the question · Esc keeps the draft')
+
 export const UPDATE_ASK = 'This step is out of date: its code changed or was deleted. Please update the step.'
 
 /** What a note asked from a step is, when it is not a question: a request to update the step (askUpdate). */

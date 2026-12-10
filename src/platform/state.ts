@@ -93,6 +93,8 @@ export const STATE = {
   // ---------- pull requests ----------
   /** Clones found for pull request links: host/owner/name (lowercase) -> the clone's folder. */
   prClones: global<Record<string, string>>('codeNotes.prClones', {}),
+  /** Hosts besides github.com the person allowed pull request links from (asked once per host). */
+  prHosts: global<string[]>('codeNotes.prHosts', []),
 
   // ---------- keys ----------
   /** The chord prefix last used (Ctrl+' or Ctrl+<): the hints name it. */

@@ -1,63 +1,84 @@
-// A clone's pull request worktrees (<clone>.worktrees/pr-<n>, as worktree.ts makes them): listed with their number
-// and whether they have uncommitted changes, and removed with `git worktree remove`. One with changes is removed only
-// when the person confirmed it. No GitHub here (whether a pull request is merged is not asked). No vscode (unit-tested).
+// A clone's pull request worktrees (as worktree.ts makes them: <name>-pr-<n>, or pr-<n> before): listed with their
+// number, their edited files and the notes the person left in them (git-ignored, so git calls them clean), and removed
+// with `git worktree remove`. Ones with edits or notes are removed only when the person confirmed it; cancelling that
+// question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
-import { gitTry } from '../platform/git'
+import { gitTry, statusPaths } from '../platform/git'
+import { PR_WORKTREE_NAME } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
-import { worktreesFolder } from './worktree'
 
-/** A pull request worktree: its folder, its pull request's number, whether it has uncommitted changes. */
-export interface ListedWorktree { path: string; pr: number; dirty: boolean }
+/** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it. */
+export interface ListedWorktree { path: string; pr: number; dirty: boolean; edited: string[]; notes: number }
 
 /** The worktree paths of `git worktree list --porcelain` output. */
 export const worktreePaths = (out: string) =>
   out.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length))
 
-/** Pull request number of a worktree of `clone` at `wt`, when it is one of the clone's pull request worktrees. */
+/** The pull request number of the worktree at `wt`, when it is one of `clone`'s pull request worktrees (by its name:
+ *  "<repo>-pr-<n>", or the older "pr-<n>"). */
 export function prOfWorktree(clone: string, wt: string): number | undefined {
-  if (realPath(path.dirname(wt)) !== realPath(worktreesFolder(clone))) return undefined
-  const m = /^pr-([1-9][0-9]*)$/.exec(path.basename(wt))
-  return m ? Number(m[1]) : undefined
+  if (realPath(wt) === realPath(clone)) return undefined
+  if (!PR_WORKTREE_NAME.test(path.basename(wt))) return undefined
+  return Number(/([0-9]+)$/.exec(path.basename(wt))![1])
+}
+
+/** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own. */
+async function notesIn(wt: string, notesFolder: string): Promise<number> {
+  const st = await gitTry(wt, ['status', '--porcelain', '--ignored', '--untracked-files=all', '--', notesFolder])
+  if (!st.ok) return 0
+  return st.out.split('\n').filter((l) => /^(!!|\?\?) /.test(l) && /\.json$/.test(l) && !/\/\.trash\//.test(l)).length
 }
 
 /** The clone's pull request worktrees, by number. */
-export async function listPrWorktrees(clone: string): Promise<ListedWorktree[]> {
+export async function listPrWorktrees(clone: string, notesFolder = '.code-notes'): Promise<ListedWorktree[]> {
   const list = await gitTry(clone, ['worktree', 'list', '--porcelain'])
   if (!list.ok) return []
   const out: ListedWorktree[] = []
   for (const wt of worktreePaths(list.out)) {
     const pr = prOfWorktree(clone, wt)
     if (pr === undefined) continue
-    const status = await gitTry(wt, ['status', '--porcelain'])
-    out.push({ path: wt, pr, dirty: !status.ok || status.out !== '' })
+    const status = await gitTry(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all'])
+    const edited = status.ok ? statusPaths(status.out) : []
+    out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder) })
   }
   return out.sort((a, b) => a.pr - b.pr)
 }
 
-/** What removing did: the numbers removed, kept (changes not confirmed), and failed (with git's reason). */
-export interface Removal { removed: number[]; kept: number[]; failed: { pr: number; why: string }[] }
+/** It has something of the person's that removing it would lose. */
+export const hasWork = (w: ListedWorktree) => w.dirty || w.notes > 0
+
+/** What removing did: the numbers removed, and failed (with git's reason). */
+export interface Removal { removed: number[]; failed: { pr: number; why: string }[] }
 
 /**
- * Removes the picked worktrees. Those with uncommitted changes only when `confirmDirty` says yes (asked once, for all
- * of them); the others are removed either way.
+ * Removes the picked worktrees. When some have edits or notes, `confirm` is asked once for all of them first: no
+ * removes nothing (not even the others).
  */
-export async function removePrWorktrees(clone: string, picked: readonly ListedWorktree[], confirmDirty: (dirty: ListedWorktree[]) => Promise<boolean>): Promise<Removal> {
-  const dirty = picked.filter((w) => w.dirty)
-  const force = dirty.length > 0 && (await confirmDirty(dirty))
-  const r: Removal = { removed: [], kept: [], failed: [] }
+export async function removePrWorktrees(clone: string, picked: readonly ListedWorktree[], confirm: (atRisk: ListedWorktree[]) => Promise<boolean>): Promise<Removal> {
+  const atRisk = picked.filter(hasWork)
+  if (atRisk.length && !(await confirm(atRisk))) return { removed: [], failed: [] }
+  const r: Removal = { removed: [], failed: [] }
   for (const w of picked) {
-    if (w.dirty && !force) { r.kept.push(w.pr); continue }
-    const done = await gitTry(clone, ['worktree', 'remove', ...(w.dirty ? ['--force'] : []), w.path])
+    const done = await gitTry(clone, ['worktree', 'remove', '--force', w.path])
     if (done.ok) r.removed.push(w.pr)
     else r.failed.push({ pr: w.pr, why: done.err })
   }
   return r
 }
 
-/** "Removed 2 pull request worktrees. Kept #7 (uncommitted changes)." */
-export function removalSummary(removed: readonly number[], kept: readonly number[]): string {
+/** "#2 has 1 edited file; #3 has 2 notes of yours": what removing would lose. */
+export function atRiskLine(ws: readonly ListedWorktree[]): string {
+  const what = (w: ListedWorktree) => [
+    w.edited.length ? `${w.edited.length} edited file${w.edited.length === 1 ? '' : 's'}` : w.dirty ? 'changes' : '',
+    w.notes ? `${w.notes} note${w.notes === 1 ? '' : 's'} of yours` : '',
+  ].filter(Boolean).join(' and ')
+  return ws.map((w) => `#${w.pr} has ${what(w)}`).join('; ')
+}
+
+/** "Removed 2 pull request worktrees. Kept #7 (open in a window)." */
+export function removalSummary(removed: readonly number[], open: readonly number[]): string {
   const parts = []
   if (removed.length) parts.push(`Removed ${removed.length} pull request worktree${removed.length === 1 ? '' : 's'}.`)
-  if (kept.length) parts.push(`Kept ${kept.map((n) => `#${n}`).join(', ')} (uncommitted changes).`)
+  if (open.length) parts.push(`Kept ${open.map((n) => `#${n}`).join(', ')} (open in a window).`)
   return parts.join(' ')
 }
