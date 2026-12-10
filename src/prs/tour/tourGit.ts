@@ -106,6 +106,15 @@ export async function branchIsHere(wt: string, remote: string, branch: string, h
   return !!sha && heads.includes(sha)
 }
 
+/** The name of a branch of `remote` whose commit is `sha` (the pull request's head branch, when a link doesn't name it
+ *  and GitHub can't be asked); undefined when none is, or git fails. */
+export async function branchAt(cwd: string, remote: string, sha: string): Promise<string | undefined> {
+  const r = await gitTry(cwd, ['ls-remote', '--heads', remote], NETWORK_GIT)
+  if (!r.ok) return undefined
+  const line = r.out.split('\n').find((l) => l.split(/\s+/)[0] === sha)
+  return line?.split(/\s+/)[1]?.replace(/^refs\/heads\//, '') || undefined
+}
+
 /** The hunks of `from`..`to` (`to` undefined: the working tree), Code Journeys' own files left out; undefined when git
  *  can't say (`from` not in this clone). */
 export async function diffHunks(wt: string, from: string, to?: string): Promise<Map<string, Hunk[]> | undefined> {

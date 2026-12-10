@@ -200,16 +200,20 @@ it on when another window should act on it:
    that remote) → else "Clone to ~/src/name" (the folder most remembered clones are in, or `git.defaultCloneDirectory`)
    / "Clone into…" / "I have it: locate the folder…" (a folder without that remote: "<folder> isn't a clone of
    owner/name." with Locate Another… and Clone…). Remembers the answer (global state, per host and repository).
-4. **Worktree**: `git fetch <remote> pull/<n>/head` (works for fork pull requests), then
+4. **Worktree**: the link's values are hints: when GitHub's API can be asked (asked while the clone is found), its
+   head, branches, author and whether it is a fork's win (an old, edited or just-pushed link). `git fetch <remote>
+   pull/<n>/head` (works for fork pull requests); GitHub moves that ref a few seconds after a push, so a newer commit
+   the link names is fetched itself; a link's commit that isn't the pull request's opens its current head (logged). Then
    `git worktree add --detach <folder>/<repo>-pr-<n> <the fetched commit>`: the name tells windows and Recent apart.
    `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder` (for new worktrees: one the pull
    request has already is used wherever it is, found among the clone's worktrees by its name in any case). The link's
    repository is spelled as the clone's remote spells it, so a link in another case finds the same worktree, record
    and tour. When the clone has the pull request's branch checked out (its author's), one question first: **Open
-   There** (that window, on the branch) or **Review Worktree**. A **fork's** pull request (its
-   branch is not in this repository at that head, `git ls-remote`, asked again on every online open; offline, not a
-   fork when the clone last saw the branch at the link's head, else unknown: no fork warning, but a new worktree goes
-   where a fork's would) goes to the extension's
+   There** (that window, on the branch) or **Review Worktree**. A **fork's** pull request (GitHub's
+   word when it can be asked; else its branch is not in this repository at that head, `git ls-remote`, asked again on
+   every online open; no branch known: a branch of the repository at the head means it is not a fork, else unknown;
+   offline, not a fork when the clone last saw the branch at the link's head, else unknown. Unknown is never called a
+   fork: no fork warning, but a new worktree goes where a fork's would) goes to the extension's
    own storage instead, outside the person's trusted folders: VS Code's Workspace Trust is inherited from a parent
    folder, and a stranger's code must open restricted. Your own checkout is never touched, so a dirty tree is fine.
    Exists already → fetch and move it to the new head, no question when it has no edits; **at that head already:
@@ -247,8 +251,8 @@ item) and the Listen section are not shown in a review window.
 **Code Journeys: Open Pull Request…** (any window) takes a number of the open folder's repository (`42`, `#42`) or a
 pull request's link, and opens it as its badge link would: for a repository without the workflow, a pull request
 opened before it, or when the browser hand-off fails. Head, branch, base and author come from GitHub's API; without it
-(a private repository and no sign-in) the head from `git ls-remote` and no branch (then only a tour of your own is
-looked for).
+(a private repository and no sign-in) the head from `git ls-remote` and the branch of the repository at that head
+(none: only a tour of your own is looked for).
 
 All of it runs under one progress notification ("Opening pull request #N of o/r…"); a failure is one error in words
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
