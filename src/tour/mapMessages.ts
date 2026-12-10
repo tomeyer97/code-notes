@@ -14,7 +14,7 @@ import { walkFeature } from '../journeys/panel/features/walk'
 import { askedOf } from '../sidebar/journeyRows'
 import { listModel, listState } from '../sidebar/listModel'
 import { stored } from '../platform/host'
-import { rememberPanelWidth } from './panelLayout'
+import { panelLayout } from './panelLayout'
 
 export { showBeat, toggleAnimation } from '../journeys/panel/features/walk'
 export { toggleAuthorMode } from '../journeys/panel/features/author'
@@ -25,7 +25,7 @@ let controller: PanelController | undefined
 function panelController(): PanelController {
   controller ??= new PanelController([
     walkFeature({ askedOf }),
-    viewFeature({ stored, panelResized: rememberPanelWidth }),
+    viewFeature({ stored, panelResized: () => panelLayout().rememberPanelWidth() }),
     authorFeature(),
     checkFeature(),
     listFeature({

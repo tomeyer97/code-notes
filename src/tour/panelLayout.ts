@@ -1,7 +1,6 @@
 // The tour's way to the journey panel's layout (src/journeys/panel/layout.ts): the one PanelLayout of the panel,
-// made from the tour's parts on first use. The tour's modules call these; new code takes the PanelLayout.
+// made from the tour's parts on first use. Callers take `panelLayout()` and call it.
 
-import type * as vscode from 'vscode'
 import { mapPanel } from './ports'
 import { walk } from './instances'
 import { chordKey } from '../platform/chordKey'
@@ -36,12 +35,3 @@ export function panelLayout(): PanelLayout {
   }
   return made.layout
 }
-
-export const panelFits = () => panelLayout().panelFits()
-export const codeGetsMoreRoom = () => panelLayout().codeGetsMoreRoom()
-export const noteLayout = () => panelLayout().noteLayout()
-export const keepWidthOnFocus = () => panelLayout().keepWidthOnFocus()
-export const rememberPanelWidth = () => panelLayout().rememberPanelWidth()
-export const keepOffMap = (t: vscode.Tab) => panelLayout().keepOffMap(t)
-export const roomForMap = () => panelLayout().roomForMap()
-export const cardOnly = () => panelLayout().cardOnly()

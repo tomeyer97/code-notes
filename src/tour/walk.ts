@@ -14,7 +14,7 @@ import { refreshDecorations } from '../notes/decorations'
 import { wfs } from '../platform/workspaceFs'
 import type { StepCard } from './card'
 import { openCheckpoint, stopBy } from './checkTour'
-import { panelFits, panelLayout } from './panelLayout'
+import { panelLayout } from './panelLayout'
 import { pickJourney } from './pick'
 import type { ShownAt, TourProbe, TourState } from './state'
 import type { Narration, WalkController } from './api'
@@ -300,7 +300,7 @@ export class Walk {
     await this.forgetPos(lj)
     await closeWalkTabs(lj, doc?.column)
     this.tour.finishedKey = lj.key
-    if (mapPanel().journey || (await panelFits())) this.showMap(lj)
+    if (mapPanel().journey || (await panelLayout().panelFits())) this.showMap(lj)
     else say('$(check) Journey finished', 'done')
     this.updateTour()
   }
@@ -611,7 +611,7 @@ export class Walk {
     // Just finished: next is not step 1 again; the panel says Done.
     if (this.tour.finishedKey === lj.key) {
       say('$(check) Journey finished', 'done')
-      if (mapPanel().journey || (await panelFits())) this.showMap(lj)
+      if (mapPanel().journey || (await panelLayout().panelFits())) this.showMap(lj)
       return
     }
     await this.goToStep(lj, this.resumeAt(lj) || 1)
