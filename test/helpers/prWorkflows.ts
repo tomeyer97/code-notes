@@ -1,0 +1,20 @@
+// Workflows for the PR tours setup tests (test/prWorkflowPin.test.ts, test/prWorkflowTexts.test.ts).
+
+// The workflow an earlier version wrote: on every push (synchronize), without checks: write.
+export const OLD_SETUP = `# Code Notes PR tours (an older setup)
+name: PR tour
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  pull-requests: write
+  contents: read
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: tomeyer97/code-notes/action@v0.1.0
+        with:
+          journeys-folder: docs/journeys
+`

@@ -7,7 +7,9 @@ import { promises as fs } from 'fs'
 import * as vscode from 'vscode'
 import { fireAndForget, showError } from '../platform/run'
 import { inspectClone } from './cloneGit'
-import { actionPin, hasGithubRemote, isShaPin, pinIsCurrent, markToursGenerated, mergeIt, NO_GITHUB, setupMessage, updatePin, updateSha, writePrTourWorkflow } from './workflowFile'
+import { hasGithubRemote, markToursGenerated, writePrTourWorkflow } from './workflowFile'
+import { updatePin } from './workflowPin'
+import { NO_GITHUB, setupMessage, updatedMessage } from './workflowTexts'
 
 export const ADD_ANYWAY = 'Add Anyway'
 export const UPDATE_PIN = 'Update the pin'
@@ -37,11 +39,13 @@ export async function addPrToursCommand(version: string): Promise<void> {
   await vscode.window.showTextDocument(vscode.Uri.file(file))
   const said = setupMessage({ created, marked, workflow: await fs.readFile(file, 'utf8'), version })
   if (!said.updatePin) return fireAndForget(tell(said.text), 'PR tours: tell')
-  fireAndForget((async () => {
-    if (await tell(said.text, UPDATE_PIN) !== UPDATE_PIN) return
-    const text = updatePin(await fs.readFile(file, 'utf8'), version)
-    await fs.writeFile(file, text)
-    const pin = actionPin(text)
-    await tell(pin && isShaPin(pin) && !pinIsCurrent(pin, version) ? updateSha(version) : mergeIt(['pr-tour.yml', ...(marked ? ['.gitattributes'] : [])]))
-  })(), 'PR tours: update the pin')
+  fireAndForget(offerPinUpdate(said.text, file, version, marked), 'PR tours: update the pin')
+}
+
+/** Says `text` with Update the pin; on a click, brings the workflow `file` to this version and says what is next. */
+async function offerPinUpdate(text: string, file: string, version: string, marked: boolean): Promise<void> {
+  if (await tell(text, UPDATE_PIN) !== UPDATE_PIN) return
+  const updated = updatePin(await fs.readFile(file, 'utf8'), version)
+  await fs.writeFile(file, updated)
+  await tell(updatedMessage({ updated, marked, version }))
 }
