@@ -6,12 +6,12 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type ReviewWindow } from '../src/prs/reviewWindows'
+import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/reviewWindows'
 import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/prRecords'
 import { intentOf } from '../src/prs/intent'
 
 const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cn-review-'))
-const win = (session: string, pr: number, at = 1000, repoKey = 'github.com/octo/shop'): ReviewWindow => ({ session, worktree: `/wt/shop-pr-${pr}`, repoKey, pr, at })
+const win = (session: string, pr: number, at = 1000, repoKey = 'github.com/octo/shop'): OpenWindow => ({ session, worktree: `/wt/shop-pr-${pr}`, repoKey, pr, at })
 
 test('which window takes a link: that pull request\'s; else (reuse) the repository\'s latest review window; new: only its own', () => {
   const ws = [win('a', 1, 1000), win('b', 2, 2000), win('c', 7, 3000, 'github.com/octo/other')]

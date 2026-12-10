@@ -5,7 +5,7 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
 import { atCommit } from './diffView'
-import type { PrTour } from './prTour'
+import type { PrTourController } from './tourController'
 import { stepCount, type FoundTour } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
 
@@ -25,7 +25,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private readonly changes = new vscode.EventEmitter<void>()
   readonly onDidChangeTreeData = this.changes.event
 
-  constructor(private readonly pr: () => PrTour | undefined, private readonly record: () => Promise<PrRecord | undefined>) {}
+  constructor(private readonly pr: () => PrTourController | undefined, private readonly record: () => Promise<PrRecord | undefined>) {}
 
   refresh(): void { this.changes.fire() }
 
@@ -39,18 +39,19 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     return [this.head(t, rec), ...this.tourRows(t), this.filesRow(t), ...(isDone(rec) ? [this.removeRow()] : [])]
   }
 
-  private head(t: PrTour, rec: PrRecord | undefined): Row {
-    const item = new vscode.TreeItem(`#${t.n}${rec?.title ? ` · ${rec.title}` : ''}`)
-    item.description = [rec?.state, t.pr.fork ? 'fork' : ''].filter(Boolean).join(' · ')
-    item.tooltip = `${t.pr.repo}${t.pr.branch ? ` · ${t.pr.branch}` : ''}`
+  private head(t: PrTourController, rec: PrRecord | undefined): Row {
+    const { intent } = t.ctx
+    const item = new vscode.TreeItem(`#${intent.pr}${rec?.title ? ` · ${rec.title}` : ''}`)
+    item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
+    item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')
     item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
     return { item }
   }
 
   /** The tour shown (click: it again) and the other one (click: it opens instead); none yet: the page. */
-  private tourRows(t: PrTour): Row[] {
-    const shown = t.tour
+  private tourRows(t: PrTourController): Row[] {
+    const shown = t.shownTour
     if (!shown) return [this.tourRow('No tour yet', undefined, [])]
     const other = t.other
     return [
@@ -67,18 +68,19 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     return { item }
   }
 
-  private filesRow(t: PrTour): Row {
+  private filesRow(t: PrTourController): Row {
     const item = new vscode.TreeItem('Changed files', vscode.TreeItemCollapsibleState.Collapsed)
     item.iconPath = new vscode.ThemeIcon('diff')
     return {
       item,
       kids: async () => {
-        const d = await t.change()
+        const d = await t.ctx.change()
+        const wt = t.ctx.worktree
         return (d?.files ?? []).map((f) => {
           const file = new vscode.TreeItem(path.basename(f))
           file.description = path.dirname(f) === '.' ? '' : path.dirname(f)
-          file.resourceUri = vscode.Uri.file(path.join(t.wt, f))
-          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(t.wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.n}, changes)`] }
+          file.resourceUri = vscode.Uri.file(path.join(wt, f))
+          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
           return { item: file }
         })
       },

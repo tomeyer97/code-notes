@@ -11,7 +11,7 @@ import * as path from 'path'
 import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
 
 /** A window open on a pull request's worktree. */
-export interface ReviewWindow { session: string; worktree: string; repoKey: string; pr: number; at: number }
+export interface OpenWindow { session: string; worktree: string; repoKey: string; pr: number; at: number }
 
 /** How long a window counts as open after it last said so (it says every HEARTBEAT_MS). */
 export const HEARTBEAT_MS = 20_000
@@ -24,18 +24,18 @@ const safe = (session: string) => session.replace(/[^A-Za-z0-9-]/g, '_')
 // ---------- windows ----------
 
 /** This window is open on `w.worktree` (said again every HEARTBEAT_MS). */
-export const sayOpen = (storage: string, w: ReviewWindow) => writeJsonFile(path.join(reviewDir(storage, 'windows'), `${safe(w.session)}.json`), w)
+export const sayOpen = (storage: string, w: OpenWindow) => writeJsonFile(path.join(reviewDir(storage, 'windows'), `${safe(w.session)}.json`), w)
 
 /** This window is closing (or no longer on a worktree). */
 export const sayClosed = (storage: string, session: string) =>
   fs.promises.rm(path.join(reviewDir(storage, 'windows'), `${safe(session)}.json`), { force: true })
 
 /** The windows open now (said so within WINDOW_TTL_MS). */
-export async function openWindows(storage: string, now: number): Promise<ReviewWindow[]> {
+export async function openWindows(storage: string, now: number): Promise<OpenWindow[]> {
   let names: string[]
   try { names = await fs.promises.readdir(reviewDir(storage, 'windows')) } catch { return [] }
-  const all = await Promise.all(names.filter((n) => n.endsWith('.json')).map((n) => readOwnJson<ReviewWindow>(path.join(reviewDir(storage, 'windows'), n))))
-  return all.filter((w): w is ReviewWindow => !!w && now - w.at <= WINDOW_TTL_MS)
+  const all = await Promise.all(names.filter((n) => n.endsWith('.json')).map((n) => readOwnJson<OpenWindow>(path.join(reviewDir(storage, 'windows'), n))))
+  return all.filter((w): w is OpenWindow => !!w && now - w.at <= WINDOW_TTL_MS)
 }
 
 /** One review window per repository, or a window per pull request (the setting codeNotes.pullRequests.window). */
@@ -46,8 +46,8 @@ export type WindowMode = 'reuse' | 'new'
  * worktree; else in "reuse" mode the repository's review window (most recently said open). Undefined: none, a new
  * window opens.
  */
-export function targetWindow(windows: readonly ReviewWindow[], o: { repoKey: string; worktree?: string; pr: number; mode: WindowMode }): ReviewWindow | undefined {
-  const same = (w: ReviewWindow) => w.repoKey === o.repoKey && w.pr === o.pr
+export function targetWindow(windows: readonly OpenWindow[], o: { repoKey: string; worktree?: string; pr: number; mode: WindowMode }): OpenWindow | undefined {
+  const same = (w: OpenWindow) => w.repoKey === o.repoKey && w.pr === o.pr
   const exact = windows.find((w) => same(w) && (!o.worktree || path.resolve(w.worktree) === path.resolve(o.worktree)))
   if (exact || o.mode === 'new') return exact
   return [...windows].filter((w) => w.repoKey === o.repoKey).sort((a, b) => b.at - a.at)[0]
