@@ -1104,7 +1104,8 @@ var journey_schema_default = {
         host: { description: "The forge's host name (github.com).", type: "string", minLength: 1 },
         repo: { description: "The repository, owner/name.", type: "string", pattern: "^[^/]+/[^/]+$" },
         number: { description: "The pull request's number.", type: "integer", minimum: 1 },
-        head: { description: "The head commit the tour was written for (a full sha).", type: "string", pattern: "^([0-9a-f]{40}|[0-9a-f]{64})$" }
+        head: { description: "The head commit the tour was written for (a full sha).", type: "string", pattern: "^([0-9a-f]{40}|[0-9a-f]{64})$" },
+        sharedBy: { description: "Who added the tour to the pull request (their GitHub login, else their git name): the credit, whoever commits the file later.", type: "string", minLength: 1, maxLength: 100 }
       },
       required: ["host", "repo", "number", "head"],
       additionalProperties: false

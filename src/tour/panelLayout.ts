@@ -26,6 +26,11 @@ export function panelLayout(): PanelLayout {
       viewType: MAP_VIEW,
       log: log(),
       stored: stored(),
+      walking: () => walk().touring(),
+      reopen: () => {
+        const lj = walk().tourJourney()
+        if (lj) walk().showMap(lj, true)
+      },
     })
     made = { panel, layout }
   }

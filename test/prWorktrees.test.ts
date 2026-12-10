@@ -1,13 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { PrLink } from '../src/core/prLink'
-import { atRiskLine, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/prWorktrees'
+import { atRiskLine, editedPaths, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/prWorktrees'
 import { ageText, cleanupRow, STALE_DAYS } from '../src/prs/cleanupRows'
 import { prepareWorktree, worktreePath, worktreesFolder } from '../src/prs/worktree'
 import { prRepos, type PrRepos } from './helpers/prRepo'
-import { isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
+import { ignoreNotesInWorktree, isPrWorktreeFolder, oldWorktreeName, prOfWorktreeName, repoName, worktreeName } from '../src/platform/prWorktreeFolder'
 
 const NO_ASK = { askDirty: async () => undefined, log: () => undefined }
 
@@ -49,7 +50,7 @@ test('removing: when some would lose edits or notes, one question; cancelling it
     assert.deepEqual(asked, [[2]], 'asked once, about the one with something to lose')
     assert.deepEqual(refused, { removed: [], failed: [] }, 'Cancel cancels everything')
     assert.deepEqual((await listPrWorktrees(r.clone)).map((w) => w.pr), [1, 2])
-    assert.equal(atRiskLine(listed.filter((w) => w.pr === 2)), '#2 has 1 edited file and 1 note of yours')
+    assert.equal(atRiskLine(listed.filter((w) => w.pr === 2)), '#2 has 1 edited file (mine.txt) and 1 note of yours')
 
     const confirmed = await removePrWorktrees(r.clone, (await listPrWorktrees(r.clone)).filter((w) => w.pr === 2), async () => true)
     assert.deepEqual(confirmed, { removed: [2], failed: [] })
@@ -70,11 +71,12 @@ test('the picker\'s rows: title, state, age; done ones picked; one open in a win
   const DAY = 86_400_000, now = 100 * DAY
   const w = { path: '/x/hello-pr-3', pr: 3, dirty: false, edited: [], notes: 0 }
   const rec = { worktree: '/x/hello-pr-3', host: 'github.com', repo: 'octo/hello', pr: 3, title: 'Refunds', state: 'merged' as const, seen: '' }
-  const merged = cleanupRow(w, rec, { seen: now - 2 * DAY, now, open: false, where: 'hello-pr-3' })
-  assert.deepEqual(merged, { label: '#3 · Refunds', description: 'merged · 2 days · hello-pr-3', picked: true, open: false })
-  assert.equal(cleanupRow(w, { ...rec, state: 'open' }, { seen: now - 30 * DAY, now, open: false, where: '' }).picked, false, 'open on GitHub: not picked')
-  assert.equal(cleanupRow(w, undefined, { seen: now - (STALE_DAYS + 1) * DAY, now, open: false, where: '' }).picked, true, 'state unknown: picked by age')
-  const open = cleanupRow({ ...w, notes: 2 }, rec, { seen: now, now, open: true, where: '' })
+  const merged = cleanupRow(w, rec, { seen: now - 2 * DAY, now, open: false, repo: 'hello' })
+  assert.deepEqual(merged, { label: '#3 · Refunds', description: 'merged · 2 days · hello', picked: true, open: false })
+  assert.equal(cleanupRow(w, { ...rec, state: 'open' }, { seen: now - 30 * DAY, now, open: false }).picked, false, 'open on GitHub: not picked')
+  assert.equal(cleanupRow(w, undefined, { seen: now - (STALE_DAYS + 1) * DAY, now, open: false }).picked, true, 'state unknown: picked by age')
+  assert.deepEqual(cleanupRow(w, { ...rec, title: undefined, state: undefined, branch: 'feature/refunds' }, { seen: now, now, open: false }).label, '#3 · feature/refunds', 'no title: the branch')
+  const open = cleanupRow({ ...w, notes: 2 }, rec, { seen: now, now, open: true })
   assert.deepEqual([open.picked, open.detail], [false, '$(warning) 2 notes of yours · open in a window: kept'])
   assert.equal(ageText(0), 'today')
 })
@@ -98,4 +100,26 @@ test('the worktree folder\'s name is made and read in one place: "<repo>-pr-<n>"
   assert.equal(prOfWorktreeName(oldWorktreeName(8)), 8)
   assert.equal(prOfWorktreeName('shop'), undefined)
   assert.equal(prOfWorktreeName('shop-pr-0'), undefined)
+})
+
+test('a note or a tour being written in a pull request worktree is not an edit, and counts once (as a note)', async () => {
+  const r = prRepos()
+  try {
+    const wt = await open(r, 4)
+    // The branch has its own notes folder (a shared tour), so the extension's README and .gitignore are not there.
+    ignoreNotesInWorktree(wt, '.code-notes')
+    fs.writeFileSync(path.join(wt, '.code-notes', 'n1.json'), '{}\n')
+    fs.mkdirSync(path.join(wt, '.code-notes', '.writing', 'x'), { recursive: true })
+    fs.writeFileSync(path.join(wt, '.code-notes', '.writing', 'x', 'tour.json'), '{}\n')
+    assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: wt, encoding: 'utf8' }).trim(), '', 'git sees nothing of ours')
+    const [w] = await listPrWorktrees(r.clone)
+    assert.deepEqual([w.dirty, w.edited, w.notes], [false, [], 1])
+    // A .gitignore the branch has is left as it is; then a note is still not an edit.
+    fs.writeFileSync(path.join(wt, '.code-notes', '.gitignore'), '.trash/\n')
+    ignoreNotesInWorktree(wt, '.code-notes')
+    assert.equal(fs.readFileSync(path.join(wt, '.code-notes', '.gitignore'), 'utf8'), '.trash/\n')
+    const [again] = await listPrWorktrees(r.clone)
+    assert.deepEqual(again.edited, [])
+    assert.deepEqual(editedPaths('? .code-notes/n1.json\0? src/new.js\0', '.code-notes'), ['src/new.js'])
+  } finally { r.cleanup() }
 })

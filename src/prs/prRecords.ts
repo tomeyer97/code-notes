@@ -11,6 +11,7 @@ import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
 import { fireAndForget } from '../platform/run'
 import type { PrFields } from './intent'
 import type { PrInfo } from './pageModel'
+import { recordedInfo } from './prInfo'
 import { pathKey } from './prVocab'
 import { openWindows, reviewDir, sayClosed, sayOpen, sendRequest, takeRequest, taken, type OpenWindow } from './reviewWindows'
 
@@ -29,6 +30,8 @@ export interface PrRecord {
   state?: 'open' | 'closed' | 'merged'
   /** When the worktree was made or last opened (ISO). */
   seen: string
+  /** The tour the person was reading last (theirs, or the author's): it opens again after a reload. */
+  tour?: 'personal' | 'author'
 }
 
 /** The pull request is done with: merged, or closed. */
@@ -58,6 +61,14 @@ export async function keepRecord(storage: string, r: Partial<PrRecord> & { workt
   return next
 }
 
+/** Every worktree's record kept (the cleanup lists them all, whichever clone is open). */
+export async function readRecords(storage: string): Promise<PrRecord[]> {
+  let names: string[]
+  try { names = await fs.promises.readdir(reviewDir(storage, 'records')) } catch { return [] }
+  const all = await Promise.all(names.filter((n) => n.endsWith('.json')).map((n) => readOwnJson<PrRecord>(path.join(reviewDir(storage, 'records'), n))))
+  return all.filter((r): r is PrRecord => !!r && typeof r.worktree === 'string')
+}
+
 export const forgetRecord = (storage: string, worktree: string) => fs.promises.rm(recordFile(storage, worktree), { force: true })
 
 /** Asks GitHub about a pull request (github.ts' prInfo; the tests' fake). */
@@ -69,6 +80,7 @@ export class ReviewStore {
 
   // ---------- records ----------
   read(worktree: string): Promise<PrRecord | undefined> { return readRecord(this.storage, worktree) }
+  all(): Promise<PrRecord[]> { return readRecords(this.storage) }
   keep(r: Partial<PrRecord> & { worktree: string }): Promise<PrRecord | undefined> { return keepRecord(this.storage, r) }
   forget(worktree: string): Promise<void> { return forgetRecord(this.storage, worktree) }
 
@@ -76,7 +88,7 @@ export class ReviewStore {
    *  (written in the background). */
   async learn(worktree: string, ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> {
     const info = await this.ask(ref)
-    if (info) fireAndForget(this.keep({ worktree, ...info }), 'pull request: record')
+    if (info) fireAndForget(this.keep({ worktree, ...recordedInfo(info) }), 'pull request: record')
     return info
   }
 
@@ -85,7 +97,7 @@ export class ReviewStore {
     const rec = await this.read(worktree)
     if (!rec || isDone(rec)) return rec
     const info = await this.ask({ host: rec.host, repo: rec.repo, number: rec.pr })
-    return info ? (await this.keep({ worktree, ...info })) ?? rec : rec
+    return info ? (await this.keep({ worktree, ...recordedInfo(info) })) ?? rec : rec
   }
 
   // ---------- windows and handed links (reviewWindows.ts) ----------

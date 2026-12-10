@@ -157,6 +157,8 @@ the pull request it is of and the head commit it was written for:
   never committed. Both are walked like a check's tour (not listed with the journeys), and both are read with the
   journey checks: a step the reader would leave out, or no step at all, and the file is passed over; `pr` must have all
   four fields (`head` a full sha). `journey.py` ignores the field.
+- A shared tour's `pr` also says who added it to the pull request, `"sharedBy": "<GitHub login, else git name>"`:
+  the credit, whoever commits the file later.
 - The check file's `journey` carries no `pr`: the check file already says which change it is.
 
 ## The whole map

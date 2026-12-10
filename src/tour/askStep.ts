@@ -4,7 +4,7 @@ import * as vscode from 'vscode'
 import { journeys, mapPanel, notesStore } from './ports'
 import { askBoxes, card, podcast, tourState, walk } from './instances'
 import { askClaude } from '../ask/run'
-import { askAlways, claudeCli, claudeMode } from '../ask/settings'
+import { askAlways, askOnQuestion, claudeCli, claudeMode } from '../ask/settings'
 import { LoadedJourney } from '../journeys/steps'
 import { createNote } from '../notes/create'
 import { reveal } from '../notes/reveal'
@@ -105,7 +105,8 @@ function askWithDraft(title: string, draftKey: string): Promise<string | undefin
   box.title = title
   box.placeholder = 'Your question'
   // One hint: as a prompt, VS Code would add "(Press 'Enter' to confirm or 'Escape' to cancel)" after it.
-  box.validationMessage = { message: askHint(askAlways()), severity: vscode.InputBoxValidationSeverity.Info }
+  // What Enter does: Claude answers a step's question unless it is off or not installed (askStepInteractive).
+  box.validationMessage = { message: askHint(askOnQuestion()), severity: vscode.InputBoxValidationSeverity.Info }
   box.ignoreFocusOut = true
   box.value = askBoxes().drafts.get(draftKey) ?? ''
   return new Promise<string | undefined>((res) => {

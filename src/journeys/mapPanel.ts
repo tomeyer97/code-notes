@@ -170,6 +170,8 @@ export class MapPanel implements vscode.Disposable {
 
   show(lj: LoadedJourney, preserveFocus = false, codeCol?: vscode.ViewColumn): void {
     const switched = this.shown?.key !== lj.key || !!this.offer
+    // The list was on: the journey shown again leaves it (the tab's title and its body always match).
+    const wasHome = this.home
     this.offer = undefined
     this.home = false
     this.shown = lj
@@ -184,6 +186,7 @@ export class MapPanel implements vscode.Disposable {
     } else {
       this.panel.reveal(this.panel.viewColumn, preserveFocus)
       if (switched) this.post(true)
+      else if (wasHome) this.send({ type: 'home', on: false })
     }
     this.panel!.title = this.title()
     this.viewChanged()

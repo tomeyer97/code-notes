@@ -57,6 +57,9 @@ test('the reader\'s width is kept (also above 40 %), within the code\'s 80 colum
   assert.ok(panelShare(1300, { fontSize: 14, remembered: 0.6 }) < MAX_SHARE)
   // A share dragged shut or over everything: the default.
   assert.equal(panelShare(2000, { fontSize: 14, remembered: 0.05 }), DEFAULT_SHARE)
+  // A small share remembered from a narrower window: the panel still opens (at its least width) where there is room.
+  assert.equal(panelShare(1300, { fontSize: 14, remembered: 0.15 }), 0.2)
+  assert.equal(panelShare(1000, { fontSize: 14, remembered: 0.15 }), 0, 'no room beside 80 columns: none')
   assert.equal(panelShare(2000, { fontSize: 14, remembered: 0.95 }), DEFAULT_SHARE)
 })
 

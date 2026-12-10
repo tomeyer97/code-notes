@@ -78,6 +78,11 @@
     "views": {
       "codeNotes": [
         {
+          "id": "codeNotes.pullRequest",
+          "name": "Pull Request",
+          "when": "codeNotes.prWindow"
+        },
+        {
           "id": "codeNotes.notes",
           "name": "Notes",
           "when": "codeNotes.listsNotes || !codeNotes.checkOpen"
@@ -86,12 +91,7 @@
           "type": "webview",
           "id": "codeNotes.check",
           "name": "Check",
-          "when": "!codeNotes.checkOnBase"
-        },
-        {
-          "id": "codeNotes.pullRequest",
-          "name": "Pull Request",
-          "when": "codeNotes.prWindow"
+          "when": "!codeNotes.checkOnBase && !codeNotes.prWindow"
         },
         {
           "id": "codeNotes.journeys",
@@ -101,7 +101,7 @@
           "type": "webview",
           "id": "codeNotes.listen",
           "name": "Listen",
-          "when": "codeNotes.listening"
+          "when": "codeNotes.listening && !codeNotes.prWindow"
         }
       ]
     },
@@ -574,12 +574,32 @@
       },
       {
         "command": "codeNotes.showPullRequest",
-        "title": "Show Pull Request",
+        "title": "Show the PR Tour",
         "category": "Code Journeys"
       },
       {
         "command": "codeNotes.removeThisPrWorktree",
         "title": "Remove This Pull Request Worktree",
+        "category": "Code Journeys"
+      },
+      {
+        "command": "codeNotes.openPullRequest",
+        "title": "Open Pull Request…",
+        "category": "Code Journeys"
+      },
+      {
+        "command": "codeNotes.writePrTour",
+        "title": "Write a Tour of This PR",
+        "category": "Code Journeys"
+      },
+      {
+        "command": "codeNotes.refreshPrTour",
+        "title": "Refresh the PR Tour",
+        "category": "Code Journeys"
+      },
+      {
+        "command": "codeNotes.closePrTour",
+        "title": "Close the PR Tour",
         "category": "Code Journeys"
       },
       {
@@ -1538,6 +1558,18 @@
           "when": "codeNotes.prWindow"
         },
         {
+          "command": "codeNotes.writePrTour",
+          "when": "codeNotes.prWindow"
+        },
+        {
+          "command": "codeNotes.refreshPrTour",
+          "when": "codeNotes.prWindow"
+        },
+        {
+          "command": "codeNotes.closePrTour",
+          "when": "codeNotes.prWindow"
+        },
+        {
           "command": "codeNotes.playPodcast",
           "when": "codeNotes.hasJourneys"
         },
@@ -1667,8 +1699,14 @@
         },
         "codeNotes.pullRequests.window": {
           "type": "string",
-          "enum": ["reuse", "new"],
-          "enumDescriptions": ["One review window per repository: a pull request link switches it to that pull request.", "A new window for each pull request."],
+          "enum": [
+            "reuse",
+            "new"
+          ],
+          "enumDescriptions": [
+            "One review window per repository: a pull request link switches it to that pull request.",
+            "A new window for each pull request."
+          ],
           "default": "reuse",
           "description": "Where a pull request link (Tour this PR in VS Code) opens the pull request."
         },

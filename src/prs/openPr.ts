@@ -3,12 +3,15 @@
 // worktree made or updated, the window opened, switched to it (one review window per repository), or focused. One
 // progress notification while it works; a failure is one error in words (failureMessage), git's own output in the log.
 // docs/pr-tours.md describes it.
+import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { brokenLinkMessage, failureMessage, prLabel, PrFailure } from '../core/prFailure'
 import { DEFAULT_HOST, parsePrLink, type PrLink } from '../core/prLink'
+import { folderName } from '../notes/notesFolder'
 import { log, stored } from '../platform/host'
-import { showError } from '../platform/run'
+import { gitOut } from '../platform/git'
+import { fireAndForget, showError } from '../platform/run'
 import { STATE } from '../platform/state'
 import { worktreeName } from '../platform/prWorktreeFolder'
 import { askForClone } from './askClone'
@@ -16,7 +19,7 @@ import { inspectClone } from './cloneGit'
 import { findClone, type CloneSources } from './clones'
 import { writeIntent } from './intent'
 import { isOpenHere, openFolders } from './openFolders'
-import { dirtyQuestion, openedNotice } from './openTexts'
+import { dirtyQuestion, fileList, openedNotice } from './openTexts'
 import { recordOf, type ReviewStore } from './prRecords'
 import { expandHome, pathKey } from './prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from './reviewWindows'
@@ -24,6 +27,17 @@ import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, typ
 
 /** How long a window has to take a link handed to it before this window acts on it itself. */
 const HANDOFF_WAIT_MS = 3000
+/** How long a window that took a link may take to make its deleted worktree again (a fetch, a checkout). */
+const FOLDER_BACK_MS = 60_000
+
+/** `p` exists, or comes to within `ms`. */
+async function appears(p: string, ms: number): Promise<boolean> {
+  for (let waited = 0; !fs.existsSync(p); waited += 250) {
+    if (waited >= ms) return false
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  return true
+}
 
 /** What the flow needs of the window it runs in. */
 export interface OpenPrDeps {
@@ -63,18 +77,11 @@ function cloneSources(l: PrLink): CloneSources {
   }
 }
 
-/** The buttons of the question about edits, and the answer each one is. */
-const DIRTY_CHOICES: readonly [label: string, answer: DirtyAnswer][] = [
-  ['Update, Keep My Edits', 'keep'],
-  ['Open as Is', 'asIs'],
-  ['Discard My Edits', 'discard'],
-]
-
-/** Edits in the worktree and the pull request moved on: the person decides (a modal; closing it cancels). */
+/** Edits in the worktree and the pull request moved on: update keeping them, or cancel (a modal). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
   const q = dirtyQuestion(worktreeName(l), info)
-  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, ...DIRTY_CHOICES.map(([label]) => label))
-  return DIRTY_CHOICES.find(([label]) => label === a)?.[1]
+  const yes = 'Update, Keep My Edits'
+  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, yes)) === yes ? 'keep' : undefined
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
@@ -89,24 +96,60 @@ async function isReviewWindowOf(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   return !!mine && mine.repoKey === repoKeyOf(l)
 }
 
-/** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
- *  review window per repository), or in its own window (VS Code focuses the window that has it open already). */
-async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
-  if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
-  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps))
-  await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse ? { forceReuseWindow: true } : { forceNewWindow: true })
+/** Unsaved files would make VS Code ask as the window switches to the next pull request, out of nowhere: asked here
+ *  first. 'reuse': saved, switch; 'new': a window of its own; undefined: not opened (and said). */
+async function mayLeave(l: PrLink): Promise<'reuse' | 'new' | undefined> {
+  const dirty = vscode.workspace.textDocuments.filter((d) => d.isDirty)
+  if (!dirty.length) return 'reuse'
+  const save = 'Save and Switch', apart = 'Open in a New Window'
+  const names = fileList(dirty.map((d) => d.uri.path))
+  const a = await vscode.window.showWarningMessage(`Switch this window to pull request #${l.pr}?`, { modal: true, detail: `${names} ${dirty.length === 1 ? 'has' : 'have'} unsaved changes.` }, save, apart)
+  if (a === save && (await vscode.workspace.saveAll(true)) && !vscode.workspace.textDocuments.some((d) => d.isDirty)) return 'reuse'
+  if (a === apart) return 'new'
+  fireAndForget(vscode.window.showInformationMessage(`Pull request #${l.pr} was not opened.`), 'pull request: not opened')
+  return undefined
 }
 
-/** Finds the clone, prepares the worktree, leaves the intent and opens the window; false: the person cancelled. */
-async function openPr(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
-  const clone = await findClone(l, cloneSources(l))
+/** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
+ *  review window per repository; unsaved files asked about first), or in its own window (VS Code focuses the window
+ *  that has it open already). */
+async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
+  if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
+  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l) : 'new'
+  if (!reuse) return
+  await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse === 'reuse' ? { forceReuseWindow: true } : { forceNewWindow: true })
+}
+
+/** The person's own clone has the pull request's branch checked out (its author, most likely): offered to open it there
+ *  instead of a review worktree (a detached copy, where a fix would land on no branch). True: done (opened there, or
+ *  cancelled); false: on to the review worktree. */
+async function openOwnCheckout(l: PrLink, clone: string): Promise<boolean> {
+  if (!l.branch || (await gitOut(clone, ['branch', '--show-current'])) !== l.branch) return false
+  const there = 'Open There', review = 'Review Worktree'
+  const a = await vscode.window.showInformationMessage(`Your clone has ${l.branch} checked out.`, {
+    modal: true, detail: `Open pull request #${l.pr} there, on your branch, or in a review worktree (a separate copy at its head)?`,
+  }, there, review)
+  if (a !== there) return a === undefined
+  if (isOpenHere(clone)) fireAndForget(vscode.window.showInformationMessage(`${l.branch} is checked out in this window.`), 'pull request: own branch')
+  else await vscode.commands.executeCommand('vscode.openFolder', folderUri(clone), { forceNewWindow: true })
+  return true
+}
+
+/** Finds the clone, prepares the worktree, leaves the intent and opens the window; false: the person cancelled. The
+ *  repository is spelled as the clone's remote spells it (GitHub's names are in any case: a link in another case must
+ *  find the same worktree, record and tour). */
+async function openPr(link: PrLink, deps: OpenPrDeps): Promise<boolean> {
+  const clone = await findClone(link, cloneSources(link))
   if (!clone) return false
+  const l = clone.repo && clone.repo.toLowerCase() === link.repo.toLowerCase() ? { ...link, repo: clone.repo } : link
+  if (await openOwnCheckout(l, clone.dir)) return true
   log().info(`pull request ${prLabel(l)}: clone ${clone.dir} (${clone.from}), remote ${clone.remote}`)
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
-    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage),
+    askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
+    recordedFork: async (p) => (await deps.store.read(p))?.fork,
   })
   if (!wt) return false
-  log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : ''}`)
+  log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : wt.fork === undefined ? ' (fork or not: unknown offline)' : ''}`)
   await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date() }))
   const notice = openedNotice(wt)
   await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice })
@@ -137,8 +180,9 @@ async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<bool
     return false
   }
   log().info(`pull request ${prLabel(l)}: handed to the window on ${target.worktree}`)
-  // Its folder is open there: VS Code brings that window to the front.
-  await vscode.commands.executeCommand('vscode.openFolder', folderUri(target.worktree), { forceNewWindow: true })
+  // Its folder is open there: VS Code brings that window to the front. A folder deleted meanwhile is made again by
+  // that window first (VS Code would say "Path does not exist" and open nothing).
+  if (await appears(target.worktree, FOLDER_BACK_MS)) await vscode.commands.executeCommand('vscode.openFolder', folderUri(target.worktree), { forceNewWindow: true })
   return true
 }
 
@@ -155,6 +199,8 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   } catch (e) {
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
-    await showError(failureMessage(f?.kind ?? 'git', l, f?.folder))
+    const onGitHub = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound' ? 'Open on GitHub' : undefined
+    const a = await showError(failureMessage(f?.kind ?? 'git', l, f?.folder), ...(onGitHub ? [onGitHub] : []))
+    if (a && a === onGitHub) await vscode.env.openExternal(vscode.Uri.parse(`https://${l.host}/${l.repo}/pull/${l.pr}`))
   }
 }

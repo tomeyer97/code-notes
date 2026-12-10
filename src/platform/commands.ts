@@ -91,8 +91,12 @@ export const Cmd = {
   journeysHereAll: 'codeNotes.journeysHereAll', // Show All Journeys in This File
   removePrWorktrees: 'codeNotes.removePrWorktrees', // Remove Pull Request Worktrees
   addPrTours: 'codeNotes.addPrTours', // Add PR Tours to This Repo
-  showPullRequest: 'codeNotes.showPullRequest', // Show Pull Request
+  showPullRequest: 'codeNotes.showPullRequest', // Show the PR Tour
   removeThisPrWorktree: 'codeNotes.removeThisPrWorktree', // Remove This Pull Request Worktree
+  openPullRequest: 'codeNotes.openPullRequest', // Open Pull Request…
+  writePrTour: 'codeNotes.writePrTour', // Write a Tour of This PR
+  refreshPrTour: 'codeNotes.refreshPrTour', // Refresh the PR Tour
+  closePrTour: 'codeNotes.closePrTour', // Close the PR Tour
 } as const
 
 /**

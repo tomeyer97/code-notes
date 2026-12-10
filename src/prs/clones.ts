@@ -2,12 +2,13 @@
 // then a clone remembered from an earlier link (still there, still with that remote), then the person's answer
 // (askClone.ts). The answer is remembered. No vscode here: the order is unit-tested with fakes.
 import * as path from 'path'
-import { remoteFor, shownUrl, type Remote } from '../core/gitRemote'
+import { remoteFor, remoteRepo, shownUrl, type Remote } from '../core/gitRemote'
 import type { PrLink } from '../core/prLink'
 import type { CloneInfo } from './cloneGit'
 
-/** The clone found: its main folder, the remote that is the repository, and where it was found. */
-export interface Clone { dir: string; remote: string; from: 'open' | 'remembered' | 'asked' }
+/** The clone found: its main folder, the remote that is the repository (and how its URL spells the repository's
+ *  name), and where it was found. */
+export interface Clone { dir: string; remote: string; from: 'open' | 'remembered' | 'asked'; repo?: string }
 
 /** What findClone reads and asks (the extension's own: openPr.ts; the tests': fakes). */
 export interface CloneSources {
@@ -29,7 +30,8 @@ export const cloneKey = (l: Pick<PrLink, 'host' | 'repo'>) => `${l.host}/${l.rep
 async function cloneAt(dir: string, l: PrLink, src: CloneSources, from: Clone['from']): Promise<Clone | undefined> {
   const info = await src.inspect(dir)
   const remote = info && remoteFor(info.remotes, l.host, l.repo)
-  return info && remote ? { dir: info.root, remote: remote.name, from } : undefined
+  const repo = remote && remoteRepo(remote.url)?.repo
+  return info && remote ? { dir: info.root, remote: remote.name, from, ...(repo ? { repo } : {}) } : undefined
 }
 
 /** The link's clone, found or asked for (and remembered); undefined when the person cancels. */

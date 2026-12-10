@@ -3,6 +3,7 @@
 // Write a tour of this PR (Claude Code, writePrTour.ts; a fork's pull request asks first) or Copy the prompt for any
 // agent. A small change opens its diff at once. Never written on its own. What an action leads to (a tour to open, a
 // file to watch for) is its result, for the controller (tourController.ts) to act on.
+import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { copyPrompt, type PrChange } from '../core/prTourPrompt'
@@ -11,6 +12,7 @@ import { agentRunner } from '../platform/agent/runner'
 import { showError } from '../platform/run'
 import { journeySkill } from '../write/claudeRun'
 import { openDiff } from './diffView'
+import { githubSignedIn, signInToGitHub } from './github'
 import { pageOf } from './pageModel'
 import type { PrContext } from './prContext'
 import { removeThisWorktree } from './removeCommand'
@@ -18,24 +20,38 @@ import { headOf, tourShape } from './tourGit'
 import type { FoundTour, PassedOver } from './tourLookup'
 import { writePrTour } from './writePrTour'
 
+/** A project's manifest and the folder its dependencies install into: the worktree has the one, not the other. */
+const DEPS: [manifest: string, installed: string][] = [['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor']]
+
+/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
+const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
+
 /** The tour's step range when git can't read the change (no base branch): a code change of any size. */
 const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
 
-/** What a page action leads to: a tour written (undefined: it can't be found to walk), or the copied prompt's file to
- *  watch for the tour an agent writes. */
-export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | undefined
+/** What a page action leads to: a tour written (undefined: it can't be found to walk), the copied prompt's file to
+ *  watch for the tour an agent writes, or back to the tour that was shown. */
+export type PageResult = { kind: 'written'; tour?: FoundTour } | { kind: 'copied'; file: string } | { kind: 'back' } | undefined
+
+/** Update (a tour needs a newer Code Journeys): the extension's page in the Extensions view. */
+export async function openExtensionPage(id: string): Promise<void> {
+  await vscode.commands.executeCommand('extension.open', id)
+}
 
 export class PrPage {
   private offer: PrOffer | undefined
   private change: PrChange | undefined
   private passedOver: readonly PassedOver[] = []
+  /** What the page was last built with (built again after signing in). */
+  private built: Parameters<PrPage['build']>[0] | undefined
 
   constructor(private readonly ctx: PrContext) {}
 
   private get prNumber(): number { return this.ctx.prNumber }
 
-  /** The page, built for the panel. `asked`: "Write my own" (the offer even for a small change). */
-  async build(o: { asked?: boolean; passedOver: readonly PassedOver[] }): Promise<PrOffer> {
+  /** The page, built for the panel. `asked`: "Write my own" (the offer even for a small change); `back`: the way back
+   *  to the tour shown. */
+  async build(o: { asked?: boolean; back?: string; passedOver: readonly PassedOver[] }): Promise<PrOffer> {
     const { intent } = this.ctx
     const wt = this.ctx.worktree
     this.passedOver = o.passedOver
@@ -43,7 +59,9 @@ export class PrPage {
     const ref = { ...this.ctx.ref, head: (await headOf(wt)) ?? intent.head }
     const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: UNKNOWN_CHANGE_STEPS }
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
+    this.built = o
     const [cli, info] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref)])
+    const signIn = !info && intent.host === 'github.com' && !(await githubSignedIn())
     this.offer = pageOf({
       n: this.prNumber,
       repo: intent.repo,
@@ -58,15 +76,19 @@ export class PrPage {
       passedOver: o.passedOver,
       rel: (f) => path.relative(wt, f).split(path.sep).join('/'),
       asked: o.asked,
+      back: o.back,
+      signIn,
+      noDeps: depsMissing(wt),
     })
     return this.offer
   }
 
-  /** A small change: the diff is the review; its first file opens at once (not when the person asked for the offer). */
-  async openSmallChange(o: { asked?: boolean }): Promise<void> {
+  /** A small change: the diff is the review; its first file opens at once (not when the person asked for the offer,
+   *  nor when they came from a tour). */
+  async openSmallChange(o: { asked?: boolean; back?: string }): Promise<void> {
     const diff = await this.ctx.change()
     const first = diff?.files[0]
-    if (diff && first && this.offer && !this.offer.copy && !this.offer.closed && !o.asked) {
+    if (diff && first && this.offer && !this.offer.copy && !this.offer.closed && !o.asked && !o.back) {
       await openDiff(this.ctx.worktree, diff.from, first, this.prNumber)
     }
   }
@@ -85,9 +107,20 @@ export class PrPage {
       case 'diff': return this.openChangedFile(p)
       case 'files': return this.pickFile()
       case 'remove': return removeThisWorktree(this.ctx.worktree, this.ctx.ports.store)
-      case 'update': return this.openExtensionPage()
+      case 'update': return openExtensionPage(this.ctx.ports.extensionId)
       case 'openFile': return this.openBroken()
+      case 'tour': return { kind: 'back' }
+      case 'signin': return this.signIn()
     }
+  }
+
+  /** Sign in to GitHub: the page again, with the title GitHub can tell now. */
+  private async signIn(): Promise<void> {
+    if (!(await signInToGitHub()) || !this.built || !this.offer) return
+    const state = this.offer.state
+    const offer = await this.build(this.built)
+    this.offer = state ? { ...offer, state } : offer
+    this.ctx.ports.mapPanel.updateOffer(this.offer)
   }
 
   /** A changed file's diff. */
@@ -102,11 +135,6 @@ export class PrPage {
     if (!d) return
     const picked = await vscode.window.showQuickPick(d.files, { title: `Pull request #${this.prNumber}: changed files`, placeHolder: 'Open its diff' })
     if (picked) await openDiff(this.ctx.worktree, d.from, picked, this.prNumber)
-  }
-
-  /** Update (a tour needs a newer Code Journeys): the extension's page. */
-  private async openExtensionPage(): Promise<void> {
-    await vscode.commands.executeCommand('extension.open', this.ctx.ports.extensionId)
   }
 
   /** The tour file that can't be read, at the line it fails on. */

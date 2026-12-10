@@ -13,13 +13,13 @@ import type { PrIntent } from './intent'
 import { openFolderAt } from './openFolders'
 import type { ReviewStore } from './prRecords'
 import { prDiff, remoteOf, type PrDiff } from './tourGit'
-import { findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
+import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
 
 /** What the tour needs of the other features, and where it keeps its files. */
 export interface PrTourPorts {
   journeys: Pick<Journeys, 'setTour' | 'followTo'>
   mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update' | 'offering' | 'close'>
-  tour: Pick<TourApi, 'walkJourney'>
+  tour: Pick<TourApi, 'walkJourney' | 'touring' | 'endJourney'>
   /** The extension's global storage folder (personal tours are kept there, never in the worktree). */
   storage: string
   /** The worktrees' records (and what GitHub says of their pull requests). */
@@ -54,6 +54,9 @@ export class PrContext implements vscode.Disposable {
 
   /** The person's own tour of the pull request (where a written or copied tour is saved). */
   get personalFile(): string { return personalTourFile({ personalDir: this.personalDir, ref: this.ref }) }
+
+  /** The author's tour as the person refreshed it (beside their own tour, never in its place). */
+  get copyFile(): string { return authorCopyFile({ personalDir: this.personalDir, ref: this.ref }) }
 
   private get personalDir(): string { return `${this.ports.storage}/pr-tours` }
 

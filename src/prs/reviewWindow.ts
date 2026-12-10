@@ -12,6 +12,7 @@ import { fireAndForget } from '../platform/run'
 import { intentOf, takeIntent, type PrIntent } from './intent'
 import { openPrLink, type OpenPrDeps } from './openPr'
 import { recordOf, type ReviewStore } from './prRecords'
+import { forgetRecent } from './recents'
 import { PrView } from './prView'
 import { HEARTBEAT_MS, repoKeyOf } from './reviewWindows'
 import { PrTourController, type PrTourPorts } from './tourController'
@@ -19,6 +20,8 @@ import { headOf } from './tourGit'
 
 /** How often a review window looks for a link handed to it. */
 const REQUEST_POLL_MS = 500
+/** VS Code adds the window's folder to Open Recent as it opens: taken off after this. */
+const RECENT_AFTER_MS = 3000
 
 /** Why this window was opened, when a pull request link opened it (taken once, at start). */
 let pending: PrIntent | undefined
@@ -83,6 +86,7 @@ export class ReviewWindow implements vscode.Disposable {
   private async showTour(intent: PrIntent): Promise<void> {
     this.current?.dispose()
     this.current = new PrTourController(intent, this.ports)
+    this.current.onDidChange(() => this.view.refresh())
     await this.register(intent)
     await this.current.start()
     this.view.refresh()
@@ -95,6 +99,7 @@ export class ReviewWindow implements vscode.Disposable {
     this.registered = true
     hideInReviewWindow()
     fireAndForget(setCtx('codeNotes.prWindow', true), 'prs: context')
+    forgetRecent(intent.worktree, RECENT_AFTER_MS)
     const open = { session: this.session, worktree: intent.worktree, repoKey: repoKeyOf(intent), pr: intent.pr }
     const say = () => fireAndForget(this.store.sayOpen({ ...open, at: Date.now() }), 'prs: say open')
     say()

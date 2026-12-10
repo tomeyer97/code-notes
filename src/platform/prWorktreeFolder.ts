@@ -27,3 +27,14 @@ export function isPrWorktreeFolder(dir: string): boolean {
   if (prOfWorktreeName(path.basename(dir)) === undefined) return false
   try { return fs.statSync(path.join(dir, '.git')).isFile() } catch { return false }
 }
+
+/** In a pull request's worktree the notes folder ignores everything in it, itself too (`*` in its own .gitignore): a
+ *  note or a tour being written there never shows as an edit of the pull request. A .gitignore that is there already
+ *  (the branch's) is left as it is. */
+export function ignoreNotesInWorktree(dir: string, notesFolder: string): void {
+  if (!isPrWorktreeFolder(dir)) return
+  const file = path.join(dir, notesFolder, '.gitignore')
+  if (fs.existsSync(file)) return
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, '*\n')
+}

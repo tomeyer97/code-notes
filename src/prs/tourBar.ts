@@ -7,19 +7,20 @@ import { changedRanges, changedSteps, type LineRange } from '../core/prDiffMap'
 import { behindText, tourByline, type TourBehind } from '../core/prTour'
 import type { LoadedJourney } from '../journeys/steps'
 import { fileOf } from '../journeys/steps'
-import { commitsBehind, diffHunks, headOf, lastAuthor } from './tourGit'
-import { otherTour, stepCount, type FoundTour } from './tourLookup'
+import { addedBy, commitsBehind, diffHunks, headOf } from './tourGit'
+import { otherTour, tourTitle, type FoundTour } from './tourLookup'
 
-/** What the bar knows of a tour before it is shown. */
+/** What the bar knows of a tour before it is shown: whose it is (`by`, without how it stands), how it stands. */
 export interface TourStanding { by: string; behind?: TourBehind; behindText: string; head?: string }
 
-/** Who shared it, for which commit, how it stands. `author`: the pull request's author (when git doesn't say). */
+/** Who shared it (as the tour says, else who added its file), for which commit, how it stands. `author`: the pull
+ *  request's author (when neither says). */
 export async function standing(wt: string, found: FoundTour, author?: string): Promise<TourStanding> {
   const head = await headOf(wt)
   const written = found.pr?.head
   const behind = written && head && written !== head ? await commitsBehind(wt, written, head) : undefined
-  const sharer = found.source === 'personal' ? undefined : (await lastAuthor(wt, path.relative(wt, found.file))) ?? author
-  const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined, behind }))
+  const sharer = found.source === 'personal' ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
+  const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined }))
   return definedOnly({ by, behind, behindText: behindText(behind), head: head || undefined })
 }
 
@@ -29,7 +30,7 @@ export const stepRanges = (lj: LoadedJourney): (LineRange & { file: string })[] 
 
 /** The steps on lines the pull request changed (against where it left the base branch, `from`). */
 export async function stepsOnChange(wt: string, from: string, lj: LoadedJourney): Promise<number[]> {
-  const hunks = await diffHunks(wt, from)
+  const hunks = await diffHunks(wt, from, 'HEAD')
   if (!hunks) return []
   const ranges = new Map([...hunks].map(([f, hs]) => [f, changedRanges(hs)]))
   return changedSteps(ranges, stepRanges(lj))
@@ -38,8 +39,5 @@ export async function stepsOnChange(wt: string, from: string, lj: LoadedJourney)
 /** The other tour's label: yours beside the author's, the author's beside yours. */
 export function otherLabel(shown: FoundTour, all: readonly FoundTour[]): string | undefined {
   const other = otherTour(shown, all)
-  if (!other) return undefined
-  const n = stepCount(other)
-  const steps = `${n} step${n === 1 ? '' : 's'}`
-  return other.source === 'personal' ? `Your tour (${steps})` : `Author's tour (${steps})`
+  return other && tourTitle(other)
 }

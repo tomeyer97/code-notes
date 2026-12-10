@@ -4,22 +4,20 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
-import { atCommit } from './diffView'
+import { atCommit, atHead } from './diffView'
 import type { PrTourController } from './tourController'
-import { stepCount, type FoundTour } from './tourLookup'
+import { stepCount, tourName } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
 type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]> }
 
-/** Show Pull Request's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
+/** Show the PR Tour's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
 export interface ShowPrArg { which: 'other' }
 export const OTHER_TOUR: ShowPrArg = { which: 'other' }
 type ShowPrArgs = [] | [ShowPrArg]
 export const isOtherTour = (arg: unknown): boolean => (arg as Partial<ShowPrArg> | undefined)?.which === 'other'
-
-const tourLabel = (t: FoundTour) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
 
 export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   private readonly changes = new vscode.EventEmitter<void>()
@@ -41,22 +39,26 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
 
   private head(t: PrTourController, rec: PrRecord | undefined): Row {
     const { intent } = t.ctx
-    const item = new vscode.TreeItem(`#${intent.pr}${rec?.title ? ` · ${rec.title}` : ''}`)
+    // The title, else the branch: a pull request is told apart by more than its number.
+    const name = rec?.title ?? intent.branch
+    const item = new vscode.TreeItem(`#${intent.pr}${name ? ` · ${name}` : ''}`)
     item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
     item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')
-    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
+    item.command = { command: Cmd.showPullRequest, title: 'Show the PR Tour' }
     return { item }
   }
 
   /** The tour shown (click: it again) and the other one (click: it opens instead); none yet: the page. */
   private tourRows(t: PrTourController): Row[] {
     const shown = t.shownTour
-    if (!shown) return [this.tourRow('No tour yet', undefined, [])]
+    // The author's tour that needs a newer Code Journeys is named too (never dropped without a word).
+    const newer = t.newerAuthorTour ? [this.tourRow('Author\'s tour', 'needs a newer Code Journeys', [])] : []
+    if (!shown) return newer.length ? newer : [this.tourRow('No tour yet', undefined, [])]
     const other = t.other
     return [
-      this.tourRow(tourLabel(shown), `${stepCount(shown)} steps · shown`, []),
-      ...(other ? [this.tourRow(tourLabel(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : []),
+      this.tourRow(tourName(shown), `${stepCount(shown)} steps · shown`, []),
+      ...(other ? [this.tourRow(tourName(other), `${stepCount(other)} steps`, [OTHER_TOUR])] : newer),
     ]
   }
 
@@ -64,7 +66,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     const item = new vscode.TreeItem(label)
     if (description) item.description = description
     item.iconPath = new vscode.ThemeIcon('map')
-    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: args }
+    item.command = { command: Cmd.showPullRequest, title: 'Show the PR Tour', arguments: args }
     return { item }
   }
 
@@ -76,13 +78,13 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
       kids: async () => {
         const d = await t.ctx.change()
         const wt = t.ctx.worktree
-        return (d?.files ?? []).map((f) => {
+        return Promise.all((d?.files ?? []).map(async (f) => {
           const file = new vscode.TreeItem(path.basename(f))
           file.description = path.dirname(f) === '.' ? '' : path.dirname(f)
           file.resourceUri = vscode.Uri.file(path.join(wt, f))
-          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), file.resourceUri, `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
+          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), await atHead(wt, f), `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
           return { item: file }
-        })
+        }))
       },
     }
   }

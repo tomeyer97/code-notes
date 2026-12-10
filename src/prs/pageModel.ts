@@ -12,7 +12,11 @@ import type { PrOffer, PrOfferNote } from '../protocol/map'
 import type { PassedOver } from './tourLookup'
 
 /** What GitHub said of the pull request (any of it may be unknown). */
-export interface PrInfo { title?: string; state?: 'open' | 'closed' | 'merged'; base?: string }
+export interface PrInfo {
+  title?: string; state?: 'open' | 'closed' | 'merged'; base?: string
+  /** The head commit, the head branch and the author's login (Open Pull Request… builds its link from them). */
+  head?: string; branch?: string; author?: string
+}
 
 export interface PageInput {
   n: number
@@ -34,7 +38,15 @@ export interface PageInput {
   rel(file: string): string
   /** "Write my own": the offer even when the change is small (the person asked for it). */
   asked?: boolean
+  /** The way back to the tour that was shown ("‹ Author's tour (4 steps)"). */
+  back?: string
+  /** GitHub didn't say (no title) and VS Code isn't signed in to GitHub: one line offers to sign in. */
+  signIn?: boolean
+  /** The worktree's dependencies aren't installed: errors about missing packages are not the pull request's. */
+  noDeps?: boolean
 }
+
+export const NO_DEPS = 'Dependencies aren\'t installed in this worktree: errors about missing packages aren\'t the PR\'s.'
 
 export const NO_CLI = 'Claude Code isn\'t installed here: copy the prompt into your own agent.'
 
@@ -78,12 +90,15 @@ export function pageOf(i: PageInput): PrOffer {
   const small = !!i.diff && changeSize(i.diff.numstat).small && !i.asked
   const blocked = tourNotes(i)
   const notes: PrOfferNote[] = [...blocked]
+  if (i.signIn && !i.info?.title) notes.push({ text: 'Sign in to GitHub to see the title.', action: { label: 'Sign in', id: 'signin' } })
   if (i.fork && !closed) notes.push({ text: 'From a fork: its files may carry instructions aimed at your agent.', warn: true })
   if (small && !closed) notes.push({ text: smallLine(i.diff!.numstat) })
+  if (i.noDeps && !closed) notes.push({ text: NO_DEPS })
   const offer = !closed && !small
   const write = writeOffer(offer, i.cli, blocked.length > 0)
   const repo = i.host === DEFAULT_HOST ? i.repo : `${i.host}/${i.repo}`
   return definedOnly({
+    back: i.back,
     title: i.info?.title ? `#${i.n} · ${i.info.title}` : `Pull request #${i.n}`,
     sub: [repo, i.branch && i.base ? `${i.branch} → ${i.base}` : i.branch].filter(Boolean).join(' · '),
     closed,

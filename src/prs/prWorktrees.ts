@@ -3,6 +3,7 @@
 // with `git worktree remove`. Ones with edits or notes are removed only when the person confirmed it; cancelling that
 // question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
+import { baseName, shortList } from '../core/changedFiles'
 import { gitTry, statusPaths } from '../platform/git'
 import { prOfWorktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
@@ -21,11 +22,19 @@ export function prOfWorktree(clone: string, wt: string): number | undefined {
   return prOfWorktreeName(path.basename(wt))
 }
 
-/** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own. */
+/** Note files in the worktree's notes folder that git doesn't track (ignored or new): the person's own (not the
+ *  deleted ones, nor a tour being written). */
 async function notesIn(wt: string, notesFolder: string): Promise<number> {
   const st = await gitTry(wt, ['status', '--porcelain', '--ignored', '--untracked-files=all', '--', notesFolder])
   if (!st.ok) return 0
-  return st.out.split('\n').filter((l) => /^(!!|\?\?) /.test(l) && /\.json$/.test(l) && !/\/\.trash\//.test(l)).length
+  return st.out.split('\n').filter((l) => /^(!!|\?\?) /.test(l) && /\.json$/.test(l) && !/\/\.(trash|writing)\//.test(l)).length
+}
+
+/** The edited files of `git status --porcelain=v2 -z` output: Code Journeys' own new files in the notes folder (a note,
+ *  a tour being written) are not edits of the pull request. */
+export function editedPaths(out: string, notesFolder: string): string[] {
+  const own = new Set(out.split('\0').filter((r) => r.startsWith('? ')).map((r) => r.slice(2)).filter((p) => p.startsWith(`${notesFolder}/`)))
+  return statusPaths(out).filter((p) => !own.has(p))
 }
 
 /** The clone's pull request worktrees, by number. */
@@ -37,7 +46,7 @@ export async function listPrWorktrees(clone: string, notesFolder = '.code-notes'
     const pr = prOfWorktree(clone, wt)
     if (pr === undefined) continue
     const status = await gitTry(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all'])
-    const edited = status.ok ? statusPaths(status.out) : []
+    const edited = status.ok ? editedPaths(status.out, notesFolder) : []
     out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder) })
   }
   return out.sort((a, b) => a.pr - b.pr)
@@ -65,11 +74,12 @@ export async function removePrWorktrees(clone: string, picked: readonly ListedWo
   return r
 }
 
-/** What removing the worktree would lose: ["2 edited files", "1 note of yours"] (or "uncommitted changes" when git
- *  can't list them); [] for nothing. */
+/** What removing the worktree would lose: ["1 edited file (README.md)", "1 note of yours"] (or "uncommitted changes"
+ *  when git can't list them); [] for nothing. */
 export function lostWork(w: ListedWorktree): string[] {
+  const n = w.edited.length
   return [
-    w.edited.length ? `${w.edited.length} edited file${w.edited.length === 1 ? '' : 's'}` : w.dirty ? 'uncommitted changes' : '',
+    n ? `${n} edited file${n === 1 ? '' : 's'} (${shortList(w.edited.map(baseName))})` : w.dirty ? 'uncommitted changes' : '',
     w.notes ? `${w.notes} note${w.notes === 1 ? '' : 's'} of yours` : '',
   ].filter(Boolean)
 }

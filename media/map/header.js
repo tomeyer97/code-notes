@@ -19,10 +19,11 @@ export function makeHeader(ctx) {
     return b
   }
 
-  /** In a pull request's window, over a journey a tour step led to: back to the tour, in place of "‹ Journeys". */
+  /** In a pull request's window, in place of "‹ Journeys": over its tour, "‹ PR #4" (the pull request's page); over a
+   *  journey a tour step led to, "‹ PR #4 tour" (back to the tour). */
   function prBackButton(label) {
     const b = el('button', 'link homeb prback', label)
-    b.title = 'Back to the pull request\'s tour'
+    b.title = /tour$/.test(label) ? 'Back to the pull request\'s tour' : 'The pull request: its files and tours'
     b.onclick = () => post({ type: 'prTour', action: 'back' })
     return b
   }

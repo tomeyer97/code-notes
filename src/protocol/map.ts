@@ -113,9 +113,11 @@ export interface CheckInfo {
   stops?: { id: string; n: number; step: number; text: string; state: string; cur?: boolean }[]
 }
 
-/** What a pull request tour's line does: Refresh (any tour; a shared one becomes your own copy first), Write my own,
- *  the other tour (yours, the author's), Add this tour to the pull request, back to the tour (from another journey). */
-export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back'
+/** What a pull request tour's line does: Refresh (any tour; a shared one is copied first), Write my own, the other tour
+ *  (yours, the author's), Add this tour to the pull request; `back`: the header's crumb (over the tour: the pull
+ *  request's page; over another journey: back to the tour); `missed`: the diff since the tour's commit; `uncovered`: the
+ *  diff of the changed files no step covers. */
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update'
 
 /** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Shared by Ann
  *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
@@ -123,11 +125,13 @@ export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back'
  *  tour" goes back to it. */
 export interface PrTourInfo {
   prTour?: {
-    /** The whole byline, ready to show (core/prTour.ts tourByline): "Shared by Ann · written with Claude · for
-     *  a1b2c3d · 1 commit behind". Its actions follow it on the same line. */
+    /** Whose it is, written with what, for which commit (core/prTour.ts tourByline): "Shared by Ann · written with
+     *  Claude · for a1b2c3d". Its actions follow it on the same line. */
     by: string
-    /** The tour is behind or rewritten (the line is amber). */
-    behind?: boolean
+    /** How far behind the worktree it is ("1 commit behind", "rewritten (force-push)"): amber, after `by`. */
+    behind?: string
+    /** What the tour misses can be shown (`missed`: the diff from its commit to the head). */
+    missed?: boolean
     /** Show Refresh (a flag: the label is the page's). */
     refresh?: boolean
     /** Show Write my own (a flag: the label is the page's). */
@@ -137,18 +141,22 @@ export interface PrTourInfo {
     other?: string
     /** The steps on lines the pull request changed (the others show context). */
     changed?: number[]
-    /** After a Refresh: changes the tour doesn't cover ("Not in the tour: a.js, b.js"). */
+    /** The changed files no step covers ("Not in the tour: a.js, b.js"; after a Refresh "… new changes in a.js"): Show
+     *  opens their diff. */
     notCovered?: string
+    /** The author's tour is there but needs a newer Code Journeys (beside your own): said, with Update. */
+    newer?: boolean
     /** Show Add this tour to the pull request: `offer` the button, `sharing` it disabled while the tour is pushed. */
     share?: 'offer' | 'sharing'
   }
-  /** Another journey is shown in a pull request's window: the label of the link back to its tour ("‹ the tour"). */
+  /** In a pull request's window, the header's crumb in place of "‹ Journeys": over its tour "‹ PR #4" (its page), over
+   *  another journey "‹ PR #4 tour" (back to the tour). */
   prBack?: string
 }
 
 /** What the pull request page's buttons and links do: write the tour, copy the prompt, open a file's diff (`path`),
  *  list all changed files, remove the worktree, update Code Journeys, open the tour file that can't be read. */
-export type PrOfferAction = 'write' | 'copy' | 'diff' | 'files' | 'remove' | 'update' | 'openFile'
+export type PrOfferAction = 'write' | 'copy' | 'diff' | 'files' | 'remove' | 'update' | 'openFile' | 'tour' | 'signin'
 
 /** One line on the pull request page, with at most one action ("This PR's tour needs a newer Code Journeys · Update"). */
 export interface PrOfferNote { text: string; action?: { label: string; id: PrOfferAction }; warn?: boolean }
@@ -157,6 +165,8 @@ export interface PrOfferNote { text: string; action?: { label: string; id: PrOff
  *  one (never written on its own). `write`: the Write button ('main'), a link beside other news ('link'), none (a
  *  small change, a closed pull request, no Claude Code: then `why`, one line). */
 export interface PrOffer {
+  /** The way back to the tour that was shown ("‹ Author's tour (4 steps)"; action 'tour'), when there is one. */
+  back?: string
   /** "#42 · Refunds by staff" (the number alone when the title can't be read). */
   title: string
   /** "owner/name · feature-x → main". */
@@ -205,7 +215,7 @@ export type ToMap =
   /** Where the walk is now. */
   | ({ type: 'tour' } & TourInfo)
   /** The journey list in front. */
-  | { type: 'home' }
+  | { type: 'home'; on?: false }
   /** A journey for the home's preview, and which of its steps are stale since when. */
   | { type: 'preview'; key: string; journey: Journey; stale: { n: number; when: string }[] }
   /** A pull request without a tour: the offer, in place of a journey. */

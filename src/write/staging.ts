@@ -3,6 +3,7 @@
 // closed mid-run) is swept a day later. No vscode API here (unit-tested in test/writeStaging.test.ts).
 import * as fs from 'fs'
 import * as path from 'path'
+import { ignoreNotesInWorktree } from '../platform/prWorktreeFolder'
 import { report } from '../platform/run'
 
 /** The staging folders' folder, inside the notes folder. */
@@ -28,6 +29,7 @@ export function stagingFolder(repo: string, notesFolder: string): Staging {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const stage = `${notesFolder}/${STAGING}/${id}`
   const dir = path.join(repo, stage)
+  ignoreNotesInWorktree(repo, notesFolder)
   fs.mkdirSync(dir, { recursive: true })
   return { id, stage, dir, cleanup: () => { remove(dir); removeIfEmpty(path.dirname(dir)) } }
 }

@@ -4,18 +4,28 @@
 //       (its `pr.number`: an old tour of a branch name used again is not);
 //   (c) the person's own tour, outside the worktree (the extension's storage), keyed by host + repository + number;
 //   (d) none: the panel offers to write one.
+// The author's tour refreshed by the person is a copy beside the personal tour (<number>.author.json): it stands in for
+// the author's tour it was copied from while that is unchanged (an author's newer tour wins). The person's own tour is
+// never overwritten by it.
 // The first is shown; the others found stay reachable (the author's tour and your own, both). A file that is there
 // but can't be walked is passed over and said why: a newer format, or a file that can't be read (with its line). No
 // vscode here (unit-tested).
+import { createHash } from 'crypto'
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
-import { readPrTour, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
+import { readPrTour, sharedByOf, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
 import { readJson } from '../platform/jsonFile'
 
 export type TourSource = 'check' | 'shared' | 'personal'
 
 /** A tour found: where (`file`, absolute), what it is, and the pull request it records (none in a check file). */
-export interface FoundTour { source: TourSource; file: string; tour: Record<string, unknown>; pr?: PrRef }
+export interface FoundTour {
+  source: TourSource; file: string; tour: Record<string, unknown>; pr?: PrRef
+  /** The author's tour, refreshed by the person: a copy in the extension's storage (refreshed in place). */
+  copy?: true
+  /** Who shared it, as the tour says (`pr.sharedBy`). */
+  sharedBy?: string
+}
 
 /** A file that was there but can't be walked: `newer` (a later Code Journeys reads it), `broken` (fix it), `other` (it is
  *  another pull request's). */
@@ -73,12 +83,27 @@ const tourFile = (source: 'shared' | 'personal', at: (i: LookupInput) => string 
   if (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number) {
     return { file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: 'other' }
   }
-  return { source, file, tour: t.tour, pr: t.pr }
+  const sharedBy = sharedByOf(t.tour)
+  return { source, file, tour: t.tour, pr: t.pr, ...(sharedBy ? { sharedBy } : {}) }
 }
 
 /** The personal tour's absolute path. A host's port (`:8443`) is written `_8443`: a colon is no file name on Windows. */
 export const personalTourFile = (i: Pick<LookupInput, 'personalDir' | 'ref'>) =>
   path.join(i.personalDir, i.ref.host.replace(/:/g, '_'), ...i.ref.repo.split('/'), `${i.ref.number}.json`)
+
+/** The author's tour refreshed by the person: beside the personal tour, never in its place. */
+export const authorCopyFile = (i: Pick<LookupInput, 'personalDir' | 'ref'>) => personalTourFile(i).replace(/\.json$/, '.author.json')
+
+/** What an author's tour is, as a copy records it (`copyOf`): the copy stands in for it while it is unchanged. */
+export const tourHash = (tour: Record<string, unknown>) => createHash('sha256').update(JSON.stringify(tour)).digest('hex').slice(0, 16)
+
+/** The copy of the author's tour, in place of the tour it was copied from (when that is unchanged). */
+async function withCopy(i: LookupInput, all: FoundTour[]): Promise<FoundTour[]> {
+  const c = await tourFile('shared', authorCopyFile)(i)
+  if (!c || !('tour' in c)) return all
+  const of = c.tour.copyOf
+  return all.map((t) => (t.source !== 'personal' && tourHash(t.tour) === of ? { ...c, source: t.source, copy: true as const } : t))
+}
 
 const PLACES: Place[] = [
   { source: 'check', at: inCheckFile },
@@ -95,7 +120,8 @@ export async function findPrTour(i: LookupInput): Promise<LookupResult> {
     if ('tour' in r) all.push(r)
     else passedOver.push({ source: p.source, ...r })
   }
-  return { ...(all[0] ? { found: all[0] } : {}), all, passedOver }
+  const tours = await withCopy(i, all)
+  return { ...(tours[0] ? { found: tours[0] } : {}), all: tours, passedOver }
 }
 
 /** The other tour of the pull request beside `shown`: yours beside the author's (shared or in the check file), the
@@ -105,6 +131,15 @@ export const otherTour = (shown: FoundTour, all: readonly FoundTour[]): FoundTou
 
 /** How many steps a tour has (0 when its steps can't be counted). */
 export const stepCount = (t: Pick<FoundTour, 'tour'>): number => (Array.isArray(t.tour.steps) ? t.tour.steps.length : 0)
+
+/** "Your tour", "Author's tour". */
+export const tourName = (t: Pick<FoundTour, 'source'>) => (t.source === 'personal' ? 'Your tour' : 'Author\'s tour')
+
+/** "Author's tour (4 steps)". */
+export function tourTitle(t: Pick<FoundTour, 'source' | 'tour'>): string {
+  const n = stepCount(t)
+  return `${tourName(t)} (${n} step${n === 1 ? '' : 's'})`
+}
 
 /** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
 export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`

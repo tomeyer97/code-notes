@@ -16,6 +16,11 @@ import { el, button } from '../common.js'
 export function offerView(offer, post) {
   const page = el('div', 'proffer')
   const header = el('header')
+  if (offer.back) {
+    const back = button('link homeb prback', offer.back, offerAct(post, 'tour'))
+    back.title = 'Back to the tour'
+    header.append(back)
+  }
   header.append(el('h1', 'q', offer.title), el('p', 'qsub', offer.sub))
   if (offer.closed) header.append(el('p', 'prclosed', offer.closed))
   page.append(header)
@@ -120,9 +125,9 @@ function tourButton(a, post) {
 }
 
 /**
- * The tour's line under the header: "Shared by Ann · written with Claude · for a1b2c3d · 1 commit behind · Refresh ·
- * Write my own · Your tour (3 steps)" (amber when behind); what a Refresh found missing; Add this tour to the pull
- * request (its author only). None for other journeys.
+ * The tour's line under the header: "Shared by Ann · written with Claude · for a1b2c3d" (muted), then how it stands,
+ * amber ("1 commit behind": a link to what the tour misses), then Refresh · Write my own · Your tour (3 steps); what a
+ * Refresh found missing (Show: its diff); Add this tour to the pull request (its author only). None for other journeys.
  * @param {PrTourInfo['prTour']} pr
  * @param {Post} post
  */
@@ -134,10 +139,21 @@ export function prTourLines(pr, post) {
     { shown: !!pr.own, cls: 'prown', label: 'Write my own', action: 'own' },
     { shown: !!pr.other, cls: 'prother', label: pr.other ?? '', action: 'other' },
   ]
-  const line = el('p', pr.behind ? 'prline prbehind' : 'prline', pr.by)
+  const line = el('p', 'prline', pr.by)
+  if (pr.behind) line.append(' · ', behindPart(pr, post))
   for (const a of acts) if (a.shown) line.append(' · ', tourButton(a, post))
   const out = [line]
-  if (pr.notCovered) out.push(el('p', 'prline prbehind prmissing', pr.notCovered))
+  if (pr.newer) {
+    const newer = el('p', 'prline prnewer', 'Author\'s tour needs a newer Code Journeys')
+    newer.append(' · ', tourButton({ cls: 'prupdate', label: 'Update', action: 'update' }, post))
+    out.push(newer)
+  }
+  if (pr.notCovered) {
+    const missing = el('p', 'prline prmissing')
+    missing.append(el('span', 'prbehind', pr.notCovered))
+    missing.append(' · ', tourButton({ cls: 'prshow', label: 'Show', action: 'uncovered', title: 'Their diff' }, post))
+    out.push(missing)
+  }
   if (pr.share) {
     const sharing = pr.share === 'sharing'
     const share = el('p', 'prsharel')
@@ -153,11 +169,17 @@ export function prTourLines(pr, post) {
   return out
 }
 
-/** A step's tag on the storyline of a pull request's tour: on the change, or context. Undefined: not a PR tour. */
+/** "1 commit behind", amber: a link to the diff the tour misses when there is one to show. */
+function behindPart(pr, post) {
+  if (!pr.missed) return el('span', 'prbehind', pr.behind)
+  return tourButton({ cls: 'prbehind prmissed', label: pr.behind, action: 'missed', title: 'What the tour doesn\'t cover: the diff since its commit' }, post)
+}
+
+/** A step's tag on the storyline of a pull request's tour: "context" on a step the change didn't touch (the steps on
+ *  the change, the usual case, carry none). Undefined: not a PR tour, or a step on the change. */
 export function stepTag(pr, n) {
-  if (!pr?.changed) return undefined
-  const on = pr.changed.includes(n)
-  const t = el('span', on ? 'prtag on' : 'prtag', on ? 'changed' : 'context')
-  t.title = on ? 'This step is on lines the pull request changed' : 'Code the change relies on, not changed by it'
+  if (!pr?.changed || pr.changed.includes(n)) return undefined
+  const t = el('span', 'prtag', 'context')
+  t.title = 'Code the change relies on, not changed by it'
   return t
 }

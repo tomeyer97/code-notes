@@ -129,5 +129,14 @@ export function canShareTour(o: { login?: string; author?: string; sameRepo: boo
 /** How long writing a tour of `hi` steps takes, about ("about 3 min"; measured: 3 steps ~1 min, 10 steps ~2.5 min). */
 export const writeEstimate = (hi: number) => `about ${Math.max(1, Math.ceil(0.5 + hi * 0.2))} min`
 
-/** The tour as it is shared or saved: `pr` set to `ref` (any `pr` it had replaced). */
-export const withPr = (tour: Record<string, unknown>, ref: PrRef): Record<string, unknown> => ({ ...tour, pr: { ...ref } })
+/** Who shared a tour (`pr.sharedBy`: written when it is added to the pull request), if it says. */
+export function sharedByOf(tour: unknown): string | undefined {
+  const by = ((tour as { pr?: { sharedBy?: unknown } } | null)?.pr)?.sharedBy
+  return typeof by === 'string' && by.trim() ? by.trim().slice(0, 100) : undefined
+}
+
+/** The tour as it is shared or saved: `pr` set to `ref` (any `pr` it had replaced; who shared it kept). */
+export function withPr(tour: Record<string, unknown>, ref: PrRef): Record<string, unknown> {
+  const sharedBy = sharedByOf(tour)
+  return { ...tour, pr: { ...ref, ...(sharedBy ? { sharedBy } : {}) } }
+}
