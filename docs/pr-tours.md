@@ -300,7 +300,11 @@ PR comment's Action reads too, so the comment and the panel never disagree about
 A file that is there but can't be walked is passed over and said on the page, not only in the log: a newer format
 ("This PR's tour needs a newer Code Journeys · Update", Write then only a link; beside your own tour, under its header
 and in the sidebar: "Author's tour needs a newer Code Journeys · Update"), a file that can't be read ("The tour in
-.code-notes/tours/x.json (line 12) can't be read · Open the file").
+.code-notes/tours/x.json (line 12) can't be read · Open the file"; beside your own tour, under its header and in the
+sidebar: "Author's tour can't be read · Open the file"; your own, by its name, never its storage path: "Your tour (line
+4) can't be read"). Your own tour files (yours and your copy of the author's) are watched while the window is open:
+one that turns unreadable is said at once ("Your tour of #2 can't be read (line 4)." with **Open the file**), and the
+tour is never shown again from memory.
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Tour by Ann · written with Claude · for a1b2c3d ·
