@@ -5,12 +5,13 @@
 // step covers is said, and "Add steps for the new changes" (addSteps.ts) runs the agent for just those commits. A tour
 // at the head whose steps lost their lines: Refresh Journey's rewrite. And what the tour leaves out, in words, hunk by
 // hunk: when it opens ("Not in the tour: a.js line 12"); after a Refresh, the new commits' ("… new changes at a.js line
-// 3"). No vscode here: the controller (tourController.ts) hands in the rewrite and the opening (unit-tested).
+// 3"). No vscode here: the controller (tourController.ts) hands in the rewrite and the opening, and shows what a
+// Refresh returns (unit-tested).
 import { baseName, shortList } from '../../core/changedFiles'
 import { uncoveredHunks, type Gap } from '../../core/prDiffMap'
 import { shortSha } from '../../core/prLink'
 import { withPr, type PrRef } from '../../core/prTour'
-import type { LoadedJourney } from '../../journeys/steps'
+import { staleSteps, type LoadedJourney } from '../../journeys/steps'
 import { isOwn } from './ownTour'
 import { readPersonalTour, savePersonalTour } from './personalTour'
 import type { PrContext } from './prContext'
@@ -48,7 +49,7 @@ export async function refreshed(o: { wt: string; lj: LoadedJourney; written: str
 }
 
 /** What a Refresh needs of the window's tour: the tour shown and its journey (both change as the copy opens), the
- *  opening of a kept tour, Refresh Journey's rewrite, and where the changes it leaves out are said. */
+ *  opening of a kept tour, and Refresh Journey's rewrite. */
 export interface RefreshDeps {
   ctx: Pick<PrContext, 'worktree' | 'ref' | 'intent' | 'copyFile' | 'say'>
   shown(): FoundTour | undefined
@@ -58,17 +59,20 @@ export interface RefreshDeps {
   openFile(file: string): Promise<LoadedJourney | undefined>
   /** Rewrites the steps out of date of journey `key` (Refresh Journey's run); false when it didn't. */
   rewrite(key: string): Promise<boolean>
-  /** The new commits have changes no step covers: the line, and the changes with the commit they are counted from. */
-  notCovered(line: string, gaps: TourGaps | undefined): void
 }
 
-/** Refresh of the tour shown (`lj`): a shared one copied first, then refreshed as the person's. */
-export async function refreshTour(lj: LoadedJourney, d: RefreshDeps): Promise<void> {
+/** What a Refresh found the new commits change that no step covers: the line to show, and the changes with the
+ *  commit they are counted from (undefined: none to show). */
+export interface NotCovered { line: string; gaps: TourGaps | undefined }
+
+/** Refresh of the tour shown (`lj`): a shared one copied first, then refreshed as the person's; what the new commits
+ *  change that no step covers, if anything. */
+export async function refreshTour(lj: LoadedJourney, d: RefreshDeps): Promise<NotCovered | undefined> {
   const head = await headOf(d.ctx.worktree)
   const shown = d.shown()
-  if (!head || !shown) return
+  if (!head || !shown) return undefined
   const own = isOwn(shown) || shown.copy ? lj : await makeCopy(shown, d)
-  if (own) await refreshOwn(own, head, d)
+  return own ? refreshOwn(own, head, d) : undefined
 }
 
 /** The shared tour `shared` copied to `file`: written for its own commit (`ref`'s when it says none), saying which
@@ -88,18 +92,25 @@ async function makeCopy(shared: FoundTour, d: RefreshDeps): Promise<LoadedJourne
  *  opened again (its steps follow the new commits), and what the new commits change that no step covers is said; the
  *  tour stays written for its own commit (Add steps for the new changes brings it to the head). At the head: steps
  *  out of date rewritten. */
-async function refreshOwn(lj: LoadedJourney, head: string, d: RefreshDeps): Promise<void> {
+async function refreshOwn(lj: LoadedJourney, head: string, d: RefreshDeps): Promise<NotCovered | undefined> {
   const shown = d.shown()
-  if (!shown) return
+  if (!shown) return undefined
   const written = shown.pr?.head
-  if (written && written !== head) {
-    const now = (await d.openFile(lj.uri.fsPath)) ?? lj
-    const r = await refreshed({ wt: d.ctx.worktree, lj: now, written, head })
-    d.ctx.say(`refresh: the steps follow the new commits; the tour stays written for ${shortSha(written)}${r.notCovered ? ` (${r.notCovered})` : ''}`)
-    if (r.notCovered) d.notCovered(r.notCovered, r.gaps && { from: written, gaps: r.gaps })
-    return
-  }
-  if (lj.at.some((a) => a.stale) && (await d.rewrite(lj.key))) await keepCopyOf(lj.uri.fsPath, shown.copy ? shown.tour.copyOf : undefined)
+  if (written && written !== head) return followNewCommits(lj, written, head, d)
+  if (!staleSteps(lj).length || !(await d.rewrite(lj.key))) return undefined
+  const copyOf = shown.copy ? shown.tour.copyOf : undefined
+  await keepCopyOf(lj.uri.fsPath, copyOf)
+  return undefined
+}
+
+/** A tour behind the head (written for `written`): opened again, its steps following the new commits; what they
+ *  change that no step covers. */
+async function followNewCommits(lj: LoadedJourney, written: string, head: string, d: RefreshDeps): Promise<NotCovered | undefined> {
+  const now = (await d.openFile(lj.uri.fsPath)) ?? lj
+  const r = await refreshed({ wt: d.ctx.worktree, lj: now, written, head })
+  const missing = r.notCovered ? ` (${r.notCovered})` : ''
+  d.ctx.say(`refresh: the steps follow the new commits; the tour stays written for ${shortSha(written)}${missing}`)
+  return r.notCovered ? { line: r.notCovered, gaps: r.gaps && { from: written, gaps: r.gaps } } : undefined
 }
 
 /** The tour in `file` as the rewrite left it; a copy of the author's tour (`copyOf`) keeps saying which tour it is of,

@@ -3,6 +3,8 @@
 // pull request's tour opens (tourController.ts); from then on the window is registered: it says so to the other
 // windows (windowRegistry.ts, refreshed until it closes, with when it last had the focus), takes the links they hand
 // to it (linkRouting.ts), shows its "Pull request" sidebar section and leaves out the author's understanding check.
+// What the link that opened it left to say (a notice, edits that conflicted) is said as its tour starts, and diff tabs
+// of an older moment are closed.
 import * as vscode from 'vscode'
 import { hideInReviewWindow } from '../../check/statusItem'
 import { shortSha } from '../../core/prLink'
@@ -10,6 +12,7 @@ import { log } from '../../platform/host'
 import { Ctx, setCtx } from '../../platform/context'
 import { fireAndForget } from '../../platform/run'
 import { intentOf, takeIntent, type PrIntent } from './intent'
+import { showConflicts } from '../open/conflicts'
 import { openPrLink, type OpenPrDeps } from '../open/openPr'
 import { recordOf, type ReviewStore } from './prRecords'
 import { forgetRecent } from './recents'
@@ -17,6 +20,7 @@ import { PrView } from '../page/prView'
 import { LinkReceiver } from './linkRouting'
 import { LINK_TIMINGS, repoKeyOf, type OpenWindow, type WindowBus } from './windowRegistry'
 import { openFolders } from './openFolders'
+import { closeStaleDiffs } from '../tour/diffView'
 import { PrTourController, type PrTourPorts } from '../tour/tourController'
 import { headOf } from '../tour/tourGit'
 
@@ -127,8 +131,17 @@ export class ReviewWindow implements vscode.Disposable {
     this.current = new PrTourController(intent, this.ports)
     this.current.onDidChange(() => this.view.refresh())
     await this.register(intent)
+    this.announce(intent)
     await this.current.start(o)
     this.view.refresh()
+  }
+
+  /** What the link that opened this window left to say (offline, commits kept on a branch; edits that conflicted, a
+   *  question of their own), and diff tabs of an older moment of the worktree closed. */
+  private announce(intent: PrIntent): void {
+    if (intent.notice) fireAndForget(vscode.window.showInformationMessage(intent.notice), 'pull request: notice')
+    if (intent.conflicts) fireAndForget(showConflicts(intent.worktree, intent.conflicts.files), 'pull request: conflicts')
+    fireAndForget(closeStaleDiffs(intent.worktree), 'pull request: old diffs')
   }
 
   /** What this window says to the others (its worktree and pull request), once registered. */
