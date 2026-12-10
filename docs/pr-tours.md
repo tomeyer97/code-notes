@@ -95,20 +95,25 @@ It keeps ONE comment on the pull request up to date, found again by the marker `
 
 ```markdown
 [![Tour this PR in VS Code](https://raw.githubusercontent.com/tomeyer97/code-notes/<ref>/action/tour-badge.svg?sanitize=true)](https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…)
-Tour by `<login>` · 7 steps · for a1b2c3d
+Tour by Ann Lee · 7 steps · 2 commits behind
 Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<base>/api/orders.js#L14-L17) step 3 · …
 ```
 
 1. **The badge** (`action/tour-badge.svg`, read at the ref the action runs from: `github.action_ref`, so a tag, a
    branch or a commit all work; `v<version>` when the runner gives none) links to the open page (part 2) with the
    repository, the pull request, its head commit, branch, base, author and host.
-2. **The tour's status**: "Tour by `<login>` · N steps · for <short sha>" when the head has a shared tour (the
-   understanding check file's `journey`, else `.code-notes/tours/<branch-slug>.json`). The login is whoever last
-   committed that file (the commits API), in a code span: never an @-mention; "Tour · N steps" when GitHub doesn't
-   know one. Never "N commits behind": the comment is not updated on every push (When it runs), so a count would
-   go stale; VS Code shows how far behind the tour is when it opens. A tour file that is there but can't be used
-   says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it needs a newer Code Journeys". Else
-   "Opens this PR in VS Code · no tour yet": the click opens it, never writes a tour.
+2. **The tour's status**: "Tour by <name> · N steps" when the head has a shared tour (the understanding check file's
+   `journey`, else `.code-notes/tours/<branch-slug>.json`). The name is the tour's `pr.sharedBy` (written by the
+   author's VS Code when sharing), else the pull request author's login; never whoever last committed the file (a
+   reformat would take the credit), and never an @-mention (`@` is dropped). When the tour was written for an earlier
+   commit, how far behind it was when the job ran, in words: "2 commits behind" (commits that change only Code
+   Journeys' own files, such as the one that shared it, don't count; the compare API, then each commit's files for up
+   to 20), "written before a force-push" (its commit is not in the head's history), or "written for an earlier
+   commit" (GitHub can't compare). Current: nothing more. No bare commit hash. The job doesn't run on every push (When
+   it runs), so the count is as of the tour's last change; VS Code shows the live state. A tour file that is there but
+   can't be used says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it
+   needs a newer Code Journeys". Else "Opens this PR in VS Code · no tour yet": the click opens it, never writes a
+   tour.
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
    on the base line above them); the journeys whose steps cover the most changed lines come first, at the step
@@ -301,7 +306,7 @@ the author's own clone when it has the branch checked out at the pull request's 
 refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
 on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
 push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
-documentation (marked generated). The comment (part 1) will then say "Tour by `<author>`" (whoever committed the tour file).
+documentation (marked generated). The comment (part 1) will then say "Tour by <name>" (the tour's `pr.sharedBy`, else the pull request's author).
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
 tour of the same code (its `head`, or a later commit that changed only Code Journeys' own files, such as the one that
@@ -349,8 +354,8 @@ workflow file in each repo, or tours written server-side.
    fragment (private), checked with the extension's rules and never forwarded as given (no open redirect), with help
    when nothing happens. An `open-page` input lets a company host its own copy. `docs/.nojekyll`: served as committed.
 8. **Not on every push** (private repositories pay a minute per run): opened, reopened, ready for review, and a push
-   that changes a shared tour (`push` + `paths`, When it runs). The comment names the tour's commit, never "N commits
-   behind".
+   that changes a shared tour (`push` + `paths`, When it runs). The comment says how far behind the tour was when it
+   ran, in words; VS Code shows the live state.
 
 ## Risks still to check
 

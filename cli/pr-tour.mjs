@@ -20,7 +20,6 @@ var NAME = /^[A-Za-z0-9._-]{1,100}$/;
 var PR_NUMBER = /^[1-9][0-9]{0,8}$/;
 var SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 var isCommitSha = (v) => SHA.test(v);
-var shortSha = (sha) => sha.slice(0, 7);
 var isCommitOrShortSha = (v) => /^[0-9a-f]{7,64}$/.test(v);
 var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
@@ -155,6 +154,10 @@ var REPO_URL = "https://github.com/tomeyer97/code-notes";
 var DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`;
 var CI_URL = `${DOCS_URL}#in-ci`;
 var SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`;
+var SKILL_DIR = ".claude/skills/understanding-check";
+
+// cli/understanding/changeFiles.ts
+var own = (file) => file.startsWith(`${DIR}/`) || file.startsWith(".code-notes/") || file === ".gitattributes" || file === ".ignore" || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file);
 
 // cli/understanding/checkFile.ts
 function slugOf(branch) {
@@ -182,20 +185,40 @@ async function sharedTour(gh, ctx) {
   };
   const found = await inCheckFile() ?? await inTourFile();
   if (!found || isProblem(found.tour)) return found?.tour;
-  const by = await committer(gh, ctx, found.file);
-  return { ...found.tour, ...by ? { by } : {} };
+  const by = found.tour.by ?? (ctx.author || void 0);
+  const behind = await behindBy(gh, ctx, found.tour.commit);
+  return { ...found.tour, ...by ? { by } : {}, ...behind === void 0 ? {} : { behind } };
 }
 function tourIn(tour, file, fallback) {
   const version = tour?.version;
   if (typeof version === "number" && version > VERSIONS.journey) return { problem: "newer", file, version };
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
   const commit = [tour.commit, fallback].find((c) => typeof c === "string" && isCommitOrShortSha(c));
-  return { steps: tour.steps.length, ...commit ? { commit } : {} };
+  const by = sharedBy(tour.pr?.sharedBy);
+  return { steps: tour.steps.length, ...commit ? { commit } : {}, ...by ? { by } : {} };
 }
-async function committer(gh, ctx, file) {
-  const list = await gh.find(`/repos/${ctx.repo}/commits?sha=${ctx.head}&path=${encodeURIComponent(file)}&per_page=1`);
-  const login = Array.isArray(list) ? list[0]?.author?.login : void 0;
-  return typeof login === "string" && login ? login : void 0;
+function sharedBy(v) {
+  if (typeof v !== "string") return void 0;
+  const name = v.replace(/@/g, "").replace(/\s+/g, " ").trim();
+  return name ? name : void 0;
+}
+var MAX_COMMITS_READ = 20;
+async function behindBy(gh, ctx, commit) {
+  if (!commit || ctx.head.startsWith(commit)) return void 0;
+  const cmp = await gh.find(`/repos/${ctx.repo}/compare/${commit}...${ctx.head}`);
+  if (!cmp) return "unknown";
+  if (cmp.status === "diverged" || cmp.status === "behind") return "rewritten";
+  const ahead = cmp.ahead_by;
+  if (typeof ahead !== "number" || ahead < 1) return void 0;
+  if (Array.isArray(cmp.files) && cmp.files.length < 300 && cmp.files.every((f) => own(String(f?.filename)))) return void 0;
+  const commits = Array.isArray(cmp.commits) ? cmp.commits : [];
+  if (commits.length !== ahead || ahead > MAX_COMMITS_READ) return ahead;
+  let n = 0;
+  for (const c of commits) {
+    const files = (await gh.find(`/repos/${ctx.repo}/commits/${c?.sha}`))?.files;
+    if (!Array.isArray(files) || !files.length || files.some((f) => !own(String(f?.filename)))) n++;
+  }
+  return n || void 0;
 }
 function readJson(text) {
   if (text === void 0) return { ok: false, missing: true };
@@ -235,17 +258,20 @@ var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) =>
 function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
-  const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, "step")];
-  if (tour.commit) parts.push(`for ${shortSha(tour.commit)}`);
+  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ""}`, count(tour.steps, "step")];
+  const behind = behindText(tour.behind);
+  if (behind) parts.push(behind);
   return parts.join(" · ");
+}
+function behindText(behind) {
+  if (behind === void 0) return void 0;
+  if (behind === "rewritten") return "written before a force-push";
+  if (behind === "unknown") return "written for an earlier commit";
+  return `${count(behind, "commit")} behind`;
 }
 function problemLine(t) {
   if (t.problem === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
-}
-function byWhom(login) {
-  if (!login) return "";
-  return validLinkValue("author", login) ? ` by \`${login}\`` : " by the author";
 }
 var count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function journeyLink(p, j) {
@@ -253,9 +279,9 @@ function journeyLink(p, j) {
   const lines = j.range.end > j.range.start ? `L${j.range.start}-L${j.range.end}` : `L${j.range.start}`;
   return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`;
 }
-function plain(title) {
+function plain(title, max = 80) {
   const one = title.replace(/\s+/g, " ").trim();
-  const short = one.length > 80 ? `${one.slice(0, 79)}…` : one;
+  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one;
   return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
 }
 

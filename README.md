@@ -74,7 +74,7 @@ checks that file on the merge request. How to use it, its settings and the CI re
 ## PR tours
 
 Every pull request gets a **Tour this PR in VS Code** link in one comment. One click opens the pull request in VS Code, in a worktree next to your own checkout (below). The comment says
-whether it has a tour yet (who committed it, how many steps, for which commit) and links the repository's journeys
+whether it has a tour yet (whose, how many steps, how far behind) and links the repository's journeys
 that walk the changed code. A small change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 
 Setup: **Code Journeys: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and

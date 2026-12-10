@@ -48,15 +48,14 @@ export function pushEnv(api, branch = 'feat/refunds') {
  * - `trees`: each commit's files ({ [sha]: { [path]: text } }), served by the contents API (a folder lists its files);
  * - `prFiles`: the pull request's files ({ filename, status, patch, previous_filename }), 100 a page;
  * - `ahead`: the compare API's answer for `<sha>...<HEAD>` ({ [sha]: n } for ahead_by alone, or the whole answer
- *   { ahead_by, files, commits }; missing: 404, a commit dropped);
+ *   { status, ahead_by, files, commits }; missing: 404, a commit dropped);
  * - `commitFiles`: each commit's changed files ({ [sha]: [path] }), for GET /commits/<sha>;
- * - `committers`: the login of the last commit touching a path ({ [path]: login }), for GET /commits?path=…;
  * - `comments`: the issue comments already there; created and updated ones end up in the same array;
  * - `pulls`: the open pull requests the pulls API lists (for a push event), filtered by its `head=owner:branch`;
  * - `refuse`: "METHOD path-prefix" of calls answered 403.
  * Returns { url, close, calls, comments }.
  */
-export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, committers = {}, pulls = [], refuse } = {}) {
+export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments = [], commitFiles = {}, pulls = [], refuse } = {}) {
   const list = [...comments]
   let id = Math.max(100, ...list.map((c) => c.id))
   const page = (items, q) => {
@@ -74,10 +73,6 @@ export async function fakePrApi({ trees = {}, prFiles = [], ahead = {}, comments
     if (m === 'GET' && cmp) {
       const a = ahead[cmp[1]]
       return a === undefined ? undefined : [200, typeof a === 'number' ? { ahead_by: a } : a]
-    }
-    if (m === 'GET' && p === `${repo}/commits`) {
-      const login = committers[q.get('path')]
-      return [200, login === undefined ? [] : [{ sha: HEAD, author: login ? { login } : null }]]
     }
     const one = new RegExp(`^${repo}/commits/([0-9a-f]+)$`).exec(p)
     if (m === 'GET' && one) return commitFiles[one[1]] && [200, { sha: one[1], files: commitFiles[one[1]].map((filename) => ({ filename })) }]
