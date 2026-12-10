@@ -127,6 +127,10 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    (new files included; Code Journeys' own files left out), or 50 of them: a route inserted beside the one a journey
    walks, or a config value next to a new feature, would point away from what the change is about.
 
+**An older workflow** (it ran on a plain push, `synchronize`, which this version's triggers leave out): one quiet last
+line, "Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.", and the
+same as a warning on the run, so a lead with many repositories sees it without opening each in VS Code.
+
 **Small changes** (`src/core/prSize.ts`, from the files API's additions and deletions, Code Journeys' own files left
 out: docs only, or under 20 changed code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
 no journeys).

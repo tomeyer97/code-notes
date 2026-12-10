@@ -28,7 +28,7 @@ export function prEnv(api, extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-event-'))
   const ev = path.join(dir, 'event.json')
   const pr = { number: PR, head: { sha: HEAD, ref: 'feat/refunds' }, base: { sha: BASE, ref: 'main' }, user: { login: 'ada' } }
-  fs.writeFileSync(ev, JSON.stringify({ action: 'synchronize', pull_request: pr }))
+  fs.writeFileSync(ev, JSON.stringify({ action: extra.EVENT_ACTION ?? 'opened', pull_request: pr }))
   return { GITHUB_EVENT_PATH: ev, GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: 't', GITHUB_API_URL: api, ...extra }
 }
 

@@ -590,10 +590,11 @@ async function behindBy(gh, ctx, commit) {
 var MARKER = "<!-- code-notes-pr-tour -->";
 var BADGE_TEXT = "Tour this PR in VS Code";
 var OPEN_TEXT = "Open in VS Code";
+var OUTDATED = "Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.";
 var NO_TOUR = "Opens this PR in VS Code · no tour yet";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
-  const lines = p.small ? smallLines(p) : tourLines(p);
+  const lines = [...p.small ? smallLines(p) : tourLines(p), ...p.outdated ? [`<sub>${OUTDATED}</sub>`] : []];
   return `${lines.join("\n")}
 
 ${MARKER}
@@ -765,7 +766,8 @@ function readContext(env, version) {
     actionRef: actionRef(env, version),
     openPage
   };
-  return "branch" in ev ? { kind: "push", branch: ev.branch, base } : contextFromPull(base, ev.pull);
+  if ("branch" in ev) return { kind: "push", branch: ev.branch, base };
+  return contextFromPull(ev.action === "synchronize" ? { ...base, outdatedWorkflow: true } : base, ev.pull);
 }
 function contextFromPull(base, pull) {
   const part = pullPart(pull);
@@ -783,7 +785,7 @@ function readEvent(file) {
   } catch (e) {
     return `can't read the event file: ${e.message}`;
   }
-  if (ev?.pull_request) return { pull: ev.pull_request };
+  if (ev?.pull_request) return { pull: ev.pull_request, ...typeof ev.action === "string" ? { action: ev.action } : {} };
   const ref = typeof ev?.ref === "string" ? ev.ref : "";
   if (ref.startsWith("refs/heads/") && ref.length > "refs/heads/".length) return { branch: ref.slice("refs/heads/".length) };
   return "not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push";
@@ -909,6 +911,7 @@ async function comment(env, print) {
   }
   const gh = github(r.ctx.api, r.ctx.token);
   const body = commentBody(await partsFor(gh, r.ctx));
+  if (r.ctx.outdatedWorkflow) print(`::warning title=PR tour::${OUTDATED}`);
   print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
   return EXIT.ok;
 }
@@ -936,7 +939,8 @@ async function partsFor(gh, ctx) {
     journeys,
     small: changes.size.small,
     web: ctx.web,
-    baseSha: ctx.baseSha
+    baseSha: ctx.baseSha,
+    ...ctx.outdatedWorkflow ? { outdated: true } : {}
   };
 }
 

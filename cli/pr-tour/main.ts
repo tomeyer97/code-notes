@@ -2,7 +2,7 @@
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
 import { validOptionals } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
-import { commentBody, type CommentParts } from './body'
+import { commentBody, OUTDATED, type CommentParts } from './body'
 import { pullChanges } from './changes'
 import { upsertComment } from './comment'
 import { actionVars, resolveContext, type PrContext } from './env'
@@ -47,6 +47,8 @@ async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): P
   }
   const gh = github(r.ctx.api, r.ctx.token)
   const body = commentBody(await partsFor(gh, r.ctx))
+  // GitHub shows it on the run: the lead sees it without opening the repository in VS Code.
+  if (r.ctx.outdatedWorkflow) print(`::warning title=PR tour::${OUTDATED}`)
   print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`)
   return EXIT.ok
 }
@@ -81,5 +83,6 @@ async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha,
+    ...(ctx.outdatedWorkflow ? { outdated: true } : {}),
   }
 }

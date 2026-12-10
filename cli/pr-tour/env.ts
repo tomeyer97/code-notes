@@ -34,6 +34,9 @@ export interface PrContext {
   journeysFolder: string
   /** The https page the badge links to (the action's `open-page` input; Code Journeys' own page by default). */
   openPage: string
+  /** The workflow that started this run is older than this version's: it ran on a plain push (`synchronize`, which
+   *  this version's triggers leave out). */
+  outdatedWorkflow?: boolean
 }
 
 /** The pull request's own part of the context: from the event's pull request, or the pulls API's. */
@@ -95,7 +98,8 @@ export function readContext(env: NodeJS.ProcessEnv, version: string): ContextRes
     actionRef: actionRef(env, version),
     openPage,
   }
-  return 'branch' in ev ? { kind: 'push', branch: ev.branch, base } : contextFromPull(base, ev.pull)
+  if ('branch' in ev) return { kind: 'push', branch: ev.branch, base }
+  return contextFromPull(ev.action === 'synchronize' ? { ...base, outdatedWorkflow: true } : base, ev.pull)
 }
 
 /** The context of the pull request `pull` (the event's, or the pulls API's answer for a push), or why it can't be used. */
@@ -114,7 +118,7 @@ export function actionRef(env: NodeJS.ProcessEnv, version: string): string {
 }
 
 /** The event file's pull request, or the branch a push went to, or why neither can be read. */
-function readEvent(file: string | undefined): { pull: unknown } | { branch: string } | string {
+function readEvent(file: string | undefined): { pull: unknown; action?: string } | { branch: string } | string {
   if (!file) return 'GITHUB_EVENT_PATH is not set: run it in a GitHub workflow'
   let ev: any
   try {
@@ -122,7 +126,7 @@ function readEvent(file: string | undefined): { pull: unknown } | { branch: stri
   } catch (e) {
     return `can't read the event file: ${(e as Error).message}`
   }
-  if (ev?.pull_request) return { pull: ev.pull_request }
+  if (ev?.pull_request) return { pull: ev.pull_request, ...(typeof ev.action === 'string' ? { action: ev.action } : {}) }
   const ref = typeof ev?.ref === 'string' ? ev.ref : ''
   if (ref.startsWith('refs/heads/') && ref.length > 'refs/heads/'.length) return { branch: ref.slice('refs/heads/'.length) }
   return 'not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push'

@@ -236,3 +236,15 @@ test('a small change reads no journeys: it names none', async () => {
     assert.ok(!api.calls.some((c) => c.path.includes('/contents/journeys')), 'no call for the base\'s journeys')
   })
 })
+
+test('a workflow older than this version (it ran on a plain push): one quiet line in the comment and a warning on the run', async () => {
+  await withApi({}, async (api) => {
+    const r = await runComment(cli, prEnv(api.url, { EVENT_ACTION: 'synchronize' }))
+    assert.equal(r.code, cli.EXIT.ok, log(r))
+    assert.match(log(r), /^::warning title=PR tour::Workflow out of date \(runs on every push\)/m)
+    assert.ok(api.comments[0].body.includes('<sub>Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.</sub>'))
+    const now = await runComment(cli, prEnv(api.url))
+    assert.ok(!api.comments[0].body.includes('out of date'), 'opened, reopened, ready for review: this version\'s triggers, nothing said')
+    assert.ok(!log(now).includes('::warning'))
+  })
+})
