@@ -19,6 +19,7 @@ import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { refreshJourney } from '../write/refreshJourney'
 import type { PrIntent } from './intent'
+import { hasOwn, isOwn, isRecorded, recordedTour } from './ownTour'
 import { savePersonalTour } from './personalTour'
 import { PrContext, type PrTourPorts } from './prContext'
 import { openExtensionPage, PrPage, type PageResult } from './prPage'
@@ -61,7 +62,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   /** The tour shown, if any. */
   get shownTour(): FoundTour | undefined { return this.shown }
   /** The author's tour is there but needs a newer Code Journeys (it is said beside yours, never dropped silently). */
-  get newerAuthorTour(): boolean { return this.tours.passedOver.some((p) => p.kind === 'newer' && p.source !== 'personal') }
+  get newerAuthorTour(): boolean { return this.tours.passedOver.some((p) => p.kind === 'newer' && !isOwn(p)) }
 
   /** The pull request's other tour beside the one shown (yours, the author's). */
   get other(): FoundTour | undefined { return this.shown && otherTour(this.shown, this.tours.all) }
@@ -80,7 +81,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   /** The tour the person was reading last time (theirs, or the author's), when it is still there. */
   private async lastShown(): Promise<FoundTour | undefined> {
     const was = (await this.ports.store.read(this.ctx.intent.worktree))?.tour
-    return was ? this.tours.all.find((t) => (t.source === 'personal') === (was === 'personal')) : undefined
+    return was ? this.tours.all.find((t) => isRecorded(t, was)) : undefined
   }
 
   /** The tour walked in the panel (step 1, or where it was left); false when it can't be read as a journey. */
@@ -104,7 +105,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     await this.reanchor(lj, now, st.head)
     this.ctx.say(`the ${now.source} tour opens (${plural(lj.j.steps.length, 'step')})`)
     this.changes.fire()
-    fireAndForget(this.ports.store.keep({ worktree: this.ctx.intent.worktree, tour: now.source === 'personal' ? 'personal' : 'author' }), 'pull request: the tour shown')
+    fireAndForget(this.ports.store.keep({ worktree: this.ctx.intent.worktree, tour: recordedTour(now) }), 'pull request: the tour shown')
     await this.ports.tour.walkJourney(lj)
     fireAndForget(this.followUp(lj, now), 'pull request: the tour\'s line')
     return true
@@ -118,7 +119,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       missed: st.behind?.count ? true : undefined,
       refresh: !!st.behindText || lj.at.some((a) => a.stale),
       // Write my own: only while the person has none (a second run would replace theirs; theirs is the other tour).
-      own: now.source !== 'personal' && !this.tours.all.some((t) => t.source === 'personal'),
+      own: !isOwn(now) && !hasOwn(this.tours.all),
       other: otherLabel(now, this.tours.all),
       newer: this.newerAuthorTour || undefined,
     })
@@ -150,7 +151,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
         this.bar.notCovered = notInTourLine(files)
       }
     }
-    const offer = found.source === 'personal' && !!found.pr && (await mayShare(this.ctx, found.pr, diff))
+    const offer = isOwn(found) && !!found.pr && (await mayShare(this.ctx, found.pr, diff))
     this.setShare(offer ? 'offer' : this.bar.share)
   }
 
@@ -268,7 +269,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   /** The agent saved the tour: it opens (one still being written, or broken, waits for the next save). */
   private async openWritten(): Promise<void> {
     const r = await this.ctx.lookup()
-    const mine = r.all.find((t) => t.source === 'personal')
+    const mine = r.all.find(isOwn)
     if (mine) await this.open(mine)
     else if (r.passedOver.length) this.ctx.say(`not yet a tour: ${r.passedOver.map((x) => x.why).join('; ')}`)
   }
@@ -289,7 +290,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private async refresh(lj: LoadedJourney): Promise<void> {
     const head = await headOf(this.worktree)
     if (!head || !this.shown) return
-    const own = this.shown.source === 'personal' || this.shown.copy ? lj : await this.makeCopy(this.shown)
+    const own = isOwn(this.shown) || this.shown.copy ? lj : await this.makeCopy(this.shown)
     if (own) await this.refreshOwn(own, head)
   }
 

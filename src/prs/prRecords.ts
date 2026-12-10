@@ -10,6 +10,7 @@ import type { PrRef } from '../core/prTour'
 import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
 import { fireAndForget } from '../platform/run'
 import type { PrFields } from './intent'
+import type { RecordedTour } from './ownTour'
 import type { PrInfo } from './pageModel'
 import { recordedInfo } from './prInfo'
 import { pathKey } from './prVocab'
@@ -31,7 +32,7 @@ export interface PrRecord {
   /** When the worktree was made or last opened (ISO). */
   seen: string
   /** The tour the person was reading last (theirs, or the author's): it opens again after a reload. */
-  tour?: 'personal' | 'author'
+  tour?: RecordedTour
 }
 
 /** The pull request is done with: merged, or closed. */

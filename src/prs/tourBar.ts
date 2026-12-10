@@ -7,6 +7,7 @@ import { changedRanges, changedSteps, type LineRange } from '../core/prDiffMap'
 import { behindText, tourByline, type TourBehind } from '../core/prTour'
 import type { LoadedJourney } from '../journeys/steps'
 import { fileOf } from '../journeys/steps'
+import { isOwn } from './ownTour'
 import { addedBy, commitsBehind, diffHunks, headOf } from './tourGit'
 import { otherTour, tourTitle, type FoundTour } from './tourLookup'
 
@@ -19,7 +20,7 @@ export async function standing(wt: string, found: FoundTour, author?: string): P
   const head = await headOf(wt)
   const written = found.pr?.head
   const behind = written && head && written !== head ? await commitsBehind(wt, written, head) : undefined
-  const sharer = found.source === 'personal' ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
+  const sharer = isOwn(found) ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
   const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined }))
   return definedOnly({ by, behind, behindText: behindText(behind), head: head || undefined })
 }

@@ -11,6 +11,7 @@ import { fireAndForget } from '../platform/run'
 import { ChangeMarks } from './changeMarks'
 import type { PrIntent } from './intent'
 import { openFolderAt } from './openFolders'
+import { isOwn } from './ownTour'
 import type { ReviewStore } from './prRecords'
 import { prDiff, remoteOf, type PrDiff } from './tourGit'
 import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
@@ -67,7 +68,7 @@ export class PrContext implements vscode.Disposable {
 
   /** The person's own tour as it is now, if it is one to walk. */
   async personal(): Promise<FoundTour | undefined> {
-    return (await this.lookup()).all.find((t) => t.source === 'personal')
+    return (await this.lookup()).all.find(isOwn)
   }
 
   /** The remote that is the pull request's repository in the worktree. */
