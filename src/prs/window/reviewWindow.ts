@@ -131,17 +131,18 @@ export class ReviewWindow implements vscode.Disposable {
     this.current = new PrTourController(intent, this.ports)
     this.current.onDidChange(() => this.view.refresh())
     await this.register(intent)
-    this.announce(intent)
+    this.announce(intent, this.current.worktree)
     await this.current.start(o)
     this.view.refresh()
   }
 
   /** What the link that opened this window left to say (offline, commits kept on a branch; edits that conflicted, a
-   *  question of their own), and diff tabs of an older moment of the worktree closed. */
-  private announce(intent: PrIntent): void {
+   *  question of their own), and diff tabs of an older moment of the worktree `wt` (as this window has it open)
+   *  closed. */
+  private announce(intent: PrIntent, wt: string): void {
     if (intent.notice) fireAndForget(vscode.window.showInformationMessage(intent.notice), 'pull request: notice')
-    if (intent.conflicts) fireAndForget(showConflicts(intent.worktree, intent.conflicts.files), 'pull request: conflicts')
-    fireAndForget(closeStaleDiffs(intent.worktree), 'pull request: old diffs')
+    if (intent.conflicts) fireAndForget(showConflicts(wt, intent.conflicts.files), 'pull request: conflicts')
+    fireAndForget(closeStaleDiffs(wt), 'pull request: old diffs')
   }
 
   /** What this window says to the others (its worktree and pull request), once registered. */
