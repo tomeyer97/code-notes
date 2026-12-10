@@ -61,7 +61,8 @@ type Located = { tour: FoundTour; file: string }
 
 /** A tour object's steps and commit (`fallback`: the check file's head, which its tour was written with). */
 function tourIn(tour: any, file: string, fallback?: unknown): FoundTour | undefined {
-  if (typeof tour?.version === 'number' && tour.version > VERSIONS.journey) return { problem: 'newer', file, version: tour.version }
+  const version = tour?.version
+  if (typeof version === 'number' && version > VERSIONS.journey) return { problem: 'newer', file, version }
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return undefined
   const commit = [tour.commit, fallback].find((c) => typeof c === 'string' && isCommitOrShortSha(c))
   return { steps: tour.steps.length, ...(commit ? { commit } : {}) }

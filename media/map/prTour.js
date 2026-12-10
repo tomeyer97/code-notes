@@ -78,7 +78,8 @@ function actions(offer, post) {
   const row = el('div', 'practions')
   const writing = offer.state?.kind === 'writing'
   if (offer.write !== 'none') {
-    const label = writing ? 'Writing the tour…' : `Write a tour of this PR${offer.estimate ? ` · ${offer.estimate}` : ''}`
+    const estimate = offer.estimate ? ` · ${offer.estimate}` : ''
+    const label = writing ? 'Writing the tour…' : `Write a tour of this PR${estimate}`
     const write = button(kindClass(offer.write === 'main', 'prwrite'), label, offerAct(post, 'write'))
     write.disabled = writing
     row.append(write)

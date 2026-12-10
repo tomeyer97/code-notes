@@ -26,7 +26,8 @@ const tell = (text: string, ...items: string[]) => vscode.window.showInformation
 export async function addPrToursCommand(version: string): Promise<void> {
   const folder = await pickFolder()
   if (!folder) {
-    if (!vscode.workspace.workspaceFolders?.length) fireAndForget(showError('Open the repository\'s folder first.'), 'PR tours: tell')
+    if (vscode.workspace.workspaceFolders?.length) return
+    fireAndForget(showError('Open the repository\'s folder first.'), 'PR tours: tell')
     return
   }
   const dir = folder.uri.fsPath

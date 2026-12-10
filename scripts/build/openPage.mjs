@@ -30,12 +30,14 @@ export async function buildOpenPage() {
     metafile: true,
     logLevel: 'warning',
   })
-  return { text: r.outputFiles[0].text, inputs: Object.keys(r.metafile.inputs).map((f) => path.relative(root, path.resolve(f))) }
+  const inputs = Object.keys(r.metafile.inputs).map((f) => path.relative(root, path.resolve(f)))
+  return { text: r.outputFiles[0].text, inputs }
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
-  const check = spawnSync(process.execPath, [tsc, '-p', path.join(root, 'web/tsconfig.json')], { cwd: root, stdio: 'inherit' })
+  const args = [tsc, '-p', path.join(root, 'web/tsconfig.json')]
+  const check = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' })
   if (check.status !== 0) process.exit(check.status ?? 1)
   const { text, inputs } = await buildOpenPage()
   fs.writeFileSync(BUILT, text)

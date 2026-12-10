@@ -27,13 +27,23 @@ export function github(api: string, token: string): Github {
     let res: Response
     try {
       res = await fetch(`${api}${path}`, {
-        method, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { authorization: `Bearer ${token}`, accept, 'content-type': 'application/json', 'user-agent': 'code-notes-pr-tour', 'x-github-api-version': '2022-11-28' },
+        method,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept,
+          'content-type': 'application/json',
+          'user-agent': 'code-notes-pr-tour',
+          'x-github-api-version': '2022-11-28',
+        },
       })
     } catch (e) {
       throw new ApiError(0, `${method} ${path}: ${(e as Error).message}`)
     }
-    if (!res.ok && res.status !== 404) throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`)
+    if (!res.ok && res.status !== 404) {
+      throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`)
+    }
     if (res.status === 404 && method !== 'GET') throw new ApiError(404, `${method} ${path}: 404`)
     return res
   }

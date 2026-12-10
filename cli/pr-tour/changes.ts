@@ -40,7 +40,8 @@ export function changesOf(pull: PullFile[]): PullChanges {
     if (!weights.size) continue
     files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights })
   }
-  const size = changeSize(pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 })))
+  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }))
+  const size = changeSize(sizes)
   return { files, size }
 }
 

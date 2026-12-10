@@ -40,9 +40,15 @@ function rules(c: PrChange): string {
       + 'part of the change. Group nearby hunks into one step.',
     '- Its title names what the change does, not the area; its question is the one a reviewer would ask.',
     '- Each step title is one fact on the exact lines; 1-3 links per step; no values, no animations.',
-    `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has ${lo}-${hi}).`,
+    `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has `
+      + `${lo}-${hi}).`,
   ].join('\n')
 }
+
+/** What to write, after the skill is named. */
+const task = (c: PrChange) =>
+  `to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can `
+  + 'click their way through it.'
 
 /** The change, in one line. */
 const changeLine = (c: PrChange) =>
@@ -55,7 +61,7 @@ const prField = (ref: PrRef) => JSON.stringify({ pr: ref }).slice(1, -1)
  *  installed, so it is named by its path) and save it at `output` (an absolute path). */
 export function copyPrompt(c: PrChange & { output: string; skill: string }): string {
   return [
-    `Read ${c.skill}/SKILL.md and follow it (the ${SKILL} skill; its script is ${c.skill}/scripts/journey.py) to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
+    `Read ${c.skill}/SKILL.md and follow it (the ${SKILL} skill; its script is ${c.skill}/scripts/journey.py) ${task(c)}`,
     changeLine(c),
     rules(c),
     `Save the journey file as ${c.output}, with one more top-level field:\n${prField(c.ref)}`,
@@ -69,7 +75,7 @@ export const TOUR_SLUG = 'tour'
 /** For Claude Code run by the extension: the skill at `skill`, the tour written into the staging folder `stage`. */
 export function writePrompt(c: PrChange & { skill: string; bundled: boolean; stage: string }): string {
   return [
-    `${skillPreamble(SKILL, c.skill, c.bundled)} to write a tour of pull request #${c.ref.number} of ${c.ref.repo}: a short journey of its change, so a reviewer can click their way through it.`,
+    `${skillPreamble(SKILL, c.skill, c.bundled)} ${task(c)}`,
     changeLine(c),
     rules(c),
     [

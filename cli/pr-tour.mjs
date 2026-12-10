@@ -86,12 +86,20 @@ function github(api, token) {
         method,
         body: body === void 0 ? void 0 : JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { authorization: `Bearer ${token}`, accept, "content-type": "application/json", "user-agent": "code-notes-pr-tour", "x-github-api-version": "2022-11-28" }
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept,
+          "content-type": "application/json",
+          "user-agent": "code-notes-pr-tour",
+          "x-github-api-version": "2022-11-28"
+        }
       });
     } catch (e) {
       throw new ApiError(0, `${method} ${path}: ${e.message}`);
     }
-    if (!res.ok && res.status !== 404) throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok && res.status !== 404) {
+      throw new ApiError(res.status, `${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    }
     if (res.status === 404 && method !== "GET") throw new ApiError(404, `${method} ${path}: 404`);
     return res;
   };
@@ -178,7 +186,8 @@ async function sharedTour(gh, ctx) {
   return { ...found.tour, ...by ? { by } : {} };
 }
 function tourIn(tour, file, fallback) {
-  if (typeof tour?.version === "number" && tour.version > VERSIONS.journey) return { problem: "newer", file, version: tour.version };
+  const version = tour?.version;
+  if (typeof version === "number" && version > VERSIONS.journey) return { problem: "newer", file, version };
   if (!Array.isArray(tour?.steps) || !tour.steps.length) return void 0;
   const commit = [tour.commit, fallback].find((c) => typeof c === "string" && isCommitOrShortSha(c));
   return { steps: tour.steps.length, ...commit ? { commit } : {} };
@@ -305,7 +314,8 @@ function changesOf(pull) {
     if (!weights.size) continue;
     files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights });
   }
-  const size = changeSize(pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 })));
+  const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
+  const size = changeSize(sizes);
   return { files, size };
 }
 function changedWeights(patch) {
@@ -341,7 +351,8 @@ async function upsertCheckRun(gh, ctx, t) {
     conclusion: t.conclusion,
     output: { title: t.title, summary: t.summary }
   };
-  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?check_name=${encodeURIComponent(CHECK_NAME)}`);
+  const query = `check_name=${encodeURIComponent(CHECK_NAME)}`;
+  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?${query}`);
   const mine = (Array.isArray(found?.check_runs) ? found.check_runs : []).find((c) => c?.name === CHECK_NAME);
   if (!mine) {
     await gh.call("POST", `/repos/${ctx.repo}/check-runs`, { ...want, head_sha: ctx.head });

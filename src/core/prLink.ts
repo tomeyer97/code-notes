@@ -82,7 +82,8 @@ export function validRepo(repo: string): boolean {
 export function validBranch(b: string): boolean {
   return b.length > 0 && b.length <= 255 && !/[\x00-\x20\x7f~^:?*[\\]/.test(b) && !b.startsWith('-')
     && !b.startsWith('/') && !b.endsWith('/') && !b.endsWith('.') && !b.endsWith('.lock')
-    && !b.includes('..') && !b.includes('//') && !b.includes('@{') && b !== '@' && !b.split('/').some((p) => p.startsWith('.'))
+    && !b.includes('..') && !b.includes('//') && !b.includes('@{') && b !== '@'
+    && !b.split('/').some((p) => p.startsWith('.'))
 }
 
 type Check = (v: string) => boolean

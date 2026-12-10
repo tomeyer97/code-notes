@@ -11,7 +11,8 @@ export async function upsertCheckRun(gh: Github, ctx: PrContext, t: CheckRunText
     name: CHECK_NAME, details_url: t.detailsUrl, status: 'completed', conclusion: t.conclusion,
     output: { title: t.title, summary: t.summary },
   }
-  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?check_name=${encodeURIComponent(CHECK_NAME)}`)
+  const query = `check_name=${encodeURIComponent(CHECK_NAME)}`
+  const found = await gh.find(`/repos/${ctx.repo}/commits/${ctx.head}/check-runs?${query}`)
   const mine = (Array.isArray(found?.check_runs) ? found.check_runs : []).find((c: any) => c?.name === CHECK_NAME)
   if (!mine) {
     await gh.call('POST', `/repos/${ctx.repo}/check-runs`, { ...want, head_sha: ctx.head })
