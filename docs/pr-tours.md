@@ -227,7 +227,7 @@ understanding check's status item is not shown in a review window.
 
 All of it runs under one progress notification ("Opening pull request #N of o/r…"); a failure is one error in words
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
-log.
+log. An unknown number is one short line, "Pull request #999 not found in o/r, or no access." with **Open on GitHub**.
 
 **Cleanup**: **Code Journeys: Remove Pull Request Worktrees** lists the open clones' pull request worktrees by number,
 title, state (merged, closed, open: asked of GitHub with the VS Code sign-in when there is one) and age; merged and
@@ -285,8 +285,10 @@ tour it says "‹ PR #n" (the pull request's page, which leads back with "‹ Yo
 its place kept), over a journey of the repository a See-also step led to "‹ PR #n tour". Show Pull Request, the
 sidebar and the status item bring the tour back from anywhere, the Journeys list too.
 
-**The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API; the number
-alone when it can't be read), the changed files by top folder (Code Journeys' own files left out; 6 names at most, then
+**The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API, without a token
+for a public repository; the number alone when it can't be read, with "Sign in to GitHub to see the title · Sign in"
+when VS Code isn't signed in), one line when the worktree's dependencies aren't installed ("errors about missing
+packages aren't the PR's": a worktree never has them), the changed files by top folder (Code Journeys' own files left out; 6 names at most, then
 "… N more" listing them all), **each opening its diff** from the merge base to the head commit (the reader's own edits in the worktree are not
 the pull request's). Then, only when a tour is worth it:
 

@@ -10,9 +10,28 @@ import { log } from '../platform/host'
 /** How long the title may take to come. */
 const TITLE_WAIT_MS = 4000
 
-/** The signed-in GitHub session, silently (no prompt): undefined when there is none with these scopes. */
+/** The scopes asked for when the person signs in from a pull request's page: a private repository's pull request needs
+ *  `repo` to be read. */
+const SIGN_IN_SCOPES = ['read:user', 'repo']
+
+/** The signed-in GitHub session, silently (no prompt): one that can read private repositories first, else any;
+ *  undefined when there is none. */
 async function session(): Promise<vscode.AuthenticationSession | undefined> {
-  try { return await vscode.authentication.getSession('github', ['read:user'], { silent: true }) } catch { return undefined }
+  for (const scopes of [SIGN_IN_SCOPES, ['read:user']]) {
+    try {
+      const s = await vscode.authentication.getSession('github', scopes, { silent: true })
+      if (s) return s
+    } catch { /* not signed in with these scopes */ }
+  }
+  return undefined
+}
+
+/** VS Code is signed in to GitHub (asked silently). */
+export const githubSignedIn = async (): Promise<boolean> => !!(await session()) || (await githubLogins()).length > 0
+
+/** Signs in to GitHub (VS Code's own prompt); true when there is a session now. */
+export async function signInToGitHub(): Promise<boolean> {
+  try { return !!(await vscode.authentication.getSession('github', SIGN_IN_SCOPES, { createIfNone: true })) } catch { return false }
 }
 
 /**

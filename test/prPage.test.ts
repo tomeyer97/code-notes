@@ -4,7 +4,7 @@
 // request is said.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_CLI, pageOf, smallLine, type PageInput } from '../src/prs/pageModel'
+import { NO_CLI, NO_DEPS, pageOf, smallLine, type PageInput } from '../src/prs/pageModel'
 import { readPrInfo } from '../src/prs/prInfo'
 import type { PassedOver } from '../src/prs/tourLookup'
 
@@ -61,4 +61,15 @@ test('GitHub\'s pull request: title, state (merged over closed), base', () => {
   assert.deepEqual(readPrInfo({ title: ' Refunds ', state: 'closed', merged_at: '2026-01-01', base: { ref: 'main' } }), { title: 'Refunds', state: 'merged', base: 'main' })
   assert.deepEqual(readPrInfo({ state: 'closed', merged_at: null }), { state: 'closed' })
   assert.deepEqual(readPrInfo(null), {})
+})
+
+test('no title and not signed in: one line to sign in; dependencies not installed: one line, not the PR\'s fault; from a tour: the way back', () => {
+  const p = pageOf({ ...base, info: undefined, signIn: true, noDeps: true, back: '‹ Author\'s tour (4 steps)' })
+  assert.equal(p.title, 'Pull request #1')
+  assert.deepEqual(p.notes, [
+    { text: 'Sign in to GitHub to see the title.', action: { label: 'Sign in', id: 'signin' } },
+    { text: NO_DEPS },
+  ])
+  assert.equal(p.back, '‹ Author\'s tour (4 steps)')
+  assert.equal(pageOf({ ...base, signIn: true }).notes, undefined, 'a title known: nothing to say')
 })

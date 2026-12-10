@@ -150,6 +150,8 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   } catch (e) {
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
-    await showError(failureMessage(f?.kind ?? 'git', l, f?.folder))
+    const onGitHub = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound' ? 'Open on GitHub' : undefined
+    const a = await showError(failureMessage(f?.kind ?? 'git', l, f?.folder), ...(onGitHub ? [onGitHub] : []))
+    if (a && a === onGitHub) await vscode.env.openExternal(vscode.Uri.parse(`https://${l.host}/${l.repo}/pull/${l.pr}`))
   }
 }

@@ -22,14 +22,14 @@ test('git\'s error output is read as the failure it points at', () => {
 test('each failure is one message: what failed and what to do, no git output', () => {
   const kinds: PrFailureKind[] = ['gitMissing', 'network', 'prNotFound', 'repoNotFound', 'notGitHub', 'cloneTargetExists', 'worktreeFolderTaken', 'git']
   const messages = kinds.map((k) => failureMessage(k, L))
-  for (const m of messages) {
+  for (const m of messages.filter((x) => !/not found in/.test(x))) {
     assert.ok(m.startsWith("Couldn't open pull request #42 of octo/hello: "), m)
     assert.ok(!/fatal:|remote:|\n/.test(m), m)
     assert.equal(m.split('. ').length >= 2, true, `what failed, then what to do: ${m}`)
   }
   assert.equal(new Set(messages).size, kinds.length, 'each its own words')
   assert.match(failureMessage('network', L), /github\.com could not be reached.*network/)
-  assert.match(failureMessage('prNotFound', L), /no such pull request/)
+  assert.equal(failureMessage('prNotFound', L), 'Pull request #42 not found in octo/hello, or no access.', 'short: a toast cuts a long line off')
   assert.match(failureMessage('gitMissing', L), /git is not installed/)
   assert.match(failureMessage('notGitHub', L), /not octo\/hello on github\.com/)
   assert.match(failureMessage('worktreeFolderTaken', L, '/src/hello.worktrees/hello-pr-42'), /its worktree folder \(\/src\/hello\.worktrees\/hello-pr-42\) holds something else/, 'the real folder')

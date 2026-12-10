@@ -3,6 +3,7 @@
 // Write a tour of this PR (Claude Code, writePrTour.ts; a fork's pull request asks first) or Copy the prompt for any
 // agent. A small change opens its diff at once. Never written on its own. What an action leads to (a tour to open, a
 // file to watch for) is its result, for the controller (tourController.ts) to act on.
+import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { copyPrompt, type PrChange } from '../core/prTourPrompt'
@@ -11,12 +12,19 @@ import { agentRunner } from '../platform/agent/runner'
 import { showError } from '../platform/run'
 import { journeySkill } from '../write/claudeRun'
 import { openDiff } from './diffView'
+import { githubSignedIn, signInToGitHub } from './github'
 import { pageOf } from './pageModel'
 import type { PrContext } from './prContext'
 import { removeThisWorktree } from './removeCommand'
 import { headOf, tourShape } from './tourGit'
 import type { FoundTour, PassedOver } from './tourLookup'
 import { writePrTour } from './writePrTour'
+
+/** A project's manifest and the folder its dependencies install into: the worktree has the one, not the other. */
+const DEPS: [manifest: string, installed: string][] = [['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor']]
+
+/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them). */
+const depsMissing = (wt: string) => DEPS.some(([m, d]) => fs.existsSync(path.join(wt, m)) && !fs.existsSync(path.join(wt, d)))
 
 /** The tour's step range when git can't read the change (no base branch): a code change of any size. */
 const UNKNOWN_CHANGE_STEPS: [number, number] = [2, 10]
@@ -29,6 +37,8 @@ export class PrPage {
   private offer: PrOffer | undefined
   private change: PrChange | undefined
   private passedOver: readonly PassedOver[] = []
+  /** What the page was last built with (built again after signing in). */
+  private built: Parameters<PrPage['build']>[0] | undefined
 
   constructor(private readonly ctx: PrContext) {}
 
@@ -44,7 +54,9 @@ export class PrPage {
     const ref = { ...this.ctx.ref, head: (await headOf(wt)) ?? intent.head }
     const shape = diff ? tourShape(diff) : { kind: 'code' as const, steps: UNKNOWN_CHANGE_STEPS }
     this.change = diff ? { ref, base: diff.base, from: diff.from, ...shape } : undefined
+    this.built = o
     const [cli, info] = await Promise.all([agentRunner().cli(), this.ctx.ports.store.learn(wt, ref)])
+    const signIn = !info && intent.host === 'github.com' && !(await githubSignedIn())
     this.offer = pageOf({
       n: this.prNumber,
       repo: intent.repo,
@@ -60,6 +72,8 @@ export class PrPage {
       rel: (f) => path.relative(wt, f).split(path.sep).join('/'),
       asked: o.asked,
       back: o.back,
+      signIn,
+      noDeps: depsMissing(wt),
     })
     return this.offer
   }
@@ -91,7 +105,17 @@ export class PrPage {
       case 'update': return this.openExtensionPage()
       case 'openFile': return this.openBroken()
       case 'tour': return { kind: 'back' }
+      case 'signin': return this.signIn()
     }
+  }
+
+  /** Sign in to GitHub: the page again, with the title GitHub can tell now. */
+  private async signIn(): Promise<void> {
+    if (!(await signInToGitHub()) || !this.built || !this.offer) return
+    const state = this.offer.state
+    const offer = await this.build(this.built)
+    this.offer = state ? { ...offer, state } : offer
+    this.ctx.ports.mapPanel.updateOffer(this.offer)
   }
 
   /** A changed file's diff. */

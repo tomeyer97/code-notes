@@ -39,7 +39,9 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
 
   private head(t: PrTourController, rec: PrRecord | undefined): Row {
     const { intent } = t.ctx
-    const item = new vscode.TreeItem(`#${intent.pr}${rec?.title ? ` · ${rec.title}` : ''}`)
+    // The title, else the branch: a pull request is told apart by more than its number.
+    const name = rec?.title ?? intent.branch
+    const item = new vscode.TreeItem(`#${intent.pr}${name ? ` · ${name}` : ''}`)
     item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
     item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')
