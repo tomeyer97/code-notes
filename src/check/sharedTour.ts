@@ -6,13 +6,12 @@
 // No vscode here (unit-tested).
 import * as fs from 'fs'
 import * as path from 'path'
-import { own } from '../../cli/understanding/changeFiles'
-import { slugOf } from '../../cli/understanding/checkFile'
 import { linesOf } from '../../cli/understanding/diff'
 import { checkKind, tourSize } from '../../cli/understanding/size'
 import type { Check, CheckTour, Question } from '../../cli/understanding/types'
 import { validateCheck } from '../../cli/understanding/validate'
-import { journeyProblem, readPrTour, sharedTourPath } from '../core/prTour'
+import { isOwnFile, sharedTourOf } from '../core/ownFiles'
+import { journeyProblem, readPrTour } from '../core/prTour'
 import { gitOut } from '../platform/git'
 
 export type Adopted = { ok: true; check: Check } | { ok: false; why: string }
@@ -53,14 +52,14 @@ export function adoptTour(check: Check, tour: Record<string, unknown>, now: Date
 export async function sameCode(repo: string, from: string, to: string): Promise<boolean> {
   if (from === to) return true
   const out = await gitOut(repo, ['diff', '--name-only', '--no-renames', from, to], true)
-  return out !== undefined && out.split('\n').filter(Boolean).every(own)
+  return out !== undefined && out.split('\n').filter(Boolean).every(isOwnFile)
 }
 
 /** The branch's shared tour when it was written for the code of `head`; undefined otherwise (none, unreadable, or
  *  written for other code). */
 export async function sharedTourFor(repo: string, branch: string, head: string): Promise<Record<string, unknown> | undefined> {
   let raw: unknown
-  try { raw = JSON.parse(await fs.promises.readFile(path.join(repo, sharedTourPath(slugOf(branch))), 'utf8')) } catch { return undefined }
+  try { raw = JSON.parse(await fs.promises.readFile(path.join(repo, sharedTourOf(branch)), 'utf8')) } catch { return undefined }
   const t = readPrTour(raw)
   return t.ok && (await sameCode(repo, t.pr.head, head)) ? t.tour : undefined
 }
