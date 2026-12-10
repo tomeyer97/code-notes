@@ -18,8 +18,16 @@ export function newCommits(from: string | undefined, head: string | undefined): 
   return from && head && from !== head ? { from, to: head } : undefined
 }
 
-/** What the bar knows of a tour before it is shown: whose it is (`by`, without how it stands), how it stands. */
-export interface TourStanding { by: string; behind?: TourBehind; behindText: string; head?: string }
+/** What the bar knows of a tour before it is shown: whose it is (`by`, without how it stands), how it stands (and the
+ *  status item's word for it: `short`). */
+export interface TourStanding { by: string; behind?: TourBehind; behindText: string; short: string; head?: string }
+
+/** The status item's one word for how a tour stands, the panel's word cut short (behindText: "written before a
+ *  force-push" is "force-pushed"); '' when current. */
+export function behindWord(b: TourBehind | undefined): string {
+  if (!behindText(b)) return ''
+  return b?.rewritten ? 'force-pushed' : 'behind'
+}
 
 /** Who shared it (as the tour says, else who added its file), for which commit (writtenFor: a check file's tour too,
  *  as the PR comment counts it), how it stands. `author`: the pull
@@ -31,7 +39,7 @@ export async function standing(wt: string, found: FoundTour, author?: string): P
   const behind = since ? await commitsBehind(wt, since.from, since.to) : undefined
   const sharer = isOwn(found) ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
   const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined }))
-  return definedOnly({ by, behind, behindText: behindText(behind), head: head || undefined })
+  return definedOnly({ by, behind, behindText: behindText(behind), short: behindWord(behind), head: head || undefined })
 }
 
 /** The steps where they are now, as ranges with their file. */

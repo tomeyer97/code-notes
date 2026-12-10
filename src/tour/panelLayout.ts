@@ -5,6 +5,7 @@ import { mapPanel } from './ports'
 import { walk } from './instances'
 import { chordKey } from '../platform/chordKey'
 import { log, stored } from '../platform/host'
+import { fireAndForget } from '../platform/run'
 import { MAP_VIEW, MapPanel } from '../journeys/mapPanel'
 import { PanelLayout } from '../journeys/panel/layout'
 
@@ -26,9 +27,12 @@ export function panelLayout(): PanelLayout {
       log: log(),
       stored: stored(),
       walking: () => walk().touring(),
+      // Back at the width that leaves the code its 80 columns, not the width it had or VS Code's even split.
       reopen: () => {
         const lj = walk().tourJourney()
-        if (lj) walk().showMap(lj, true)
+        if (!lj) return
+        walk().showMap(lj, true)
+        fireAndForget(panel.placed().then(() => panelLayout().codeGetsMoreRoom()), 'panelLayout: room after reopen')
       },
     })
     made = { panel, layout }

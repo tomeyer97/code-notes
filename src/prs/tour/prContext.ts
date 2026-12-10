@@ -22,8 +22,8 @@ import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type Look
 /** What the tour needs of the other features, and where it keeps its files. */
 export interface PrTourPorts {
   journeys: Pick<Journeys, 'setTour' | 'followTo'>
-  mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update' | 'offering' | 'close'>
-  tour: Pick<TourApi, 'walkJourney' | 'touring' | 'endJourney'>
+  mapPanel: Pick<MapPanel, 'showOffer' | 'updateOffer' | 'update' | 'offering' | 'close' | 'journey'>
+  tour: Pick<TourApi, 'walkJourney' | 'touring' | 'endJourney' | 'statusChanged'>
   /** The extension's global storage folder (personal tours are kept there, never in the worktree). */
   storage: string
   /** The worktrees' records (and what GitHub says of their pull requests). */

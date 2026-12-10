@@ -218,6 +218,12 @@ export class MapPanel implements vscode.Disposable {
     this.paged.add(panel)
   }
 
+  /** A panel other than `panel` is the map already (one VS Code restores after the map was opened anew is a
+   *  duplicate: closed, never a second live map). */
+  holdsAnother(panel: vscode.WebviewPanel): boolean {
+    return !!this.session && !this.session.closing && this.session.panel !== panel
+  }
+
   /** A panel to draw in: a new one, or one VS Code restored after a reload. */
   adopt(panel: vscode.WebviewPanel, lj?: LoadedJourney): void {
     if (lj) this.shown = lj

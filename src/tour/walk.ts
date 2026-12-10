@@ -7,7 +7,7 @@ import * as vscode from 'vscode'
 import { beats, codeLinks, isCheckLink, journeys, mapPanel } from './ports'
 import { log, now, stored } from '../platform/host'
 import { ownSelection } from '../codeLinks/claudeChatLinks'
-import { atOf, fileOf, LoadedJourney, posKey, stepOf } from '../journeys/steps'
+import { atOf, fileOf, LoadedJourney, posKey, staleSteps, stepOf } from '../journeys/steps'
 import { revealJourneyRow } from '../sidebar/journeyRows'
 import { editorSettling } from '../threads/settle'
 import { refreshDecorations } from '../notes/decorations'
@@ -232,7 +232,8 @@ export class Walk {
   /** Step number -> 'stale' (its code can't be found, or its file can't be shown as text), for the map. */
   stepMarks(lj: LoadedJourney): Record<number, string> {
     const out: Record<number, string> = {}
-    lj.at.forEach((a, i) => { if (a.stale || this.unopenable.has(stepKey(lj, i + 1))) out[i + 1] = 'stale' })
+    for (const n of staleSteps(lj)) out[n] = 'stale'
+    lj.at.forEach((_, i) => { if (this.unopenable.has(stepKey(lj, i + 1))) out[i + 1] = 'stale' })
     return out
   }
 

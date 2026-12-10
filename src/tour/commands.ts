@@ -177,6 +177,12 @@ export async function restorePanel(panel: vscode.WebviewPanel, st: PanelState | 
       afterRestore(() => panel.dispose())
       return
     }
+    // The map was opened anew meanwhile (a pull request's tour opening as its window starts): one map, not two.
+    if (mapPanel().holdsAnother(panel)) {
+      log().info('journey panel: the map is open already; the restored one closed')
+      afterRestore(() => panel.dispose())
+      return
+    }
     if (!tourState().key) walk().browse(lj)
     mapPanel().adopt(panel, lj)
     walk().updateTour()

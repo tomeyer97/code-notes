@@ -25,7 +25,8 @@ export class TourStatusItem {
     const total = stepCount(lj)
     // A pull request's tour that is behind its worktree says so here too: the panel is often closed (narrow windows).
     const behind = lj.pr?.behind
-    items.pos.text = `$(map) ${step}/${total}${behind ? ' · behind' : ''}`
+    // One word for it, the panel's ("written before a force-push": force-pushed).
+    items.pos.text = `$(map) ${step}/${total}${behind ? ` · ${lj.pr?.short || 'behind'}` : ''}`
     items.pos.accessibilityInformation = { label: `${lj.j.title}, step ${step} of ${total}${behind ? `, the tour is ${behind}` : ''}. Opens the map.` }
     items.pos.tooltip = `${lj.j.title}${behind ? ` (the tour is ${behind})` : ''}: open the map`
     items.pos.show()

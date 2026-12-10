@@ -41,8 +41,15 @@ export interface LoadedJourney {
 
 /** Where a pull request's tour came from (prs/tour/tourLookup.ts): the check file, the shared tour on the branch, or
  *  the person's own; `ref`: the pull request and the head it was written for (a check file records none); `behind`:
- *  how it stands against the worktree ("2 commits behind"), for the status item, set once it is known. */
-export interface PrTourOf { source: 'check' | 'shared' | 'personal'; ref?: PrRef; behind?: string }
+ *  how it stands against the worktree ("2 commits behind"), set once it is known, and `short`, the status item's word
+ *  for it ("behind", "force-pushed"); `outOfDate`: the steps the commits since the tour's own commit changed (worked
+ *  out once as it opens; undefined: not known, the steps found stale count). */
+export interface PrTourOf { source: 'check' | 'shared' | 'personal'; ref?: PrRef; behind?: string; short?: string; outOfDate?: number[] }
+
+/** The steps to call out of date: a pull request's tour's, as its commits say (once known); else those whose code
+ *  can't be found. */
+export const staleSteps = (lj: Pick<LoadedJourney, 'at' | 'pr'>): number[] =>
+  lj.pr?.outOfDate ?? lj.at.flatMap((a, i) => (a.stale ? [i + 1] : []))
 
 /** What the step logic here needs of a loaded journey: its steps as written and where they are now. */
 export type JourneySteps = Pick<LoadedJourney, 'j' | 'at'>

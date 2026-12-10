@@ -1,7 +1,7 @@
 // Who wrote a journey and when, as the map says it.
 
 import * as vscode from 'vscode'
-import { LoadedJourney } from '../journeys/steps'
+import { LoadedJourney, staleSteps } from '../journeys/steps'
 import { staleCount } from '../sidebar/listModel'
 
 /** A Claude model id ("claude-fable-5-2") or alias ("fable"): group 1 (an id) or 2 (an alias) is its family. */
@@ -31,7 +31,7 @@ function shortDate(at: string | undefined, locale: string | undefined): string {
  */
 export function provenance(lj: LoadedJourney): { text: string; tip: string; changed: number } {
   // A pull request's tour says who and for which commit on its own line (src/prs/tour/tourBar.ts), in plain words.
-  if (lj.pr) return { text: '', tip: '', changed: staleCount(lj) }
+  if (lj.pr) return { text: '', tip: '', changed: staleSteps(lj).length }
   const who = modelName(lj.j.model)
   const when = shortDate(lj.j.createdAt, vscode.env.language)
   const text = who ? `Written by ${who}${when ? ` · ${when}` : ''}` : when ? `Written ${when}` : ''

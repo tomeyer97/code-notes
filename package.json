@@ -1560,7 +1560,7 @@
         },
         {
           "command": "codeNotes.showPullRequest",
-          "when": "codeNotes.prWindow"
+          "when": "codeNotes.prWindow && codeNotes.prHasTour"
         },
         {
           "command": "codeNotes.removeThisPrWorktree",
@@ -1572,11 +1572,11 @@
         },
         {
           "command": "codeNotes.refreshPrTour",
-          "when": "codeNotes.prWindow"
+          "when": "codeNotes.prWindow && codeNotes.prHasTour"
         },
         {
           "command": "codeNotes.closePrTour",
-          "when": "codeNotes.prWindow"
+          "when": "codeNotes.prWindow && codeNotes.prHasTour"
         },
         {
           "command": "codeNotes.playPodcast",

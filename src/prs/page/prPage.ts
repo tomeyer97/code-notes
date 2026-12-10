@@ -124,6 +124,10 @@ export class PrPage {
     return a === yes
   }
 
+  /** Claude Code is writing the tour now (switching the window away would stop it: asked first). */
+  get writing(): boolean { return this.writingNow }
+  private writingNow = false
+
   /** Write a tour of this PR: Claude Code writes it (one notification), and it opens. A failure, or a tour written
    *  that can't be walked, offers Try again, as many times as the person asks. */
   async write(): Promise<void> {
@@ -139,7 +143,8 @@ export class PrPage {
     const folder = this.ctx.folder, change = this.change
     if (!folder || !change || this.offer?.state?.kind === 'writing' || !(await this.forkOk())) return undefined
     this.setState({ kind: 'writing' })
-    const out = await writePrTour(folder, change, this.ctx.personalFile, this.skill())
+    this.writingNow = true
+    const out = await writePrTour(folder, change, this.ctx.personalFile, this.skill()).finally(() => { this.writingNow = false })
     if (out.kind === 'failed') return out.why
     if (out.kind !== 'written') {
       this.setState(undefined)
