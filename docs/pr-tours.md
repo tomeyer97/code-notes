@@ -1,7 +1,7 @@
 # PR tours (design)
 
 Status: all four parts are built: the comment (part 1), the link and the worktree (parts 2 and 3) and the tour
-in the new window (part 4).
+in the review window (part 4).
 
 A button on every pull request: **Tour this PR in VS Code**. One click opens the PR's code in VS Code, checked out
 next to your own work, with a journey of the change open in the panel. If the PR already has a tour, it opens at once;
@@ -81,8 +81,8 @@ merge of a pull request with a tour. Because nothing runs on a plain push, the c
 the link opens the latest head anyway (the extension fetches it).
 
 **Roll out** (the README's box): one short job per pull request, plus one when the tour changes; a tour only when a
-reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a tour, VS Code's GitHub sign-in to
-share one); many repositories: an organisation ruleset requiring this workflow; `pull_request_target` is safe because
+reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a
+tour, push access to the branch to share one); many repositories: an organisation ruleset requiring this workflow; `pull_request_target` is safe because
 nothing of the pull request is checked out or run. A shared tour stays in the repository after merge, as the change's
 documentation.
 

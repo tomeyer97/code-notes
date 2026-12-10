@@ -1,6 +1,6 @@
 # Code Journeys
 
-Three things for understanding code you did not write, in VS Code:
+Four things for understanding code you did not write, in VS Code:
 
 - **Notes**: leave a question or a remark on any lines of code. Your coding agent answers in the thread; replies show
   up as unread.
@@ -8,6 +8,8 @@ Three things for understanding code you did not write, in VS Code:
   through the real code. You walk it step by step; a step can play as a short animation.
 - **Understanding check**: before you merge a change (yours, or your agent's), answer a few short questions about
   it next to the code. A merge request check makes sure it was done.
+- **PR tours**: a **Tour this PR in VS Code** link on every pull request opens it in VS Code, next to your own work,
+  with a tour of the change: a few steps through the changed code and the code it depends on.
 
 ![A journey: the storyline, a step's animation and the code it is about](docs/images/journey.png)
 
@@ -73,14 +75,16 @@ checks that file on the merge request. How to use it, its settings and the CI re
 
 ## PR tours
 
-Every pull request gets a **Tour this PR in VS Code** link in one comment. One click opens the pull request in VS Code, in a worktree next to your own checkout (below). The comment says
-whether it has a tour yet (whose, how many steps, how far behind) and links the repository's journeys
-that walk the changed code. A small change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
+Every pull request gets one comment with a **Tour this PR in VS Code** link. One click opens the pull request in VS
+Code, in a worktree beside your own clone (below). The comment says whether there is a tour yet ("Tour by Ann · 7
+steps · 2 commits behind") and links the repository's journeys that walk a clear share of the changed code. A small
+change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 
 Setup: **Code Journeys: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
 a `.gitattributes` line that collapses shared tours in Files changed. Merge both into the default branch: GitHub runs
 this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs when
-reopened or when their tour changes. Or copy it:
+reopened or when their tour changes. A workflow that is there already is never overwritten: when its pin, triggers or
+permissions are out of date, the command says which, and **Update** changes those. Or copy it:
 
 ```yaml
 # Code Journeys PR tours: a "Tour this PR in VS Code" comment on every pull request
@@ -105,10 +109,11 @@ jobs:
       - uses: tomeyer97/code-notes/action@v0.27.0
 ```
 
-> **Roll out.** Cost: one short job per pull request, plus one when the tour changes; no model, no server, no secret. A tour is written only when a
-> reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code Journeys; writing a tour needs
-> an agent CLI, sharing one VS Code's GitHub sign-in. Many repositories: an organisation ruleset that requires this
-> workflow. `pull_request_target` is safe here: the action never checks out or runs the pull request's code.
+> **Roll out.** Cost: one short job per pull request, plus one when the tour changes; no model, no server, no secret. A
+> tour is written only when a reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code
+> Journeys; writing a tour needs an agent CLI (Claude Code, or any agent with Copy the prompt); sharing one needs push
+> access to the branch. Many repositories: an organisation ruleset that requires this workflow. `pull_request_target`
+> is safe here: the action never checks out or runs the pull request's code.
 
 A shared tour is a file on the branch (`.code-notes/tours/`) and stays in the repository after merge, as the change's
 documentation. The action's inputs: `token` (a GitHub App's token posts as that App), `journeys-folder` (default
@@ -118,26 +123,29 @@ documentation. The action's inputs: `token` (a GitHub App's token posts as that 
 
 A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` opens the pull request in VS Code. The
 comment's badge links to its https form, `https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…` (the values in
-the fragment never reach a server): that page checks them, opens VS Code, and says what to do if nothing happened.
+the fragment never reach a server): that page checks them, opens VS Code, links back to the pull request, and says
+what to do if nothing happened.
 
 1. Code Journeys finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
    earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).
-2. It fetches the pull request (`git fetch <remote> pull/<n>/head`) into a worktree next to the clone,
-   `<clone>.worktrees/pr-<n>`, detached. Your own checkout (its branch, files and index) is never touched. Opening it
-   again moves the worktree to the latest commit; if you edited it, you choose **Open as Is** or **Discard My Edits**.
-3. The worktree opens in a new window (or the window that has it already comes to the front).
+2. It fetches the pull request (`git fetch <remote> pull/<n>/head`) into a worktree beside the clone,
+   `<clone>.worktrees/<name>-pr-<n>` (setting `codeNotes.pullRequests.worktreeFolder`), detached; a fork's pull
+   request goes to the extension's own storage, outside your trusted folders. Your own checkout (its branch, files
+   and index) is never touched. Opening it again moves the worktree to the latest commit; if you edited it, it asks
+   first, and your edits are kept.
+3. The worktree opens in the repository's review window: one window per repository, switched to each pull request you
+   open (setting `codeNotes.pullRequests.window`: `new` for a window per pull request).
 
-**Code Journeys: Remove Pull Request Worktrees** lists the open clone's pull request worktrees and removes the ones you
-pick (one with uncommitted changes only after you confirm). [docs/pr-tours.md](docs/pr-tours.md) describes the whole
-feature.
+**Code Journeys: Remove Pull Request Worktrees** lists your pull request worktrees and removes the ones you pick (one
+with edits or notes only after you confirm).
 
 ## Tour a pull request
 
-In the window a link opened, the pull request's tour opens in the journey panel: the understanding check's tour, a
-tour shared on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before (Refresh it when the pull
-request moved on). With none, the panel shows the changed files and offers **Write a tour of this PR · about 3 min**
-(Claude Code) or **Copy the prompt** for any agent; it opens once written. As the author, **Add this tour to the pull
-request** commits it on the branch, so every reviewer gets it at once.
+In the window the link opened, the pull request's tour opens in the journey panel: the understanding check's tour, a tour shared
+on its branch (`.code-notes/tours/<branch>.json`), or one you wrote before (Refresh it when the pull request moved on).
+With none, the panel shows the changed files and offers **Write a tour of this PR · about 3 min** (Claude Code) or
+**Copy the prompt** for any agent; it opens once written. As the author, **Add this tour to the pull request** commits
+it on the branch and pushes it (with your git credentials), so every reviewer gets it at once.
 
 ## Keys
 
@@ -189,6 +197,7 @@ All other settings are under **Code Journeys** in the Settings editor, named by 
 | `codeNotes.claude.*` | the Claude Code CLI that answers notes: on or off, its path, model and skills |
 | `codeNotes.claudeLinks` | code links in a Claude Code chat |
 | `codeNotes.journeys.*` | journeys: their folder, the code lens, author mode, the model that writes them |
+| `codeNotes.pullRequests.*` | PR tours: the review window, where pull request worktrees go |
 | `codeNotes.listen.*` | listening to a journey: how long the code waits for you |
 | `codeNotes.understanding.*` | the understanding check: the model that writes and grades it, background questions |
 
