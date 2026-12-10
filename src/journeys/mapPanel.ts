@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { FromMap, PrOffer, ToMap, TourInfo } from '../protocol/map'
+import type { FromMap, PrOffer, PrOfferAction, ToMap, TourInfo } from '../protocol/map'
 import type { PodcastEpisode, PodcastHostState, PodcastUnavailable } from '../protocol/podcast'
 import { PAGES_DIR, pageScript, webviewPage } from '../webview/page'
 import { escapeHtml } from '../core/escape'
@@ -127,10 +127,10 @@ export class MapPanel implements vscode.Disposable {
   }
 
   /** A pull request without a tour (src/prs/): its offer, shown in place of a journey, and what its buttons do. */
-  private offer: { offer: PrOffer; act: (a: 'write' | 'copy') => void } | undefined
+  private offer: { offer: PrOffer; act: (a: PrOfferAction, path?: string) => void } | undefined
 
   /** The offer in the panel (made, or brought to the front), in place of any journey. */
-  showOffer(offer: PrOffer, act: (a: 'write' | 'copy') => void): void {
+  showOffer(offer: PrOffer, act: (a: PrOfferAction, path?: string) => void): void {
     this.offer = { offer, act }
     this.shown = undefined
     this.home = false
@@ -266,7 +266,7 @@ export class MapPanel implements vscode.Disposable {
         this.probe.focus = m.node
         return true
       case 'prOffer':
-        this.offer?.act(m.action)
+        this.offer?.act(m.action, m.path)
         return true
       case 'home':
         if (m.on === undefined) return false

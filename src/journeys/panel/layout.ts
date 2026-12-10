@@ -6,7 +6,7 @@ import * as vscode from 'vscode'
 import type { StateStore } from '../../platform/state'
 import { STATE } from '../../platform/state'
 import { OWN_MOVE_MS } from '../../platform/timings'
-import { codeRoomMove } from './codeRoom'
+import { areaResized, codeRoomMove } from './codeRoom'
 import {
   codeWidth, EditorLayout, expandedOnFocus, groupWidths, grownSince, isFlatRow, layoutOfWidths, listeningShare, panelShare, withRoomForMap,
 } from '../../core/panelWidth'
@@ -181,9 +181,19 @@ export class PanelLayout {
     await this.applyWidths(before)
   }
 
-  /** The panel was resized: by the reader (not just after we set it), so that width is kept for next time. */
+  /** The panel was resized: by the reader (not just after we set it), so that width is kept for next time. The whole
+   *  editor area resized (a narrower window): the "80 columns of code" rule again, as when a journey opens. */
   async rememberPanelWidth(): Promise<void> {
     if (this.justSetByUs()) { await this.noteLayout(); return }
+    const before = this.known
+    const now = await this.flatWidths()
+    if (now && areaResized(before, now)) {
+      this.known = now
+      this.d.log.info('journey panel: the editor area was resized; the code keeps its 80 columns')
+      await this.keepCodeRoom()
+      await this.noteLayout()
+      return
+    }
     // An expansion by VS Code on focus is undone first.
     await this.keepWidthOnFocus()
     const s = await this.sideBySide()

@@ -2,21 +2,32 @@
 // a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { branchIsHere, commitsBehind, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
+import { branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
 import { prRepos } from './helpers/prRepo'
 
-test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t', async () => {
+test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t; a commit of only Code Notes\' own files (the shared tour) doesn\'t count; a rewritten head is said', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(3, { 'feature.js': 'one\n' })
     const second = r.pushPr(3, { 'feature.js': 'two\n' })
+    const tourCommit = r.pushPr(3, { '.code-notes/tours/x.json': '{}\n' })
     r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
-    r.inClone('checkout', '-q', '--detach', second)
-    assert.equal(await headOf(r.clone), second)
-    assert.equal(await commitsBehind(r.clone, first, second), 1)
-    assert.equal(await commitsBehind(r.clone, second, second), 0)
-    assert.equal(await commitsBehind(r.clone, 'c'.repeat(40), second), undefined, 'a head this clone has never seen')
+    r.inClone('checkout', '-q', '--detach', tourCommit)
+    assert.equal(await headOf(r.clone), tourCommit)
+    assert.deepEqual(await commitsBehind(r.clone, first, tourCommit), { count: 1, rewritten: false })
+    assert.deepEqual(await commitsBehind(r.clone, second, tourCommit), { count: 0, rewritten: false }, 'only the tour\'s own commit')
+    assert.deepEqual(await commitsBehind(r.clone, second, second), { count: 0, rewritten: false })
+    assert.deepEqual(await commitsBehind(r.clone, 'c'.repeat(40), second), { count: 0, rewritten: true }, 'a head this clone has never seen')
+    // A force-push: the pull request's new head doesn't contain the old one.
+    const squashed = r.pushPr(9, { 'feature.js': 'squashed\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/9/head')
+    assert.deepEqual(await commitsBehind(r.clone, second, squashed), { count: 0, rewritten: true })
   } finally { r.cleanup() }
+})
+
+test('countedCommits: a commit of only own files is left out; a merge (no files listed) counts', () => {
+  const log = '\0aaa\n\nsrc/a.js\n\0bbb\n\n.code-notes/tours/x.json\n.gitattributes\n\0ccc\n'
+  assert.equal(countedCommits(log), 2)
 })
 
 test('the remote that is the repository on its host (origin first)', async () => {
@@ -42,6 +53,9 @@ test('the change: from where it left the base branch (fetched) to HEAD, its file
     assert.equal(d.from, r.inClone('rev-parse', `${head}~1`), 'the merge base')
     assert.deepEqual(d.files.sort(), ['docs/refunds.md', 'src/refund.js'])
     assert.deepEqual([d.added, d.removed, d.docsOnly], [4, 0, false])
+    assert.deepEqual(d.numstat.find((f) => f.path === 'src/refund.js'), { path: 'src/refund.js', added: 3, removed: 0 }, 'each file\'s lines, for the size rule')
+    const hunks = await diffHunks(r.clone, d.from, head)
+    assert.deepEqual(hunks?.get('src/refund.js'), [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: 3 }])
     const noBase = await prDiff(r.clone, 'origin')
     assert.equal(noBase?.base, 'main', 'the remote\'s default branch when the link names none')
     assert.equal(await prDiff(r.clone, 'origin', 'no-such-branch'), undefined)
@@ -58,5 +72,17 @@ test('the head branch is here when the remote has it at the pull request\'s head
     assert.equal(await branchIsHere(r.clone, 'origin', 'feat/refunds', [sha]), true)
     assert.equal(await branchIsHere(r.clone, 'origin', 'feat/refunds', ['d'.repeat(40)]), false, 'a branch of that name at another commit')
     assert.equal(await branchIsHere(r.clone, 'origin', 'patch-1', [sha]), false, 'a fork\'s branch')
+  } finally { r.cleanup() }
+})
+
+test('the change leaves out Code Notes\' own files (a shared tour is not a changed file to tour)', async () => {
+  const r = prRepos()
+  try {
+    const head = r.pushPr(5, { 'src/a.js': 'a\n', '.code-notes/tours/feat.json': '{}\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/5/head')
+    r.inClone('checkout', '-q', '--detach', head)
+    const d = await prDiff(r.clone, 'origin', 'main')
+    assert.deepEqual(d?.files, ['src/a.js'])
+    assert.deepEqual((await diffHunks(r.clone, d!.from, head))?.has('.code-notes/tours/feat.json'), false)
   } finally { r.cleanup() }
 })

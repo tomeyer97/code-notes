@@ -9,11 +9,14 @@ import { HEAD, REF } from './helpers/prTours'
 
 const FROM = 'b'.repeat(40)
 const change: PrChange = { ref: REF, base: 'main', from: FROM, steps: [4, 7], kind: 'code' }
-const OUTPUT = '/work/hello.worktrees/pr-7/.code-notes/pr-tours/github.com/octo/hello/7.json'
+const OUTPUT = '/home/me/.config/Code/User/globalStorage/x/pr-tours/github.com/octo/hello/7.json'
+const SKILL = '/home/me/.vscode/extensions/x/skills/code-journey'
 
-test('copy the prompt: self-contained, naming the diff range, the code-journey skill and the exact output path', () => {
-  const p = copyPrompt({ ...change, output: OUTPUT })
-  assert.match(p, /^Use the code-journey skill to write a tour of pull request #7 of octo\/hello/)
+test('copy the prompt: self-contained, naming the diff range, the code-journey skill by its path and the exact output path', () => {
+  const p = copyPrompt({ ...change, output: OUTPUT, skill: SKILL })
+  assert.ok(p.startsWith(`Read ${SKILL}/SKILL.md and follow it (the code-journey skill; its script is ${SKILL}/scripts/journey.py) to write a tour of pull request #7 of octo/hello`), p.split('\n')[0])
+  assert.match(p, /every changed hunk is on \(or inside\) a step's lines/, 'a tour never skips part of the change')
+  assert.ok(!p.includes('Dropping refundReport'), 'no example title from another pull request')
   assert.ok(p.includes(`git diff ${FROM}...${HEAD}`), 'the diff range')
   assert.ok(p.includes(`(${FROM.slice(0, 7)} is where it left main)`))
   assert.ok(p.includes(`Save the journey file as ${OUTPUT}`), 'the output path')
@@ -24,8 +27,8 @@ test('copy the prompt: self-contained, naming the diff range, the code-journey s
 })
 
 test('the kinds of change get the check\'s rules: documentation, a removal', () => {
-  assert.match(copyPrompt({ ...change, kind: 'docs', steps: [2, 3], output: OUTPUT }), /2-3 steps on the EXISTING code the edited text describes/)
-  assert.match(copyPrompt({ ...change, kind: 'removal', steps: [2, 3], output: OUTPUT }), /where the removed code used to be called/)
+  assert.match(copyPrompt({ ...change, kind: 'docs', steps: [2, 3], output: OUTPUT, skill: SKILL }), /2-3 steps on the edited text and on the EXISTING code it describes/)
+  assert.match(copyPrompt({ ...change, kind: 'removal', steps: [2, 3], output: OUTPUT, skill: SKILL }), /where the removed code used to be called/)
 })
 
 test('write: Claude Code with the skill writes one journey, slug tour, into the staging folder', () => {

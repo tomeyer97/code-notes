@@ -1,89 +1,118 @@
-// Where a pull request's tour comes from, first found wins (docs/pr-tours.md, "Where the tour comes from"):
+// Where a pull request's tour comes from (docs/pr-tours.md, "Where the tour comes from"), in this order:
 //   (a) the understanding check file of the head branch, its `journey`;
-//   (b) the shared tour committed on the branch, .code-notes/tours/<branch-slug>.json;
-//   (c) the person's own tour, in the notes folder, keyed by host + repository + number;
+//   (b) the shared tour committed on the branch, .code-notes/tours/<branch-slug>.json, when it is this pull request's
+//       (its `pr.number`: an old tour of a branch name used again is not);
+//   (c) the person's own tour, outside the worktree (the extension's storage), keyed by host + repository + number;
 //   (d) none: the panel offers to write one.
-// A file that is there but can't be walked is passed over (and said why). No vscode here (unit-tested).
+// The first is shown; the others found stay reachable (the author's tour and your own, both). A file that is there
+// but can't be walked is passed over and said why: a newer format, or a file that can't be read (with its line). No
+// vscode here (unit-tested).
 import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
-import { journeyProblem, personalTourPath, readPrTour, sharedTourPath, type PrRef } from '../core/prTour'
+import { journeyProblem, readPrTour, sharedTourPath, type PrRef } from '../core/prTour'
 
 export type TourSource = 'check' | 'shared' | 'personal'
 
 /** A tour found: where (`file`, absolute), what it is, and the pull request it records (none in a check file). */
 export interface FoundTour { source: TourSource; file: string; tour: Record<string, unknown>; pr?: PrRef }
 
+/** A file that was there but can't be walked: `newer` (a later Code Notes reads it), `broken` (fix it), `other` (it is
+ *  another pull request's). */
+export interface PassedOver { source: TourSource; file: string; why: string; kind: 'newer' | 'broken' | 'other'; line?: number }
+
 export interface LookupResult {
+  /** The tour shown: the first found. */
   found?: FoundTour
-  /** Files that were there but couldn't be used: "<file>: <why>". */
-  passedOver: string[]
+  /** Every tour found, in order (the first is `found`). */
+  all: FoundTour[]
+  passedOver: PassedOver[]
 }
 
 export interface LookupInput {
   worktree: string
   /** The head branch's name; without it (a link without `branch`) only the personal tour is looked for. */
   branch?: string
-  /** The notes folder, relative to the worktree. */
-  notesFolder: string
+  /** The folder of personal tours (absolute, outside the worktree: a worktree is thrown away). */
+  personalDir: string
   ref: Pick<PrRef, 'host' | 'repo' | 'number'>
 }
 
-/** The JSON in `file`: undefined when there is no such file. */
-async function readJson(file: string): Promise<{ json: unknown } | { why: string } | undefined> {
-  let text: string
-  try { text = await fs.promises.readFile(file, 'utf8') } catch { return undefined }
-  try { return { json: JSON.parse(text) } } catch { return { why: 'not valid JSON' } }
+/** The line a JSON.parse error points at in `text` (from its position), when it says. */
+export function jsonErrorLine(text: string, e: unknown): number | undefined {
+  const msg = e instanceof Error ? e.message : ''
+  const line = /line (\d+)/.exec(msg)
+  if (line) return Number(line[1])
+  const pos = /position (\d+)/.exec(msg)
+  return pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
 }
 
-/** Each place in order: undefined when nothing is there, a FoundTour, or why the file there can't be used. */
-type Place = (i: LookupInput) => Promise<FoundTour | string | undefined>
+/** The JSON in `file`: undefined when there is no such file. */
+async function readJson(file: string): Promise<{ json: unknown } | { why: string; line?: number } | undefined> {
+  let text: string
+  try { text = await fs.promises.readFile(file, 'utf8') } catch { return undefined }
+  try { return { json: JSON.parse(text) } } catch (e) {
+    const line = jsonErrorLine(text, e)
+    return { why: line ? `not valid JSON (line ${line})` : 'not valid JSON', ...(line ? { line } : {}) }
+  }
+}
 
-const inCheckFile: Place = async (i) => {
+/** What a place found: nothing, a tour, or a file passed over. */
+type Seen = FoundTour | Omit<PassedOver, 'source'> | undefined
+type Place = { source: TourSource; at: (i: LookupInput) => Promise<Seen> }
+
+/** A problem with a tour file, classified. */
+const problem = (file: string, why: string, line?: number): Omit<PassedOver, 'source'> =>
+  ({ file, why, kind: /newer than this extension/.test(why) ? 'newer' : 'broken', ...(line ? { line } : {}) })
+
+const inCheckFile: Place['at'] = async (i) => {
   if (!i.branch) return undefined
   const file = path.join(i.worktree, fileFor(i.branch))
   const r = await readJson(file)
-  if (!r || 'why' in r) return r?.why
+  if (!r) return undefined
+  if ('why' in r) return problem(file, r.why, r.line)
   const journey = (r.json as { journey?: unknown } | null)?.journey
   if (journey === undefined || journey === null) return undefined
   const why = journeyProblem(journey)
-  return why ?? { source: 'check', file, tour: journey as Record<string, unknown> }
+  return why ? problem(file, why) : { source: 'check', file, tour: journey as Record<string, unknown> }
 }
 
-/** A tour file of the pull request's own: shared on the branch, or personal. */
-const tourFile = (source: 'shared' | 'personal', rel: (i: LookupInput) => string | undefined): Place => async (i) => {
-  const r = rel(i)
-  if (!r) return undefined
-  const file = path.join(i.worktree, r)
+/** A tour file of the pull request's own: shared on the branch, or personal. Either must be of this pull request. */
+const tourFile = (source: 'shared' | 'personal', at: (i: LookupInput) => string | undefined): Place['at'] => async (i) => {
+  const file = at(i)
+  if (!file) return undefined
   const read = await readJson(file)
-  if (!read || 'why' in read) return read?.why
+  if (!read) return undefined
+  if ('why' in read) return problem(file, read.why, read.line)
   const t = readPrTour(read.json)
-  if (!t.ok) return t.why
-  // A personal tour is found by its path; one written for another pull request (copied by hand) is not this one's.
-  if (source === 'personal' && (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number)) {
-    return `it is the tour of #${t.pr.number} of ${t.pr.repo}`
+  if (!t.ok) return problem(file, t.why)
+  if (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number) {
+    return { file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: 'other' }
   }
   return { source, file, tour: t.tour, pr: t.pr }
 }
 
-const PLACES: { name: TourSource; at: Place }[] = [
-  { name: 'check', at: inCheckFile },
-  { name: 'shared', at: tourFile('shared', (i) => (i.branch ? sharedTourPath(slugOf(i.branch)) : undefined)) },
-  { name: 'personal', at: tourFile('personal', (i) => personalTourPath(i.notesFolder, i.ref)) },
+/** The personal tour's absolute path. A host's port (`:8443`) is written `_8443`: a colon is no file name on Windows. */
+export const personalTourFile = (i: Pick<LookupInput, 'personalDir' | 'ref'>) =>
+  path.join(i.personalDir, i.ref.host.replace(/:/g, '_'), ...i.ref.repo.split('/'), `${i.ref.number}.json`)
+
+const PLACES: Place[] = [
+  { source: 'check', at: inCheckFile },
+  { source: 'shared', at: tourFile('shared', (i) => (i.branch ? path.join(i.worktree, sharedTourPath(slugOf(i.branch))) : undefined)) },
+  { source: 'personal', at: tourFile('personal', personalTourFile) },
 ]
 
-/** The pull request's tour: the first place that has one to walk. */
+/** The pull request's tours: every place that has one to walk, and the files passed over. */
 export async function findPrTour(i: LookupInput): Promise<LookupResult> {
-  const passedOver: string[] = []
+  const all: FoundTour[] = [], passedOver: PassedOver[] = []
   for (const p of PLACES) {
     const r = await p.at(i)
-    if (r === undefined) continue
-    if (typeof r === 'string') { passedOver.push(`${p.name} tour: ${r}`); continue }
-    return { found: r, passedOver }
+    if (!r) continue
+    if ('tour' in r) all.push(r)
+    else passedOver.push({ source: p.source, ...r })
   }
-  return { passedOver }
+  return { ...(all[0] ? { found: all[0] } : {}), all, passedOver }
 }
 
-/** The personal tour's absolute path in `worktree`. */
-export const personalTourFile = (i: Pick<LookupInput, 'worktree' | 'notesFolder' | 'ref'>) =>
-  path.join(i.worktree, personalTourPath(i.notesFolder, i.ref))
+/** "shared tour …/x.json: not valid JSON (line 3)": a passed-over file, for the log. */
+export const passedOverLine = (p: PassedOver) => `${p.source} tour ${p.file}: ${p.why}`

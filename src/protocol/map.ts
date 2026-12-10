@@ -44,8 +44,8 @@ export type FromMap =
 
   // A pull request's tour (src/prs/): its bar's Refresh, Add this tour to the pull request; the offer's buttons (no
   // journey shown: the panel itself hands them on).
-  | { type: 'prTour'; action: 'refresh' | 'share' }
-  | { type: 'prOffer'; action: 'write' | 'copy' }
+  | { type: 'prTour'; action: PrTourAction }
+  | { type: 'prOffer'; action: PrOfferAction; path?: string }
 
   // The tutorial.
   | { type: 'tutorial'; action: 'bar' | 'card' | 'skip' | 'done'; card?: number; inside?: boolean; editor?: false | 'card' | 'links' }
@@ -113,21 +113,57 @@ export interface CheckInfo {
   stops?: { id: string; n: number; step: number; text: string; state: string; cur?: boolean }[]
 }
 
-/** A pull request's tour: the bar over a personal tour written for an older head, and Add this tour to the pull
- *  request (its author only; `sharing` while it is committed and pushed). */
+/** What a pull request tour's line does: Refresh (any tour; a shared one becomes your own copy first), Write my own,
+ *  the other tour (yours, the author's), Add this tour to the pull request, back to the tour (from another journey). */
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back'
+
+/** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Shared by Ann
+ *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
+ *  (`sharing` while it is committed and pushed). `back`: another journey is shown in a pull request's window: "‹ the
+ *  tour" goes back to it. */
 export interface PrTourInfo {
-  prTour?: { behind?: string; share?: 'offer' | 'sharing' }
+  prTour?: {
+    by: string
+    /** The tour is behind or rewritten (the line is amber). */
+    behind?: boolean
+    refresh?: boolean
+    own?: boolean
+    /** The other tour of the pull request: "Your tour", "Author's tour". */
+    other?: string
+    /** The steps on lines the pull request changed (the others show context). */
+    changed?: number[]
+    /** After a Refresh: changes the tour doesn't cover ("Not in the tour: a.js, b.js"). */
+    notCovered?: string
+    share?: 'offer' | 'sharing'
+  }
+  prBack?: string
 }
 
-/** The pull request's page when it has no tour yet: what changed, and the offer to write one (never written on its
- *  own). `write`: Claude Code can write it here (else `why`, one line, and only Copy the prompt). */
+/** What the pull request page's buttons and links do: write the tour, copy the prompt, open a file's diff (`path`),
+ *  list all changed files, remove the worktree, update Code Notes, open the tour file that can't be read. */
+export type PrOfferAction = 'write' | 'copy' | 'diff' | 'files' | 'remove' | 'update' | 'openFile'
+
+/** One line on the pull request page, with at most one action ("This PR's tour needs a newer Code Notes · Update"). */
+export interface PrOfferNote { text: string; action?: { label: string; id: PrOfferAction }; warn?: boolean }
+
+/** The pull request's page: what changed (each file opens its diff), and, when a tour is worth it, the offer to write
+ *  one (never written on its own). `write`: the Write button ('main'), a link beside other news ('link'), none (a
+ *  small change, a closed pull request, no Claude Code: then `why`, one line). */
 export interface PrOffer {
   /** "#42 · Refunds by staff" (the number alone when the title can't be read). */
   title: string
   /** "owner/name · feature-x → main". */
   sub: string
+  /** "Merged into main", "Closed without merging". */
+  closed?: string
   files?: ChangedFiles
-  write: boolean
+  notes?: PrOfferNote[]
+  write: 'main' | 'link' | 'none'
+  /** "about 3 min". */
+  estimate?: string
+  copy: boolean
+  /** Remove this worktree (a closed or merged pull request). */
+  remove?: boolean
   why?: string
   /** Writing now; the last try failed; the prompt was copied and the panel waits for `path`. */
   state?: { kind: 'writing' } | { kind: 'failed' } | { kind: 'copied'; path: string }

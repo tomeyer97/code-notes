@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
-import { behindLine, canShareTour, personalTourPath, readPrRef, readPrTour, sharedTourPath, withPr } from '../src/core/prTour'
+import { agentOf, behindLine, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedTourPath, withPr } from '../src/core/prTour'
 import { checkSchema, type SchemaFiles } from '../src/core/format/schemaCheck'
 import { HEAD, REF, tourOn } from './helpers/prTours'
 
@@ -54,16 +54,37 @@ test('where tours are: shared on the branch by its slug; personal in the notes f
   assert.equal(personalTourPath('notes', { ...REF, host: 'git.example.com:8443' }), 'notes/pr-tours/git.example.com_8443/octo/hello/7.json')
 })
 
-test('behind: "Written for <short sha> · N commits behind"', () => {
-  assert.equal(behindLine(HEAD, 3), 'Written for aaaaaaa · 3 commits behind')
-  assert.equal(behindLine('1234567890abcdef', 1), 'Written for 1234567 · 1 commit behind')
+test('behind: "Written for <short sha> · N commits behind", or rewritten by a force-push', () => {
+  assert.equal(behindLine(HEAD, { count: 3, rewritten: false }), 'Written for aaaaaaa · 3 commits behind')
+  assert.equal(behindLine('1234567890abcdef', { count: 1, rewritten: false }), 'Written for 1234567 · 1 commit behind')
+  assert.equal(behindLine(HEAD, { count: 0, rewritten: true }), 'Written for aaaaaaa, which was rewritten (force-push)')
+  assert.equal(behindText({ count: 0, rewritten: false }), '', 'current: nothing to say')
+})
+
+test('byline: plain words, never a model code name; personal "Written with Claude for <sha>", shared "Shared by <who>"', () => {
+  assert.equal(agentOf('claude-sonnet-4-5'), 'Claude')
+  assert.equal(agentOf('sonnet'), 'Claude')
+  assert.equal(agentOf('Placeholder'), '')
+  assert.equal(agentOf('gpt-5'), 'gpt-5')
+  assert.equal(tourByline({ source: 'personal', model: 'sonnet', head: HEAD }), 'Written with Claude for aaaaaaa')
+  assert.equal(tourByline({ source: 'personal', head: HEAD, behind: { count: 2, rewritten: false } }), 'Written for aaaaaaa · 2 commits behind')
+  assert.equal(tourByline({ source: 'shared', by: 'Ann', model: 'opus', head: HEAD, behind: { count: 0, rewritten: true } }),
+    'Shared by Ann · written with Claude · for aaaaaaa · rewritten (force-push)')
+  assert.equal(tourByline({ source: 'check' }), 'Shared on the pull request')
+})
+
+test('the write estimate follows the tour\'s size', () => {
+  assert.equal(writeEstimate(3), 'about 2 min')
+  assert.equal(writeEstimate(10), 'about 3 min')
 })
 
 test('add to the pull request: only its author (any case), only on a branch of this repository', () => {
   assert.equal(canShareTour({ login: 'Octo', author: 'octo', sameRepo: true }), true)
   assert.equal(canShareTour({ login: 'someone', author: 'octo', sameRepo: true }), false, 'a reviewer')
   assert.equal(canShareTour({ login: 'octo', author: 'octo', sameRepo: false }), false, 'a fork')
-  assert.equal(canShareTour({ login: undefined, author: 'octo', sameRepo: true }), false, 'not signed in')
+  assert.equal(canShareTour({ login: undefined, author: 'octo', sameRepo: true }), false, 'not signed in, no commit of theirs')
+  assert.equal(canShareTour({ login: undefined, author: 'octo', sameRepo: true, committedHere: true }), true, 'not signed in, but their git identity wrote a commit of it: the push decides')
+  assert.equal(canShareTour({ login: 'someone', author: 'octo', sameRepo: true, committedHere: true }), false, 'signed in as someone else: a reviewer')
   assert.equal(canShareTour({ login: 'octo', author: undefined, sameRepo: true }), false, 'a link without author')
 })
 

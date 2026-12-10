@@ -1,6 +1,6 @@
 // Why opening a pull request failed, in words the person can act on: one sentence of what failed and one of what to
 // do. git's own output goes to the log, never into the message. No vscode here (unit-tested).
-import { prName, type PrLink, type PrLinkError } from './prLink'
+import { DEFAULT_HOST, prName, type PrLink, type PrLinkError } from './prLink'
 
 /** What can go wrong between the link and the open window. */
 export type PrFailureKind =
@@ -23,9 +23,14 @@ export function failureOfGit(stderr: string, spawnFailed = false): PrFailureKind
   return 'git'
 }
 
+/** "#42 of owner/name", with the host named when it isn't github.com ("#42 of git.example.com/owner/name"): a look-alike
+ *  repository on a stranger's server must never read like the person's own. */
+export const prLabel = (l: Pick<PrLink, 'pr' | 'repo' | 'host'>) =>
+  l.host === DEFAULT_HOST ? prName(l) : `#${l.pr} of ${l.host}/${l.repo}`
+
 /** The one message shown for a failure. */
 export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>): string {
-  const what = `Couldn't open pull request ${prName(l)}`
+  const what = `Couldn't open pull request ${prLabel(l)}`
   switch (kind) {
     case 'gitMissing': return `${what}: git is not installed or not on the PATH. Install git, then click the link again.`
     case 'network': return `${what}: ${l.host} could not be reached. Check your network connection and access to the repository, then click the link again.`

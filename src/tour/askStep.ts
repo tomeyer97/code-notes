@@ -10,7 +10,7 @@ import { createNote } from '../notes/create'
 import { reveal } from '../notes/reveal'
 import { Note } from '../notes/store'
 import { fireAndForget } from '../platform/run'
-import { aboutStepLine, StepNoteKind, StepNoteLink, UPDATE_ASK, UPDATE_REQUEST } from './texts'
+import { aboutStepLine, askHint, StepNoteKind, StepNoteLink, UPDATE_ASK, UPDATE_REQUEST } from './texts'
 import { stepUri } from './stepPlace'
 import { stepDraftKey } from '../platform/keys'
 
@@ -105,7 +105,7 @@ function askWithDraft(title: string, draftKey: string): Promise<string | undefin
   box.title = title
   box.placeholder = 'Your question'
   // One hint: as a prompt, VS Code would add "(Press 'Enter' to confirm or 'Escape' to cancel)" after it.
-  box.validationMessage = { message: 'Enter asks · Esc keeps the draft', severity: vscode.InputBoxValidationSeverity.Info }
+  box.validationMessage = { message: askHint(askAlways()), severity: vscode.InputBoxValidationSeverity.Info }
   box.ignoreFocusOut = true
   box.value = askBoxes().drafts.get(draftKey) ?? ''
   return new Promise<string | undefined>((res) => {

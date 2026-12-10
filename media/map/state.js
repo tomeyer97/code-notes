@@ -29,6 +29,8 @@ export const tourOf = (m, cur) => ({
   prov: m.prov,
   /** A pull request's tour: written for an older head ({ behind }); Add this tour to the pull request ({ share }). */
   prTour: m.prTour,
+  /** In a pull request's window, over another journey: the way back to its tour ("‹ PR #4 tour"). */
+  prBack: m.prBack,
 })
 /** @typedef {ReturnType<typeof tourOf>} Tour */
 

@@ -6,7 +6,7 @@ import { formatLineSuffix, LINE_SUFFIX_PLAIN, lineSuffixOf } from '../src/core/l
 import { mdLabel } from '../src/core/mdLabel'
 import type { Note } from '../src/notes/store'
 import { openStepLinkArgs, stepLink } from '../src/tour/stepLink'
-import { aboutStepLine, isUpdateRequest, UPDATE_ASK, UPDATE_REQUEST } from '../src/tour/texts'
+import { aboutStepLine, askHint, isUpdateRequest, UPDATE_ASK, UPDATE_REQUEST } from '../src/tour/texts'
 
 test('line suffix: `:a`, `:a-b` (either dash kept), `#La`, at the end of a path; none elsewhere', () => {
   assert.deepEqual(lineSuffixOf('src/a.ts:12'), { index: 8, line: 12, hash: false })
@@ -40,4 +40,9 @@ test('an update request is known by its link (`kind`); older notes without one b
 
 test("a question's line naming its step: by title and id, and its journey", () => {
   assert.equal(aboutStepLine('Read it', 's3', 'Start-up'), '_About the step “Read it” (id `s3`) of the journey “Start-up”_')
+})
+
+test('the question box says when Enter starts Claude (it takes time and costs), like Write a tour does', () => {
+  assert.equal(askHint(true), 'Enter asks Claude (about 30 s) · Esc keeps the draft')
+  assert.equal(askHint(false), 'Enter saves the question · Esc keeps the draft')
 })

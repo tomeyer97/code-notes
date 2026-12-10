@@ -16,11 +16,12 @@ PR page                         browser                      VS Code (any window
 │ Tour ready · 7 steps │
 └──────────────────────┘
                                                       1. find a clone of o/r          (open folders, remembered clones, or ask)
-                                                      2. worktree of PR 42           (git fetch origin pull/42/head)
-                                                      3. open it in a new window
+                                                      2. worktree <repo>-pr-42      (git fetch origin pull/42/head)
+                                                      3. open it in its review window
                                                       4. the tour:  in the PR?  → open it
-                                                                    written here before? → open it (or Refresh if behind)
-                                                                    none     → "Write a tour of this PR · about 3 min"
+                                                                    your own? → open it (both reachable)
+                                                                    none     → the PR's page: diffs, and a tour offer
+                                                                               when one is worth it
 ```
 
 ## Parts
@@ -129,71 +130,141 @@ https redirect, for the comment's CLI.
 
 ### 3. The extension's `/pr` route
 
-VS Code hands the link to the last focused window, not the one with the repo. So, unlike `/explain`, **any window
-handles it**:
+VS Code hands the link to the last focused window, not the one with the repo. So **any window takes it**, then hands
+it on when another window should act on it:
 
-1. **Find a clone**: an open folder with a remote whose URL is the repo on that host (https, ssh, `.git` or not, owner
+1. **Host**: a link to a host other than github.com is asked about once per host ("Open pull requests from
+   example.com? Only if your team uses it"), and every message names that host (`#4 of example.com/owner/name`): a
+   look-alike repository on a stranger's server never reads like the person's own.
+2. **Which window**: windows on a pull request's worktree say so in the extension's global storage
+   (`pr-review/windows/<session>.json`, refreshed every 20 s). The link goes to the window on that pull request; else,
+   with `codeNotes.pullRequests.window` = `reuse` (the default), to the repository's **review window**, which switches
+   to the new pull request's worktree (one window per repository); `new` opens a window per pull request. The link is
+   handed over as `pr-review/requests/<session>.json`; that window takes it (its questions in front of it, its tour
+   opened again after an update), and the window that got the link only brings it to the front. A window that doesn't
+   take it within 3 s is passed over.
+3. **Find a clone**: an open folder with a remote whose URL is the repo on that host (https, ssh, `.git` or not, owner
    and name in any case; `origin` first when several remotes are) → else a clone it remembered (still a clone with
-   that remote) → else "Clone o/r… / I have it: locate the folder…" (a folder without that remote is refused, with
-   the reason). Remembers the answer (global state, per host and repository).
-2. **Worktree**: `git fetch <remote> pull/<n>/head` (works for fork PRs), then
-   `git worktree add --detach <clone>.worktrees/pr-<n> <the fetched commit>`. Your own checkout is never touched, so a
-   dirty tree is fine. Exists already → fetch and move it to the new head; with edits there, a modal asks "Open as Is
-   / Discard My Edits" (closing it opens nothing). A fetched head newer than the link's is used (and logged). git
-   never prompts for credentials here: a link clicked in a browser must not wait on a prompt nobody sees.
-3. **Open** it in a new window (or the window that already has it). The new window picks up the intent from a small
-   pending file in the extension's global storage (`pr-intents/<hash of the worktree path>.json`: repo, pr, head,
-   branch, base, author, host, created at), read and deleted when it starts; older than 10 minutes it is ignored.
-4. **The tour** (below).
+   that remote) → else "Clone to ~/src/name" (the folder most remembered clones are in, or `git.defaultCloneDirectory`)
+   / "Clone into…" / "I have it: locate the folder…" (a folder without that remote: "<folder> isn't a clone of
+   owner/name." with Locate Another… and Clone…). Remembers the answer (global state, per host and repository).
+4. **Worktree**: `git fetch <remote> pull/<n>/head` (works for fork pull requests), then
+   `git worktree add --detach <folder>/<repo>-pr-<n> <the fetched commit>`: the name tells windows and Recent apart.
+   `<folder>` is `<clone>.worktrees`, or `codeNotes.pullRequests.worktreeFolder`. A **fork's** pull request (its
+   branch is not in this repository at that head, `git ls-remote`; unknown counts as a fork) goes to the extension's
+   own storage instead, outside the person's trusted folders: VS Code's Workspace Trust is inherited from a parent
+   folder, and a stranger's code must open restricted. Your own checkout is never touched, so a dirty tree is fine.
+   Exists already → fetch and move it to the new head, no question when it has no edits; **at that head already:
+   opened as it is, no question**. With edits and new commits, a modal names the edited files and the new commits (or
+   the force-push): **Update, Keep My Edits** (the default: saved, moved, put back with a three-way merge; a conflict
+   is said and the edits stay in the stash list), Open as Is, Discard My Edits (kept in the stash list, named). The
+   edits are saved as a stash-shaped commit first, so nothing is lost either way. **Offline**: the worktree at the
+   link's head opens as it is; behind it, it opens with "Offline: showing a1b2c3d; the pull request may have moved
+   on."; no worktree but the clone has the link's commit: made from it. git never prompts for credentials here.
+5. **Open** it: in this window when it is the worktree's, in the review window (switched to it), or in a new window.
+   The window picks up the intent from a small pending file (`pr-intents/<hash of the worktree path>.json`: repo, pr,
+   head, branch, base, author, host, fork, a notice to show, created at), read and deleted when it starts; older than
+   10 minutes it is ignored. What a worktree is (its pull request, title, state) is kept in `pr-review/records/`, so a
+   window reloaded on it opens its tour again.
+6. **The tour** (below).
+
+**Nothing is written into a pull request's worktree** by opening it (no notes README, no personal tour): a worktree
+opened twice is as clean as git made it.
+
+**The window**: a **Pull Request** section in the Code Notes sidebar (the pull request and its state; its tours, the
+shown one and the other; its changed files, each opening its diff; Remove This Worktree once it is merged or closed),
+and **Code Notes: Show Pull Request**, so the tour or the page comes back after the panel was closed. The author-side
+understanding check's status item is not shown in a review window.
 
 All of it runs under one progress notification ("Opening pull request #N of o/r…"); a failure is one error in words
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Notes
 log.
 
-**Cleanup**: **Code Notes: Remove Pull Request Worktrees** lists the open clones' `.worktrees/pr-*` by number and
-removes the ones picked (`git worktree remove`; one with uncommitted changes only after confirming). Later: label
-them merged or closed (from the GitHub API), and offer it from the Journeys view.
+**Cleanup**: **Code Notes: Remove Pull Request Worktrees** lists the open clones' pull request worktrees by number,
+title, state (merged, closed, open: asked of GitHub with the VS Code sign-in when there is one) and age; merged and
+closed ones (or, state unknown, untouched for 14 days) come picked. Worktrees open in a window are kept (and said).
+Ones with edits or with the person's notes (git-ignored, so git calls them clean) are named in one question; Cancel
+removes none. Personal tours live outside the worktree, so removing it never loses one.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The redirect page
 says to click again after installing.
 
 ### 4. Where the tour comes from
 
-Once the new window has shown everything, the tour of the pull request it was opened for (the pending intent) is
-looked for, first found wins (`src/prs/tourLookup.ts`):
+In VS Code the pull request's thing is a **tour** wherever the reviewer meets it (its page, its line, the card's and
+the panel's words); "journey" stays for the repository's saved walkthroughs.
+
+Once the new window has shown everything, the tours of the pull request it was opened for are looked for
+(`src/prs/tourLookup.ts`); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
 
 1. **In the PR**: (a) the understanding check file of the head branch, `understanding/<branch-slug>.json`, its
-   `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch (the slug is the
-   check's file name). Opens at once.
-2. **Written here before**: (c) a personal tour in the notes folder,
-   `<notes folder>/pr-tours/<host>/<owner>/<name>/<number>.json` (git-ignored). Opens at once; when the worktree's
-   HEAD is not the head it records, a bar under the header says "Written for a1b2c3d · 3 commits behind" with
-   **Refresh**: the out-of-date steps are rewritten (Refresh Journey's own run), then the tour records the new head.
-3. **None** (d): the panel shows the pull request's title line (from GitHub's API; the number alone when it can't be
-   read), the changed files by top folder (6 names at most, then "… N more"), **Write a tour of this PR · about 3 min**
-   and **Copy the prompt**. Write runs the journey writer (Claude Code with the code-journey skill) with the check's
-   tour rules: 2-10 steps by the change's size, the changed code and the code it depends on, the change being
-   `git diff <merge base>...<head>` with the base branch fetched in the worktree. It is checked like the check's tour
-   (`journey.py check`, but its own step count) and saved as the personal tour (c); one progress notification; a
-   failure says "Couldn't write the tour · Try again". Without the Claude Code CLI only Copy the prompt is offered,
-   with one line why. Copy the prompt puts a self-contained prompt for any agent on the clipboard (the diff range, the
-   code-journey skill, the exact path of (c) and the `pr` field to add); the panel watches that path and opens the
-   tour when it is there.
+   `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch, **when its
+   `pr.number` is this pull request's** (a branch name used again finds an old merged tour: never this one's).
+2. **Your own**: (c) a personal tour in the extension's global storage,
+   `pr-tours/<host>/<owner>/<name>/<number>.json`, never in the worktree.
+3. **None** (d): the pull request's page (below).
 
-A file that is there but can't be walked is passed over (the log says why). Every tour is walked like the check's
-(storyline, map, code links; step 1 or where it was left) and is not listed with the repository's journeys. Its
-format: docs/journey-format.md, "A pull request's tour".
+A file that is there but can't be walked is passed over and said on the page, not only in the log: a newer format
+("This PR's tour needs a newer Code Notes · Update", Write then only a link), a file that can't be read ("The tour in
+.code-notes/tours/x.json (line 12) can't be read · Open the file").
+
+**The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
+"Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
+rewritten (force-push)" (the author's: who committed the file). Behind counts only commits that change more than Code
+Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
+history it says "rewritten (force-push)", not a count. Its links: **Refresh** (any tour; a shared one first becomes
+your own copy), **Write my own** (a shared one), the other tour. The status item says "3/7 · behind" too (the panel is
+often closed). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
+doesn't fit beside 80 columns (that rule also runs again when the window is resized).
+
+**The change is marked**: the lines the pull request added or changed against its merge base get a bar where the
+gutter is (and on the overview ruler), and each step on the storyline is tagged "changed" or "context". Steps whose
+lines new commits rewrote follow them to their new place (git's diff from the tour's commit), instead of "can't find
+these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run), then compares the new commits with
+the steps: changes no step covers are listed ("Not in the tour: new changes in a.js"), and the tour is not called
+current; else it records the new head. In a review window, a See-also step that leads to a journey of the repository
+shows "‹ PR #n tour" in place of "‹ Journeys", back to the tour.
+
+**The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API; the number
+alone when it can't be read), the changed files by top folder (Code Notes' own files left out; 6 names at most, then
+"… N more" listing them all), **each opening its diff** against the merge base. Then, only when a tour is worth it:
+
+- a **small change** (`src/core/prSize.ts`: docs only, or under 20 changed code lines, from `git diff --numstat`):
+  no offer; one line why ("Only docs changed: the diff is quicker than a tour."), and its diff opens at once;
+- a **merged or closed** pull request: said ("Merged into main"), no offer, **Remove this worktree**;
+- a **fork's**: one line ("its files may carry instructions aimed at your agent"), and Write asks first;
+- else **Write a tour of this PR · about N min** (by the tour's size) and **Copy the prompt**.
+
+Write runs the journey writer (Claude Code with the code-journey skill) with the check's tour rules: 2-10 steps by the
+change's size, the changed code and the code it depends on, every changed hunk on a step (a tour never skips part of
+the change; edited docs get a step too), the change being `git diff <merge base>...<head>` with the base branch
+fetched in the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
+the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
+Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for
+any agent on the clipboard: the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
+paths** (the agent may not have the skill installed), the exact path of (c) and the `pr` field to add; the page
+watches that path and opens the tour when it is there. "Ask" on a step says it runs Claude ("Enter asks Claude
+(about 30 s)").
+
+Every tour is walked like the check's (storyline, map, code links; step 1 or where it was left) and is not listed with
+the repository's journeys. Its format: docs/journey-format.md, "A pull request's tour".
 
 Never written automatically on click: it costs the reader's model time and money, and most clicks are a quick look.
 
-**Share it** (author only, their branch): under a personal tour, **Add this tour to the pull request** shows when the
-GitHub account VS Code is signed in with (asked silently, never a prompt) is the link's `author` and the head branch
-is in the clone's repository (the remote has that branch at the pull request's head: a fork's is not there). It
-writes the tour into the check file's `journey` when the branch has a check file without a tour (and the tour fits
-it, as below), else `.code-notes/tours/<branch-slug>.json`; one commit "Add a tour of this change" (only that file),
-then `git push <remote> HEAD:<branch>`. A refused push (the branch moved on, no permission, a protected branch) is
-explained and nothing is forced. A reviewer's tour stays theirs (we never push to someone else's branch). The
-comment (part 1) will then say "Tour by `<author>`".
+**Share it** (author only, their branch): under a personal tour, **Add this tour to the pull request** shows when
+the head branch is in the clone's repository at the pull request's head (a fork's is not there) and the person is the
+author: the GitHub account VS Code is signed in with (asked silently, never a prompt) is the link's `author`; not
+signed in to GitHub in VS Code, the person's git identity (`user.email`) wrote a commit of the pull request (the push
+decides the rest). One modal confirms it first: "Adds 1 commit (+N lines, collapsed on GitHub) to <branch>; CI runs
+again." It writes the tour into the check file's `journey` when the branch has a check file without a tour (and the
+tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` plus, when the repository lacks it, the
+`.gitattributes` line `.code-notes/tours/** linguist-generated=true` (GitHub collapses the file in Files changed); one
+commit "Add a tour of this change" (only those files), then `git push <remote> HEAD:<branch>`. The commit is made in
+the author's own clone when it has the branch checked out at the pull request's head (their next push is not
+refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
+on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
+push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
+documentation (marked generated). The comment (part 1) will then say "Tour by `<author>`" (whoever committed the tour file).
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
 tour of the same code (its `head`, or a later commit that changed only Code Notes' own files, such as the one that
