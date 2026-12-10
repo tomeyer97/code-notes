@@ -2,10 +2,12 @@
 // a tour is behind it, the repository's remote, the change from its base, whether the branch is in this repository.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
+import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
 import { prRepos } from './helpers/prRepo'
 import { REF } from './helpers/prTours'
 import { standing } from '../src/prs/tourBar'
+import * as fs from 'fs'
+import * as path from 'path'
 
 test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t; a commit of only Code Journeys\' own files (the shared tour) doesn\'t count; a rewritten head is said', async () => {
   const r = prRepos()
@@ -104,5 +106,22 @@ test('standing: whose the tour is, without how it stands; "behind" only for comm
     r.inClone('checkout', '-q', '--detach', later)
     const behind = await standing(r.clone, found(first))
     assert.deepEqual([behind.by, behind.behindText], [`Written with Claude for ${first.slice(0, 7)}`, '1 commit behind'])
+  } finally { r.cleanup() }
+})
+
+test('who shared a tour: the tour\'s own sharedBy, else who added the file (never whoever touched it last)', async () => {
+  const r = prRepos()
+  try {
+    const sha = r.pushPr(3, { '.code-notes/tours/x.json': '{}\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
+    r.inClone('checkout', '-q', '--detach', sha)
+    const adder = await addedBy(r.clone, '.code-notes/tours/x.json')
+    assert.ok(adder)
+    fs.writeFileSync(path.join(r.clone, '.code-notes/tours/x.json'), '{}\n\n')
+    r.inClone('-c', 'user.name=Someone Else', 'commit', '-qam', 'newline')
+    assert.equal(await addedBy(r.clone, '.code-notes/tours/x.json'), adder, 'a later commit takes no credit')
+    const found = { source: 'shared' as const, file: path.join(r.clone, '.code-notes/tours/x.json'), tour: {}, pr: { ...REF, head: sha } }
+    assert.match((await standing(r.clone, found)).by, new RegExp(`^Shared by ${adder}`))
+    assert.match((await standing(r.clone, { ...found, sharedBy: 'ann' })).by, /^Shared by ann/)
   } finally { r.cleanup() }
 })

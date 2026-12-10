@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
-import { agentOf, behindLine, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedTourPath, withPr } from '../src/core/prTour'
+import { agentOf, behindLine, behindText, canShareTour, tourByline, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
 import { checkSchema, type SchemaFiles } from '../src/core/format/schemaCheck'
 import { HEAD, REF, tourOn } from './helpers/prTours'
 
@@ -91,4 +91,11 @@ test('add to the pull request: only its author (any case), only on a branch of t
 test('withPr replaces any pr the tour had', () => {
   const t = withPr(tourOn(['a.js', 'b.js'], { ...REF, number: 1 }), REF)
   assert.deepEqual(t.pr, REF)
+})
+
+test('sharedBy: read from the tour\'s pr, kept when the pr is set again', () => {
+  const ref = { host: 'github.com', repo: 'octo/hello', number: 7, head: 'a'.repeat(40) }
+  assert.equal(sharedByOf({ pr: { ...ref, sharedBy: ' ann ' } }), 'ann')
+  assert.equal(sharedByOf({ pr: ref }), undefined)
+  assert.deepEqual(withPr({ pr: { ...ref, sharedBy: 'ann' } }, { ...ref, head: 'b'.repeat(40) }).pr, { ...ref, head: 'b'.repeat(40), sharedBy: 'ann' })
 })

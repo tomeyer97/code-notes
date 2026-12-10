@@ -146,7 +146,7 @@ export function prTourLines(pr, post) {
   if (pr.notCovered) {
     const missing = el('p', 'prline prmissing')
     missing.append(el('span', 'prbehind', pr.notCovered))
-    if (pr.missed) missing.append(' · ', tourButton({ cls: 'prshow', label: 'Show', action: 'missed', title: 'The diff since the tour\'s commit' }, post))
+    missing.append(' · ', tourButton({ cls: 'prshow', label: 'Show', action: 'uncovered', title: 'Their diff' }, post))
     out.push(missing)
   }
   if (pr.share) {

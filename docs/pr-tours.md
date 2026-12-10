@@ -259,7 +259,7 @@ A file that is there but can't be walked is passed over and said on the page, no
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
 "Written with Claude for a1b2c3d · 3 commits behind" (yours), "Shared by Ann · written with Claude · for a1b2c3d ·
-rewritten (force-push)" (the author's: who committed the file). Whose it is reads in the description colour; only how
+rewritten (force-push)" (the author's: its `pr.sharedBy`, else who added the file, never who touched it last). Whose it is reads in the description colour; only how
 it stands is amber, and "3 commits behind" is a link to what the tour misses (the diff from its commit to the head, in
 one multi-file diff editor). Behind counts only commits that change more than Code
 Notes' own files (the commit that added a shared tour doesn't count); when the tour's commit is not in the head's
@@ -270,6 +270,9 @@ own), the other tour. The status item says "3/7 · behind" too (the panel is oft
 standing worked out when the tour opens, so a worktree moved to a head the tour is current for loses "behind" in
 both. After a reload the tour you were reading opens again (yours or the author's, kept in the worktree's record). Opening a tour closes the pull request's page first, so the code gets the editor's width when the panel
 doesn't fit beside 80 columns (that rule also runs again when the window is resized).
+
+**What the tour leaves out** is said when it opens: the changed files with a hunk no step covers, "Not in the tour:
+prLink.ts and askClone.ts · Show" (their diff; Code Journeys' own files, a shared tour among them, never count).
 
 **The change is marked**: the lines the pull request added or changed against its merge base get a bar where the
 gutter is (and on the overview ruler), and a step on code the change didn't touch is tagged "context" (the others, the
@@ -315,14 +318,16 @@ author: the GitHub account VS Code is signed in with (asked silently, never a pr
 signed in to GitHub in VS Code, the person's git identity (`user.email`) wrote a commit of the pull request (the push
 decides the rest). One modal confirms it first: "Adds 1 commit (+N lines, collapsed on GitHub) to <branch>; CI runs
 again." It writes the tour into the check file's `journey` when the branch has a check file without a tour (and the
-tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` plus, when the repository lacks it, the
-`.gitattributes` line `.code-notes/tours/** linguist-generated=true` (GitHub collapses the file in Files changed); one
-commit "Add a tour of this change" (only those files), then `git push <remote> HEAD:<branch>`. The commit is made in
+tour fits it, as below), else `.code-notes/tours/<branch-slug>.json` with `"sharedBy"` in its `pr` (the GitHub login,
+else the git name: the credit stays with whoever shared it); one commit "Add a tour of this change" (only that file:
+the `.gitattributes` line that collapses it on GitHub is the setup command's, never this commit's), then
+`git push <remote> HEAD:<branch>`. A tour behind its head says so in the modal first ("This tour is 1 commit behind:
+reviewers get it as it is", **Refresh First**); "collapsed on GitHub" only when the repository has the line. The commit is made in
 the author's own clone when it has the branch checked out at the pull request's head (their next push is not
 refused); else in the worktree, and the message says "pull before you push again". A refused push (the branch moved
 on, no permission, a protected branch) is explained and nothing is forced. A reviewer's tour stays theirs (we never
 push to someone else's branch). The shared tour stays in the repository after the merge, as the change's
-documentation (marked generated). The comment (part 1) will then say "Tour by `<author>`" (whoever committed the tour file).
+documentation (marked generated). The comment (part 1) will then say "Tour by `<sharedBy>`".
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
 tour of the same code (its `head`, or a later commit that changed only Code Journeys' own files, such as the one that

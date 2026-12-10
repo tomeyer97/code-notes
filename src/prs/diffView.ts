@@ -34,11 +34,12 @@ export async function openDiff(wt: string, base: string, rel: string, pr: number
 /** The file `rel` as the worktree's head commit has it. */
 export const atHead = async (wt: string, rel: string) => atCommit(wt, (await headOf(wt)) ?? 'HEAD', rel)
 
-/** The change from `from` to `to` (the commits a tour was not written for), every file of it in one diff editor
- *  (Code Journeys' own files left out); one file: its diff. */
-export async function openMissed(wt: string, from: string, to: string, pr: number): Promise<void> {
-  const files = [...((await diffHunks(wt, from, to))?.keys() ?? [])]
-  const title = `#${pr}: since the tour (${shortSha(from)}..${shortSha(to)})`
+/** The change from `from` to `to` (the commits a tour was not written for, or the files it leaves out: `only`), every
+ *  file of it in one diff editor (Code Journeys' own files left out); one file: its diff. */
+export async function openChanges(wt: string, from: string, to: string, pr: number, only?: readonly string[]): Promise<void> {
+  const all = [...((await diffHunks(wt, from, to))?.keys() ?? [])]
+  const files = only ? all.filter((f) => only.includes(f)) : all
+  const title = `#${pr}: ${only ? 'not in the tour' : 'since the tour'} (${shortSha(from)}..${shortSha(to)})`
   if (files.length === 1) {
     await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, files[0]), atCommit(wt, to, files[0]), `${path.basename(files[0])} (${title})`)
     return

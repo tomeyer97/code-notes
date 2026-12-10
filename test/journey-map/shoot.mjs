@@ -748,7 +748,7 @@ async function prBar(p) {
   await p.check('pr tour bar', { current: false })
   await p.shot('pr-bar')
   await p.clickPosts('.prline .prmissed', { type: FROM.prTour, action: 'missed' }, '1 commit behind')
-  await p.clickPosts('.prmissing .prshow', { type: FROM.prTour, action: 'missed' }, 'Show')
+  await p.clickPosts('.prmissing .prshow', { type: FROM.prTour, action: 'uncovered' }, 'Show')
   await p.clickPosts('.prline .prrefresh', { type: FROM.prTour, action: 'refresh' }, 'Refresh')
   await p.clickPosts('.prline .prown', { type: FROM.prTour, action: 'own' }, 'Write my own')
   await p.clickPosts('.prline .prother', { type: FROM.prTour, action: 'other' }, 'Your tour')

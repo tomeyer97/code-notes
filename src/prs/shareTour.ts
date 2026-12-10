@@ -1,8 +1,9 @@
 // "Add this tour to the pull request" (docs/pr-tours.md): the personal tour committed on the head branch and pushed,
 // so every later reviewer gets it at once. Into the check file's `journey` when the branch has a check file without a
-// tour (and the tour fits it, as the check would take it), else as the shared tour .code-notes/tours/<branch-slug>.json,
-// with the .gitattributes line that marks shared tours generated (GitHub collapses them in "Files changed") when the
-// repository hasn't got it. The person confirms first (one commit, its size, CI runs again). The commit is made in the
+// tour (and the tour fits it, as the check would take it), else as the shared tour .code-notes/tours/<branch-slug>.json
+// with who shared it (`pr.sharedBy`: the credit, whoever commits the file later). Only the tour: the .gitattributes line
+// that marks shared tours generated is the setup command's (Add PR Tours to This Repo), never this commit's. The person
+// confirms first (one commit, its size, whether GitHub collapses it, CI runs again). The commit is made in the
 // person's own clone when it has the branch checked out at the pull request's head (so their next push isn't refused),
 // else in the worktree. One commit, one push; a refused push is explained, never forced. No vscode here (unit-tested
 // against temporary repositories).
@@ -34,8 +35,9 @@ function addedLines(old: string, text: string): number {
   return added
 }
 
-/** The check file's tour when the branch has a check file without one that the tour fits; else the shared tour. */
-export function shareTarget(wt: string, branch: string, tour: Record<string, unknown>, ref: PrRef, now: Date): ShareTarget {
+/** The check file's tour when the branch has a check file without one that the tour fits; else the shared tour (with
+ *  `sharedBy` in its `pr`, when known). */
+export function shareTarget(wt: string, branch: string, tour: Record<string, unknown>, ref: PrRef, now: Date, sharedBy?: string): ShareTarget {
   const checkRel = fileFor(branch)
   let old = '', check: Check | undefined
   try { old = fs.readFileSync(path.join(wt, checkRel), 'utf8'); check = JSON.parse(old) as Check } catch { /* no check file */ }
@@ -46,7 +48,8 @@ export function shareTarget(wt: string, branch: string, tour: Record<string, unk
       return { kind: 'check', file: checkRel, text, added: addedLines(old, text), write: (abs) => writeCheck(abs, r.check) }
     }
   }
-  const text = `${JSON.stringify(withPr(tour, ref), null, 2)}\n`
+  const pr = withPr(tour, ref)
+  const text = `${JSON.stringify(sharedBy ? { ...pr, pr: { ...(pr.pr as object), sharedBy } } : pr, null, 2)}\n`
   return {
     kind: 'shared', file: sharedTourPath(slugOf(branch)), text, added: text.split('\n').length - 1,
     write: (abs) => { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, text) },
@@ -117,11 +120,8 @@ export type ShareResult =
 export const shareFailureText = (r: ShareFailure, branch: string) =>
   r.step === 'commit' ? `Couldn't commit the tour: ${r.detail.split('\n')[0]}` : refusalText(r.refusal ?? 'other', branch)
 
-/** The repository's .gitattributes (at `file`) with GENERATED_LINE, for a shared tour when it lacks it; else undefined. */
-function attrsUpdate(file: string, kind: ShareTarget['kind']): string | undefined {
-  if (kind !== 'shared') return undefined
-  return withGeneratedLine(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '')
-}
+/** GitHub collapses a shared tour in "Files changed": the repository's .gitattributes (at `file`) has the line. */
+const collapsedOnGitHub = (file: string) => withGeneratedLine(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') === undefined
 
 /** The person's own clone of the worktree `wt` when it has `branch` checked out at `head` (else undefined). */
 export async function ownCheckout(wt: string, branch: string, head: string): Promise<string | undefined> {
@@ -134,28 +134,24 @@ export async function ownCheckout(wt: string, branch: string, head: string): Pro
 }
 
 /**
- * Commits the tour (and the .gitattributes line, for a shared tour) and pushes it to `branch` on `remote`: in the
- * person's own clone when it has the branch at the pull request's head, else on the worktree's HEAD (detached).
- * `confirm` is asked first with what the commit will be; no: nothing is written.
+ * Commits the tour and pushes it to `branch` on `remote`: in the person's own clone when it has the branch at the pull
+ * request's head, else on the worktree's HEAD (detached). `confirm` is asked first with what the commit will be; no:
+ * nothing is written. `sharedBy`: who shares it (the GitHub login, else the git name), written into a shared tour.
  */
 export async function shareTour(o: {
-  wt: string; remote: string; branch: string; tour: Record<string, unknown>; ref: PrRef; now: Date
+  wt: string; remote: string; branch: string; tour: Record<string, unknown>; ref: PrRef; now: Date; sharedBy?: string
   confirm?: (p: SharePlan) => Promise<boolean>
 }): Promise<ShareResult> {
   const head = (await gitTry(o.wt, ['rev-parse', 'HEAD'])).out
   const clone = await ownCheckout(o.wt, o.branch, head)
   const dir = clone ?? o.wt
-  const target = shareTarget(dir, o.branch, o.tour, o.ref, o.now)
-  const attrsFile = path.join(dir, '.gitattributes')
-  const attrs = attrsUpdate(attrsFile, target.kind)
-  const plan = { added: target.added + (attrs ? 1 : 0), collapsed: target.kind === 'shared', branch: o.branch }
+  const target = shareTarget(dir, o.branch, o.tour, o.ref, o.now, o.sharedBy)
+  const plan = { added: target.added, collapsed: target.kind === 'shared' && collapsedOnGitHub(path.join(dir, '.gitattributes')), branch: o.branch }
   if (o.confirm && !(await o.confirm(plan))) return { ok: false, step: 'cancelled' }
   target.write(path.join(dir, target.file))
-  if (attrs) fs.writeFileSync(attrsFile, attrs)
-  const files = [target.file, ...(attrs ? ['.gitattributes'] : [])]
   // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it.
-  const add = await gitTry(dir, ['add', '-f', '--', ...files])
-  const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', ...files]) : add
+  const add = await gitTry(dir, ['add', '-f', '--', target.file])
+  const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', target.file]) : add
   if (!commit.ok) return { ok: false, step: 'commit', detail: commit.err }
   const sha = (await gitTry(dir, ['rev-parse', 'HEAD'])).out
   const push = await gitTry(dir, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], NETWORK_GIT)

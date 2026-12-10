@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, uncoveredFiles } from '../src/core/prDiffMap'
-import { notCoveredLine } from '../src/prs/refreshTour'
+import { notCoveredLine, notInTourLine } from '../src/prs/refreshTour'
 
 const DIFF = [
   'diff --git a/src/a.js b/src/a.js', '--- a/src/a.js', '+++ b/src/a.js',
@@ -50,4 +50,7 @@ test('changes no step covers; steps on the change and context', () => {
   assert.equal(notCoveredLine([]), undefined)
   assert.equal(notCoveredLine(['src/a.js', 'b.js']), 'Not in the tour: new changes in a.js and b.js')
   assert.equal(notCoveredLine(['a', 'b', 'c', 'd', 'e']), 'Not in the tour: new changes in a, b, c and 2 more')
+  // When a tour opens: the changed files no step covers.
+  assert.equal(notInTourLine([]), undefined)
+  assert.equal(notInTourLine(['src/core/prLink.ts', 'src/prs/askClone.ts']), 'Not in the tour: prLink.ts and askClone.ts')
 })

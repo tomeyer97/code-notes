@@ -57,17 +57,16 @@ test('shared: one commit "Add a tour of this change" pushed to the head branch, 
   const r = prRepos()
   try {
     const head = onBranch(r)
-    const res = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date() })
+    const res = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), sharedBy: 'ann' })
     assert.ok(res.ok, JSON.stringify(res))
     assert.deepEqual([res.target, res.file], ['shared', SHARED])
     assert.equal(r.upstream.git('rev-parse', BRANCH), res.commit, 'pushed')
     assert.equal(r.upstream.git('log', '-1', '--format=%s', BRANCH), SHARE_COMMIT)
     assert.equal(r.upstream.git('rev-parse', `${BRANCH}~1`), head, 'one commit on the head')
-    assert.equal(r.upstream.git('diff', '--name-only', head, BRANCH), `${SHARED}\n.gitattributes`, 'only the tour, and the line that marks it generated')
-    assert.equal(r.upstream.git('show', `${BRANCH}:.gitattributes`), GENERATED_LINE)
+    assert.equal(r.upstream.git('diff', '--name-only', head, BRANCH), SHARED, 'only the tour (the .gitattributes line is the setup command\'s)')
     assert.equal(res.where, 'worktree')
     const shared = JSON.parse(r.upstream.git('show', `${BRANCH}:${SHARED}`))
-    assert.deepEqual(shared.pr, { ...REF, head })
+    assert.deepEqual(shared.pr, { ...REF, head, sharedBy: 'ann' }, 'the credit is in the tour, whoever commits the file later')
   } finally { r.cleanup() }
 })
 
@@ -124,8 +123,8 @@ test('confirmed first, with what it does; no: nothing is written or committed', 
     assert.deepEqual(res, { ok: false, step: 'cancelled' })
     assert.equal(plans.length, 1)
     const p = plans[0] as { added: number; collapsed: boolean; branch: string }
-    assert.deepEqual([p.collapsed, p.branch], [true, BRANCH])
-    assert.ok(p.added > 10, 'the tour\'s lines and the .gitattributes line')
+    assert.deepEqual([p.collapsed, p.branch], [false, BRANCH], 'not collapsed: the repository has no .gitattributes line')
+    assert.ok(p.added > 10, 'the tour\'s lines')
     assert.equal(r.inClone('status', '--porcelain'), '', 'nothing written')
     assert.equal(r.inClone('rev-parse', 'HEAD'), head)
     assert.equal(planText({ added: 559, collapsed: true, branch: 'feat/x' }), 'Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again.')
@@ -150,5 +149,15 @@ test('the author\'s own clone has the branch at the pull request\'s head: the co
     assert.equal(r.inClone('rev-parse', 'HEAD'), r.upstream.git('rev-parse', BRANCH), 'the clone\'s branch is the pushed one')
     assert.equal(sharedText(7, BRANCH, 'clone'), 'Tour added to #7 as one commit on feat/refunds (in your clone).')
     assert.equal(sharedText(7, BRANCH, 'worktree'), 'Tour added to #7 as one commit on feat/refunds: pull before you push again.')
+  } finally { r.cleanup() }
+})
+
+test('the plan says "collapsed on GitHub" only when the repository marks shared tours generated', async () => {
+  const r = prRepos()
+  try {
+    const head = onBranch(r, { '.gitattributes': `${GENERATED_LINE}\n` })
+    const plans: { collapsed: boolean }[] = []
+    await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
+    assert.equal(plans[0]?.collapsed, true)
   } finally { r.cleanup() }
 })

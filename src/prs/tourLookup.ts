@@ -13,7 +13,7 @@
 import { createHash } from 'crypto'
 import * as path from 'path'
 import { fileFor, slugOf } from '../../cli/understanding/checkFile'
-import { readPrTour, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
+import { readPrTour, sharedByOf, sharedTourPath, tourProblem, type PrRef, type TourProblem } from '../core/prTour'
 import { readJson } from '../platform/jsonFile'
 
 export type TourSource = 'check' | 'shared' | 'personal'
@@ -23,6 +23,8 @@ export interface FoundTour {
   source: TourSource; file: string; tour: Record<string, unknown>; pr?: PrRef
   /** The author's tour, refreshed by the person: a copy in the extension's storage (refreshed in place). */
   copy?: true
+  /** Who shared it, as the tour says (`pr.sharedBy`). */
+  sharedBy?: string
 }
 
 /** A file that was there but can't be walked: `newer` (a later Code Journeys reads it), `broken` (fix it), `other` (it is
@@ -81,7 +83,8 @@ const tourFile = (source: 'shared' | 'personal', at: (i: LookupInput) => string 
   if (t.pr.repo.toLowerCase() !== i.ref.repo.toLowerCase() || t.pr.number !== i.ref.number) {
     return { file, why: `it is the tour of #${t.pr.number} of ${t.pr.repo}`, kind: 'other' }
   }
-  return { source, file, tour: t.tour, pr: t.pr }
+  const sharedBy = sharedByOf(t.tour)
+  return { source, file, tour: t.tour, pr: t.pr, ...(sharedBy ? { sharedBy } : {}) }
 }
 
 /** The personal tour's absolute path. A host's port (`:8443`) is written `_8443`: a colon is no file name on Windows. */

@@ -1,5 +1,6 @@
-// What a Refresh of a pull request's tour finds in the new commits: the changes since the head it was written for that
-// no step covers. Those are listed, and the tour is not marked current (its new code would silently stay out of it).
+// What a pull request's tour leaves out: when it opens, the changed files no step covers ("Not in the tour: a.js");
+// after a Refresh, the changes since the head it was written for that no step covers (listed, and the tour is not
+// marked current: its new code would silently stay out of it).
 import { baseName, shortList } from '../core/changedFiles'
 import { uncoveredFiles } from '../core/prDiffMap'
 import type { LoadedJourney } from '../journeys/steps'
@@ -12,10 +13,21 @@ export function notCoveredLine(files: readonly string[]): string | undefined {
   return `Not in the tour: new changes in ${shortList(files.map(baseName))}`
 }
 
-/** The new commits (`written`..`head`) against the tour's steps. */
-export async function refreshed(o: { wt: string; lj: LoadedJourney; written: string; head: string }): Promise<{ notCovered?: string }> {
-  const hunks = await diffHunks(o.wt, o.written, o.head)
-  if (!hunks) return { notCovered: 'The commit it was written for is gone (force-push): write your own for this head' }
-  const line = notCoveredLine(uncoveredFiles(hunks, stepRanges(o.lj)))
-  return line ? { notCovered: line } : {}
+/** "Not in the tour: a.js, b.js and 3 more": the changed files no step covers (Code Journeys' own left out). */
+export function notInTourLine(files: readonly string[]): string | undefined {
+  return files.length ? `Not in the tour: ${shortList(files.map(baseName))}` : undefined
+}
+
+/** The files of `from`..`to` whose changes no step of the tour covers; undefined when git can't say. */
+export async function uncoveredBy(wt: string, lj: LoadedJourney, from: string, to: string): Promise<string[] | undefined> {
+  const hunks = await diffHunks(wt, from, to)
+  return hunks && uncoveredFiles(hunks, stepRanges(lj))
+}
+
+/** The new commits (`written`..`head`) against the tour's steps: the line to show and the files it names. */
+export async function refreshed(o: { wt: string; lj: LoadedJourney; written: string; head: string }): Promise<{ notCovered?: string; files?: string[] }> {
+  const files = await uncoveredBy(o.wt, o.lj, o.written, o.head)
+  if (!files) return { notCovered: 'The commit it was written for is gone (force-push): write your own for this head' }
+  const line = notCoveredLine(files)
+  return line ? { notCovered: line, files } : {}
 }
