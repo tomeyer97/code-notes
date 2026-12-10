@@ -65,14 +65,18 @@ export async function removePrWorktrees(clone: string, picked: readonly ListedWo
   return r
 }
 
-/** "#2 has 1 edited file; #3 has 2 notes of yours": what removing would lose. */
-export function atRiskLine(ws: readonly ListedWorktree[]): string {
-  const what = (w: ListedWorktree) => [
-    w.edited.length ? `${w.edited.length} edited file${w.edited.length === 1 ? '' : 's'}` : w.dirty ? 'changes' : '',
+/** What removing the worktree would lose: ["2 edited files", "1 note of yours"] (or "uncommitted changes" when git
+ *  can't list them); [] for nothing. */
+export function lostWork(w: ListedWorktree): string[] {
+  return [
+    w.edited.length ? `${w.edited.length} edited file${w.edited.length === 1 ? '' : 's'}` : w.dirty ? 'uncommitted changes' : '',
     w.notes ? `${w.notes} note${w.notes === 1 ? '' : 's'} of yours` : '',
-  ].filter(Boolean).join(' and ')
-  return ws.map((w) => `#${w.pr} has ${what(w)}`).join('; ')
+  ].filter(Boolean)
 }
+
+/** "#2 has 1 edited file; #3 has 2 notes of yours": what removing would lose. */
+export const atRiskLine = (ws: readonly ListedWorktree[]): string =>
+  ws.map((w) => `#${w.pr} has ${lostWork(w).join(' and ')}`).join('; ')
 
 /** "Removed 2 pull request worktrees. Kept #7 (open in a window)." */
 export function removalSummary(removed: readonly number[], open: readonly number[]): string {
