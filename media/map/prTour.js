@@ -10,89 +10,112 @@ import { el, button } from '../common.js'
 
 /**
  * The page, in place of a journey.
- * @param {PrOffer} o
+ * @param {PrOffer} offer
  * @param {Post} post
  */
-export function offerView(o, post) {
-  const d = el('div', 'proffer')
-  const h = el('header')
-  h.append(el('h1', 'q', o.title), el('p', 'qsub', o.sub))
-  if (o.closed) h.append(el('p', 'prclosed', o.closed))
-  d.append(h)
-  if (o.files) d.append(filesList(o.files, post))
-  for (const n of o.notes ?? []) d.append(noteLine(n, post))
-  const a = actions(o, post)
-  if (a.childElementCount) d.append(a)
-  if (o.why) d.append(el('p', 'prwhy', o.why))
-  const state = stateLine(o, post)
-  if (state) d.append(state)
-  return d
+export function offerView(offer, post) {
+  const page = el('div', 'proffer')
+  const header = el('header')
+  header.append(el('h1', 'q', offer.title), el('p', 'qsub', offer.sub))
+  if (offer.closed) header.append(el('p', 'prclosed', offer.closed))
+  page.append(header)
+  if (offer.files) page.append(filesList(offer.files, post))
+  for (const note of offer.notes ?? []) page.append(noteLine(note, post))
+  const row = actions(offer, post)
+  if (row.childElementCount) page.append(row)
+  if (offer.why) page.append(el('p', 'prwhy', offer.why))
+  const state = stateLine(offer, post)
+  if (state) page.append(state)
+  return page
 }
+
+/**
+ * A click handler posting the page's `action` (with `extra` fields: a diff's path).
+ * @param {Post} post
+ * @param {import('../../src/protocol/map').PrOfferAction} action
+ * @param {{ path?: string }} [extra]
+ */
+const offerAct = (post, action, extra = {}) => () => post({ type: 'prOffer', action, ...extra })
+
+/** A button's classes: filled when it is the page's main action, a link otherwise. */
+const kindClass = (isMain, name) => `${isMain ? 'btn' : 'link'} ${name}`
 
 /** The changed files by top folder: "src/ a.ts, b.ts", each name opening its diff; then "… N more" (all of them). */
 function filesList(files, post) {
-  const s = el('section', 'prfiles')
-  s.setAttribute('aria-label', 'Changed files')
-  s.append(el('p', 'prlabel', `${files.total} changed file${files.total === 1 ? '' : 's'}`))
-  const ul = el('ul')
-  for (const g of files.groups) {
-    const li = el('li')
-    if (g.folder) li.append(el('span', 'prdir', `${g.folder}/`), ' ')
-    g.names.forEach((name, i) => {
-      if (i) li.append(', ')
-      const b = button('link prfile', name, () => post({ type: 'prOffer', action: 'diff', path: g.paths[i] }))
-      b.title = `${g.paths[i]}: open the diff`
-      li.append(b)
+  const section = el('section', 'prfiles')
+  section.setAttribute('aria-label', 'Changed files')
+  section.append(el('p', 'prlabel', `${files.total} changed file${files.total === 1 ? '' : 's'}`))
+  const list = el('ul')
+  for (const group of files.groups) {
+    const item = el('li')
+    if (group.folder) item.append(el('span', 'prdir', `${group.folder}/`), ' ')
+    group.names.forEach((name, i) => {
+      if (i) item.append(', ')
+      const file = button('link prfile', name, offerAct(post, 'diff', { path: group.paths[i] }))
+      file.title = `${group.paths[i]}: open the diff`
+      item.append(file)
     })
-    ul.append(li)
+    list.append(item)
   }
   if (files.more > 0) {
-    const li = el('li', 'prmore')
-    li.append(button('link prall', `… ${files.more} more`, () => post({ type: 'prOffer', action: 'files' })))
-    ul.append(li)
+    const item = el('li', 'prmore')
+    item.append(button('link prall', `… ${files.more} more`, offerAct(post, 'files')))
+    list.append(item)
   }
-  s.append(ul)
-  return s
+  section.append(list)
+  return section
 }
 
 /** One line of news, with its action ("This PR's tour needs a newer Code Notes. · Update"). */
-function noteLine(n, post) {
-  const p = el('p', n.warn ? 'prnote warn' : 'prnote', n.text)
-  if (n.action) {
-    const id = n.action.id
-    p.append(' · ', button('link pract', n.action.label, () => post({ type: 'prOffer', action: id })))
-  }
-  return p
+function noteLine(note, post) {
+  const line = el('p', note.warn ? 'prnote warn' : 'prnote', note.text)
+  if (note.action) line.append(' · ', button('link pract', note.action.label, offerAct(post, note.action.id)))
+  return line
 }
 
 /** Write (filled when it is the page's main action, a link beside other news), Copy the prompt, Remove this worktree. */
-function actions(o, post) {
-  const a = el('div', 'practions')
-  const writing = o.state?.kind === 'writing'
-  if (o.write !== 'none') {
-    const label = writing ? 'Writing the tour…' : `Write a tour of this PR${o.estimate ? ` · ${o.estimate}` : ''}`
-    const w = button(o.write === 'main' ? 'btn prwrite' : 'link prwrite', label, () => post({ type: 'prOffer', action: 'write' }))
-    w.disabled = writing
-    a.append(w)
+function actions(offer, post) {
+  const row = el('div', 'practions')
+  const writing = offer.state?.kind === 'writing'
+  if (offer.write !== 'none') {
+    const label = writing ? 'Writing the tour…' : `Write a tour of this PR${offer.estimate ? ` · ${offer.estimate}` : ''}`
+    const write = button(kindClass(offer.write === 'main', 'prwrite'), label, offerAct(post, 'write'))
+    write.disabled = writing
+    row.append(write)
   }
-  if (o.copy) a.append(button(o.write === 'none' && !o.remove ? 'btn prcopy' : 'link prcopy', 'Copy the prompt', () => post({ type: 'prOffer', action: 'copy' })))
-  if (o.remove) a.append(button('btn prremove', 'Remove this worktree', () => post({ type: 'prOffer', action: 'remove' })))
-  return a
+  const copyIsMain = offer.write === 'none' && !offer.remove
+  if (offer.copy) row.append(button(kindClass(copyIsMain, 'prcopy'), 'Copy the prompt', offerAct(post, 'copy')))
+  if (offer.remove) row.append(button('btn prremove', 'Remove this worktree', offerAct(post, 'remove')))
+  return row
 }
 
 /** What happened last: the try failed (Try again), or the prompt was copied (the panel waits for the file). */
-function stateLine(o, post) {
-  const st = o.state
-  if (!st || st.kind === 'writing') return undefined
-  const p = el('p', `prstate ${st.kind}`)
-  p.setAttribute('role', 'status')
-  if (st.kind === 'failed') {
-    p.append("Couldn't write the tour · ", button('link prretry', 'Try again', () => post({ type: 'prOffer', action: 'write' })))
+function stateLine(offer, post) {
+  const state = offer.state
+  if (!state || state.kind === 'writing') return undefined
+  const line = el('p', `prstate ${state.kind}`)
+  line.setAttribute('role', 'status')
+  if (state.kind === 'failed') {
+    line.append("Couldn't write the tour · ", button('link prretry', 'Try again', offerAct(post, 'write')))
   } else {
-    p.append('Copied. The tour opens once your agent saves it.')
-    p.title = st.path
+    line.append('Copied. The tour opens once your agent saves it.')
+    line.title = state.path
   }
-  return p
+  return line
+}
+
+/**
+ * One of the tour line's actions: a link posting `action`.
+ * @typedef {{ cls: string, label: string, action: import('../../src/protocol/map').PrTourAction,
+ *   disabled?: boolean, title?: string }} TourAction
+ * @param {TourAction} a
+ * @param {Post} post
+ */
+function tourButton(a, post) {
+  const b = button(`link ${a.cls}`, a.label, () => post({ type: 'prTour', action: a.action }))
+  if (a.disabled) b.disabled = true
+  if (a.title) b.title = a.title
+  return b
 }
 
 /**
@@ -104,24 +127,27 @@ function stateLine(o, post) {
  */
 export function prTourLines(pr, post) {
   if (!pr) return []
-  const out = []
+  /** @type {(TourAction & { shown: boolean })[]} */
+  const acts = [
+    { shown: !!pr.refresh, cls: 'prrefresh', label: 'Refresh', action: 'refresh' },
+    { shown: !!pr.own, cls: 'prown', label: 'Write my own', action: 'own' },
+    { shown: !!pr.other, cls: 'prother', label: pr.other ?? '', action: 'other' },
+  ]
   const line = el('p', pr.behind ? 'prline prbehind' : 'prline', pr.by)
-  /** @type {[string, string, import('../../src/protocol/map').PrTourAction][]} */
-  const acts = []
-  if (pr.refresh) acts.push(['prrefresh', 'Refresh', 'refresh'])
-  if (pr.own) acts.push(['prown', 'Write my own', 'own'])
-  if (pr.other) acts.push(['prother', pr.other, 'other'])
-  for (const [cls, label, action] of acts) line.append(' · ', button(`link ${cls}`, label, () => post({ type: 'prTour', action })))
-  out.push(line)
+  for (const a of acts) if (a.shown) line.append(' · ', tourButton(a, post))
+  const out = [line]
   if (pr.notCovered) out.push(el('p', 'prline prbehind prmissing', pr.notCovered))
   if (pr.share) {
     const sharing = pr.share === 'sharing'
-    const b = button('link prshare', sharing ? 'Adding the tour to the pull request…' : 'Add this tour to the pull request', () => post({ type: 'prTour', action: 'share' }))
-    b.disabled = sharing
-    b.title = 'Commit it on the pull request\'s branch: every reviewer gets it'
-    const p = el('p', 'prsharel')
-    p.append(b)
-    out.push(p)
+    const share = el('p', 'prsharel')
+    share.append(tourButton({
+      cls: 'prshare',
+      label: sharing ? 'Adding the tour to the pull request…' : 'Add this tour to the pull request',
+      action: 'share',
+      disabled: sharing,
+      title: 'Commit it on the pull request\'s branch: every reviewer gets it',
+    }, post))
+    out.push(share)
   }
   return out
 }
