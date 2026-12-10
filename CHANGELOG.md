@@ -12,18 +12,19 @@
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Journeys:
   Remove Pull Request Worktrees** cleans them up.
-- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment and a "PR tour"
-  check run (merge box, Checks tab) on every pull request: a **Tour this PR in VS Code** badge that opens it from that
-  link, whether the pull request has a tour yet (who committed it, how many steps, for which commit, or why its file
-  can't be read), and links to the repository's journeys that walk the most changed lines. A small
-  change (docs only, or under 20 code lines) gets one line, **Open in VS Code**. Only GitHub API calls with the
-  workflow's token: no server, no model, safe under `pull_request_target`. It runs when a pull request opens, reopens
-  or is ready for review, and on a push that changes a shared tour: not on every push. **Code Journeys: Add PR Tours to
-  This Repo** writes the workflow and a `.gitattributes` line that collapses shared tours in Files changed, asks first in a
-  repository without a GitHub remote, and offers to bring an existing workflow to this version (pin, triggers, permissions). The badge opens a small page
-  (GitHub Pages, `docs/open/`) that opens VS Code and says what to do when nothing happens (install Code Journeys, try
-  again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The action's
-  `open-page` input points it at your own copy.
+- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment on every pull
+  request: a **Tour this PR in VS Code** badge that opens it from that link, whether the pull request has a tour yet
+  (whose, how many steps, how far behind in words, or why its file can't be read), and links to the repository's
+  journeys that walk a clear share of the changed lines. A small change (docs only, or under 20 code lines) gets one
+  line, **Open in VS Code**. Only GitHub API calls with the workflow's token: no server, no model, safe under
+  `pull_request_target`. It runs when a pull request opens, reopens or is ready for review, and on a push that changes
+  a shared tour: not on every push. **Code Journeys: Add PR Tours to This Repo** writes the workflow and a
+  `.gitattributes` line that collapses shared tours in Files changed, asks first in a repository without a GitHub
+  remote, and for an existing workflow says which of its pin, triggers and permissions are out of date and offers to
+  update those. The badge opens a small page (GitHub Pages, `docs/open/`) that opens VS Code, links back to the pull
+  request, says "You can close this tab" once VS Code opened and what to do when nothing happens (install or update
+  Code Journeys, try again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The
+  action's `open-page` input points it at your own copy.
 - **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
   understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
   behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a
