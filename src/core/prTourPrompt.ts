@@ -19,8 +19,9 @@ export interface PrChange {
 
 const SKILL = 'code-journey'
 
-/** The diff the tour is about, as a command. */
-export const diffRange = (c: PrChange) => `git diff ${c.from}...${c.ref.head}`
+/** The diff the tour is about, as a command: Code Journeys' own files (`.code-notes/`, a shared tour among them) left
+ *  out, as they are of the pull request's changed files. */
+export const diffRange = (c: PrChange) => `git diff ${c.from}...${c.ref.head} -- . ':(exclude).code-notes'`
 
 /** Where a tour's steps go, by the change's kind. */
 const FOCUS: Record<PrChange['kind'], string> = {
@@ -37,7 +38,9 @@ function rules(c: PrChange): string {
   return [
     `- ${lo}-${hi} steps ${FOCUS[c.kind]}. No step that only says something stayed the same.`,
     '- Every changed file is in a step, and every changed hunk is on (or inside) a step\'s lines: the tour never skips '
-      + 'part of the change. Group nearby hunks into one step.',
+      + 'part of the change. Group nearby hunks into one step. Only when the change is too big for that: the last '
+      + 'step\'s details end with "Not covered: a.js, b.js", naming each changed file no step shows.',
+    '- No step on `.code-notes/` (Code Journeys\' own files, a shared tour among them): they are not the change.',
     '- Its title names what the change does, not the area; its question is the one a reviewer would ask.',
     '- Each step title is one fact on the exact lines; 1-3 links per step; no values, no animations.',
     `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has `

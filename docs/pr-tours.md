@@ -287,9 +287,11 @@ alone when it can't be read), the changed files by top folder (Code Journeys' ow
 - else **Write a tour of this PR · about N min** (by the tour's size) and **Copy the prompt**.
 
 Write runs the journey writer (Claude Code with the code-journey skill) with the check's tour rules: 2-10 steps by the
-change's size, the changed code and the code it depends on, every changed hunk on a step (a tour never skips part of
-the change; edited docs get a step too), the change being `git diff <merge base>...<head>` with the base branch
-fetched in the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
+change's size (up to 12 from 300 changed lines), the changed code and the code it depends on, every changed hunk on a
+step (a tour never skips part of the change; edited docs get a step too; a change too big for its steps names the
+files no step shows in the last step's "Not covered: …" line), the change being
+`git diff <merge base>...<head> -- . ':(exclude).code-notes'` (no step on a shared tour) with the base branch fetched in
+the worktree. It is checked like the check's tour (`journey.py check`, but its own step count) and saved as
 the personal tour (c); one progress notification; a failure says "Couldn't write the tour · Try again". Without the
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for
 any agent on the clipboard: the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
