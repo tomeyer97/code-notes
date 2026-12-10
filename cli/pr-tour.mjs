@@ -238,6 +238,22 @@ function plain(title) {
   return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`);
 }
 
+// src/core/prDiffMap.ts
+var HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+function hunkOf(m) {
+  const count2 = (c) => c === void 0 ? 1 : +c;
+  return { oldStart: +m[1], oldCount: count2(m[2]), newStart: +m[3], newCount: count2(m[4]) };
+}
+function hunksOf(patch) {
+  const out = [];
+  for (const line2 of patch.split("\n")) {
+    const m = HUNK.exec(line2);
+    if (m) out.push({ ...hunkOf(m), lines: [] });
+    else out.at(-1)?.lines.push(line2);
+  }
+  return out;
+}
+
 // src/core/prSize.ts
 var TINY_CODE_LINES = 20;
 var DOC_EXT = /\.(md|mdx|markdown|txt|rst|adoc)$/i;
@@ -260,35 +276,37 @@ function changesOf(pull) {
   for (const f of pull) {
     if (f.status === "added" || typeof f.patch !== "string") continue;
     const weights = changedWeights(f.patch);
-    if (weights.size) files.push({ file: f.previous_filename ?? f.filename, spans: toSpans([...weights.keys()].sort((a, b) => a - b)), weights });
+    if (!weights.size) continue;
+    files.push({ file: f.previous_filename ?? f.filename, spans: toRanges(sortedLines(weights)), weights });
   }
   const size = changeSize(pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 })));
   return { files, size };
 }
 function changedLines(patch) {
-  return toSpans([...changedWeights(patch).keys()].sort((a, b) => a - b));
+  return toRanges(sortedLines(changedWeights(patch)));
 }
 function changedWeights(patch) {
-  const w = /* @__PURE__ */ new Map();
-  const add = (n) => w.set(n, (w.get(n) ?? 0) + 1);
-  let old = 0;
-  for (const l of patch.split("\n")) {
-    const hunk = /^@@ -(\d+)(?:,(\d+))? \+/.exec(l);
-    if (hunk) old = Number(hunk[1]) + (hunk[2] === "0" ? 1 : 0);
-    else if (l.startsWith("-")) add(old++);
-    else if (l.startsWith("+")) add(Math.max(1, old - 1));
-    else if (l.startsWith(" ")) old++;
+  const weights = /* @__PURE__ */ new Map();
+  const add = (line2) => weights.set(line2, (weights.get(line2) ?? 0) + 1);
+  for (const hunk of hunksOf(patch)) {
+    let old = hunk.oldStart + (hunk.oldCount === 0 ? 1 : 0);
+    for (const line2 of hunk.lines) {
+      if (line2.startsWith("-")) add(old++);
+      else if (line2.startsWith("+")) add(Math.max(1, old - 1));
+      else if (line2.startsWith(" ")) old++;
+    }
   }
-  return w;
+  return weights;
 }
-function toSpans(sorted) {
-  const spans = [];
+var sortedLines = (weights) => [...weights.keys()].sort((a, b) => a - b);
+function toRanges(sorted) {
+  const ranges = [];
   for (const n of sorted) {
-    const last = spans[spans.length - 1];
+    const last = ranges.at(-1);
     if (last && n <= last.end + 1) last.end = Math.max(last.end, n);
-    else spans.push({ start: n, end: n });
+    else ranges.push({ start: n, end: n });
   }
-  return spans;
+  return ranges;
 }
 
 // cli/pr-tour/checkRun.ts

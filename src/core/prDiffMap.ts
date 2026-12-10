@@ -9,7 +9,14 @@ export interface Hunk { oldStart: number; oldCount: number; newStart: number; ne
 /** A file's lines, 1-based and inclusive. */
 export interface LineRange { start: number; end: number }
 
+/** A hunk header: `@@ -10,4 +10,6 @@ name` (a count left out is 1). */
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
+
+/** A hunk header's match as a Hunk. */
+function hunkOf(m: RegExpExecArray): Hunk {
+  const count = (c: string | undefined) => (c === undefined ? 1 : +c)
+  return { oldStart: +m[1], oldCount: count(m[2]), newStart: +m[3], newCount: count(m[4]) }
+}
 
 /** `git diff -U0 --no-renames` output: each changed file's hunks, by its new path (a deleted file by its old one). */
 export function parseHunks(diff: string): Map<string, Hunk[]> {
@@ -23,8 +30,23 @@ export function parseHunks(diff: string): Map<string, Hunk[]> {
       if (file && !out.has(file)) out.set(file, [])
     } else {
       const m = HUNK.exec(line)
-      if (m && file) out.get(file)!.push({ oldStart: +m[1], oldCount: m[2] === undefined ? 1 : +m[2], newStart: +m[3], newCount: m[4] === undefined ? 1 : +m[4] })
+      if (m && file) out.get(file)!.push(hunkOf(m))
     }
+  }
+  return out
+}
+
+/** A hunk of one file's patch and its body: the lines as written (` ` kept, `-` removed, `+` added, `\` a note). */
+export interface PatchHunk extends Hunk { lines: string[] }
+
+/** One file's unified diff (GitHub's files API `patch`: no file header) as its hunks; any line before the first
+ *  hunk is left out. */
+export function hunksOf(patch: string): PatchHunk[] {
+  const out: PatchHunk[] = []
+  for (const line of patch.split('\n')) {
+    const m = HUNK.exec(line)
+    if (m) out.push({ ...hunkOf(m), lines: [] })
+    else out.at(-1)?.lines.push(line)
   }
   return out
 }
@@ -59,8 +81,11 @@ export function mapRange(hunks: readonly Hunk[], r: LineRange): LineRange {
 /** Two ranges meet, or come within `slack` lines of each other. */
 export const near = (a: LineRange, b: LineRange, slack = 0) => a.start <= b.end + slack && b.start <= a.end + slack
 
+/** A step's place: its file and lines. */
+export type StepPlace = LineRange & { file: string }
+
 /** The files whose changes (new side; a removal counts at its place) no step's lines cover. */
-export function uncoveredFiles(hunks: Map<string, Hunk[]>, steps: readonly (LineRange & { file: string })[], slack = 3): string[] {
+export function uncoveredFiles(hunks: Map<string, Hunk[]>, steps: readonly StepPlace[], slack = 3): string[] {
   const out: string[] = []
   for (const [file, hs] of hunks) {
     const mine = steps.filter((s) => s.file === file)
@@ -71,6 +96,6 @@ export function uncoveredFiles(hunks: Map<string, Hunk[]>, steps: readonly (Line
 }
 
 /** The steps (1-based numbers) whose lines touch the change: the rest show context. */
-export function changedSteps(ranges: Map<string, LineRange[]>, steps: readonly (LineRange & { file: string })[]): number[] {
+export function changedSteps(ranges: Map<string, LineRange[]>, steps: readonly StepPlace[]): number[] {
   return steps.flatMap((s, i) => ((ranges.get(s.file) ?? []).some((r) => near(r, s)) ? [i + 1] : []))
 }

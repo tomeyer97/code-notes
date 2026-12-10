@@ -2,7 +2,7 @@
 // (src/prs/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changedRanges, changedSteps, mapRange, parseHunks, uncoveredFiles } from '../src/core/prDiffMap'
+import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, uncoveredFiles } from '../src/core/prDiffMap'
 import { notCoveredLine } from '../src/prs/refreshTour'
 
 const DIFF = [
@@ -20,6 +20,16 @@ test('parse: each file\'s hunks (a deleted file by its old path; a count left ou
   assert.deepEqual(h.get('new.js'), [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: 1 }])
   assert.deepEqual(changedRanges(h.get('src/a.js')!), [{ start: 4, end: 5 }, { start: 12, end: 13 }])
   assert.deepEqual(changedRanges(h.get('old.js')!), [], 'only removed: no line to mark')
+})
+
+test('hunksOf: one file\'s patch (no file header) as hunks with their lines, by the same header rule', () => {
+  const patch = ['@@ -3,0 +4,2 @@ name', '+x', '+y', '@@ -10 +12,2 @@', '-a', '+d', '+e', '\\ No newline at end of file'].join('\n')
+  assert.deepEqual(hunksOf(patch), [
+    { oldStart: 3, oldCount: 0, newStart: 4, newCount: 2, lines: ['+x', '+y'] },
+    { oldStart: 10, oldCount: 1, newStart: 12, newCount: 2, lines: ['-a', '+d', '+e', '\\ No newline at end of file'] },
+  ])
+  assert.deepEqual(hunksOf('stray\n@@ -1 +1 @@\n-a'), [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, lines: ['-a'] }])
+  assert.deepEqual(hunksOf(''), [])
 })
 
 test('a step\'s old lines through the hunks: shifted below an insertion; rewritten lines go to the hunk\'s new lines', () => {
