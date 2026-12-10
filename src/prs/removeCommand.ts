@@ -1,7 +1,8 @@
 // Code Journeys: Remove Pull Request Worktrees: every review worktree the extension made (its records, whichever clone
 // is open) and the open clones' own, by title (else branch), state and age (done ones come picked), removed after one
-// question about what would be lost (edits, notes); cancelling it removes nothing. Worktrees open in a window are kept (the window would lose its folder); the window's own is removed from
-// the window itself (Remove This Worktree: the window closes).
+// question about what would be lost (edits, notes); cancelling it removes nothing. Worktrees open in a window are
+// kept (the window would lose its folder); the window's own is removed from the window itself (Remove This Worktree:
+// the window closes).
 import * as fs from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
@@ -64,6 +65,21 @@ async function worktreeRows(store: ReviewStore): Promise<Row[]> {
   return rows
 }
 
+/** A worktree removed: its record and its Open Recent entry forgotten. */
+async function forgetWorktree(store: ReviewStore, wt: string): Promise<void> {
+  await store.forget(wt)
+  forgetRecent(wt)
+}
+
+/** Removes the picked worktrees of one clone (already confirmed) and forgets each one removed; a failure is said. The
+ *  numbers removed. */
+async function removeGroup(store: ReviewStore, clone: string, rows: readonly Row[]): Promise<number[]> {
+  const r = await removePrWorktrees(clone, rows.map((p) => p.wt), async () => true)
+  for (const p of rows.filter((x) => r.removed.includes(x.wt.pr))) await forgetWorktree(store, p.wt.path)
+  for (const f of r.failed) fireAndForget(showError(`Couldn't remove the worktree of pull request #${f.pr}: ${f.why}`), 'pull request worktrees: tell')
+  return r.removed
+}
+
 /** The command: pick, confirm the ones with something to lose, remove, say what happened. */
 export async function removePrWorktreesCommand(store: ReviewStore): Promise<void> {
   const rows = await worktreeRows(store)
@@ -77,15 +93,7 @@ export async function removePrWorktreesCommand(store: ReviewStore): Promise<void
   const atRisk = go.filter((p) => hasWork(p.wt)).map((p) => p.wt)
   if (atRisk.length && !(await confirmLoss(atRisk))) return
   const removed: number[] = []
-  for (const clone of new Set(go.map((r) => r.clone))) {
-    const r = await removePrWorktrees(clone, go.filter((p) => p.clone === clone).map((p) => p.wt), async () => true)
-    removed.push(...r.removed)
-    for (const p of go.filter((x) => x.clone === clone && r.removed.includes(x.wt.pr))) {
-      await store.forget(p.wt.path)
-      forgetRecent(p.wt.path)
-    }
-    for (const f of r.failed) fireAndForget(showError(`Couldn't remove the worktree of pull request #${f.pr}: ${f.why}`), 'pull request worktrees: tell')
-  }
+  for (const clone of new Set(go.map((r) => r.clone))) removed.push(...(await removeGroup(store, clone, go.filter((p) => p.clone === clone))))
   log().info(`pull request worktrees: removed ${removed.map((n) => `#${n}`).join(', ') || 'none'}`)
   const summary = removalSummary(removed, open)
   if (summary) tell(summary)
@@ -104,8 +112,7 @@ export async function removeThisWorktree(wt: string, store: ReviewStore): Promis
   if (a !== yes) return
   const r = await removePrWorktrees(info.root, [me], async () => true)
   if (r.failed.length) { fireAndForget(showError(`Couldn't remove the worktree: ${r.failed[0].why}`), 'pull request worktrees: tell'); return }
-  await store.forget(wt)
-  forgetRecent(wt)
+  await forgetWorktree(store, wt)
   log().info(`pull request worktree ${wt}: removed from its window`)
   await vscode.commands.executeCommand('workbench.action.closeWindow')
 }
