@@ -13,6 +13,7 @@ import { openFolders } from '../window/openFolders'
 import { showPrFailure } from './openPr'
 import { readPrInput, type PrAsked } from './openPrInput'
 import type { AskGitHub } from '../window/prRecords'
+import { sameRepoName } from '../prVocab'
 import { branchAt, lsRemoteSha } from '../tour/tourGit'
 
 /** The open folder's repository (its origin first) and its clone, when it is one. */
@@ -28,19 +29,25 @@ async function repoHere(): Promise<(RemoteRepo & { dir: string; remote: string }
   return undefined
 }
 
-/** The pull request's head commit from git: through the open clone's remote when it is that repository (its
- *  credentials), else by its https URL. */
-async function headFromGit(p: PrAsked, here: Awaited<ReturnType<typeof repoHere>>): Promise<string | undefined> {
-  const same = here && here.host === p.host && here.repo.toLowerCase() === p.repo.toLowerCase()
-  const [cwd, from] = same ? [here.dir, here.remote] : [path.resolve('/'), `https://${p.host}/${p.repo}.git`]
+type Here = Awaited<ReturnType<typeof repoHere>>
+
+/** Where git reaches the pull request's repository from: the open clone and its remote when it is that repository (its
+ *  credentials), else anywhere, by its https URL. */
+function gitSource(p: PrAsked, here: Here): [cwd: string, from: string] {
+  const same = here && here.host === p.host && sameRepoName(here.repo, p.repo)
+  return same ? [here.dir, here.remote] : [path.resolve('/'), `https://${p.host}/${p.repo}.git`]
+}
+
+/** The pull request's head commit from git. */
+async function headFromGit(p: PrAsked, here: Here): Promise<string | undefined> {
+  const [cwd, from] = gitSource(p, here)
   const sha = await lsRemoteSha(cwd, [from, `refs/pull/${p.pr}/head`])
   return sha && isCommitSha(sha) ? sha : undefined
 }
 
-/** The branch of the pull request's repository at its head commit, from git (as headFromGit reaches it). */
-async function branchFromGit(p: PrAsked, here: Awaited<ReturnType<typeof repoHere>>, head: string): Promise<string | undefined> {
-  const same = here && here.host === p.host && here.repo.toLowerCase() === p.repo.toLowerCase()
-  const [cwd, from] = same ? [here.dir, here.remote] : [path.resolve('/'), `https://${p.host}/${p.repo}.git`]
+/** The branch of the pull request's repository at its head commit, from git. */
+async function branchFromGit(p: PrAsked, here: Here, head: string): Promise<string | undefined> {
+  const [cwd, from] = gitSource(p, here)
   return branchAt(cwd, from, head)
 }
 
