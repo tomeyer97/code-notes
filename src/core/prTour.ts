@@ -65,9 +65,12 @@ export function behindText(b: TourBehind | undefined): string {
 
 /** "Written for a1b2c3d · 3 commits behind", or "Written for a1b2c3d, which was rewritten (force-push)". */
 export function behindLine(head: string, b: TourBehind): string {
-  const sha = head.slice(0, 7)
-  return b.rewritten ? `Written for ${sha}, which was rewritten (force-push)` : `Written for ${sha} · ${behindText(b)}`
+  const written = writtenLine(shortSha(head))
+  return b.rewritten ? `${written}, which was rewritten (force-push)` : `${written} · ${behindText(b)}`
 }
+
+/** "Written with Claude for a1b2c3d": either part left out when unknown. */
+const writtenLine = (sha: string, agent = '') => `Written${agent ? ` with ${agent}` : ''}${sha ? ` for ${sha}` : ''}`
 
 /** The agent a tour was written with, in plain words: "Claude" for any Claude model (its code name means nothing to a
  *  reader), another agent's name as written, '' when unknown. */
@@ -76,19 +79,33 @@ export function agentOf(model: unknown): string {
   return /^(claude|sonnet|opus|haiku|fable)\b/i.test(model) ? 'Claude' : model.trim()
 }
 
+/** What a tour's byline says: where the tour is from, who shared it, the agent, its commit and how it stands. */
+export interface TourBylineFacts {
+  source: 'check' | 'shared' | 'personal'
+  /** Who shared it (a shared tour). */
+  by?: string
+  /** The model it was written with (agentOf names it). */
+  model?: unknown
+  /** The commit it was written for. */
+  head?: string
+  behind?: TourBehind
+}
+
 /** The tour's byline: whose it is, written with what, for which commit, and how it stands.
  *  Personal: "Written with Claude for a1b2c3d · 3 commits behind". Shared: "Shared by Ann · written with Claude · for
  *  a1b2c3d · rewritten (force-push)". */
-export function tourByline(o: { source: 'check' | 'shared' | 'personal'; by?: string; model?: unknown; head?: string; behind?: TourBehind }): string {
+export function tourByline(o: TourBylineFacts): string {
   const agent = agentOf(o.model)
-  const sha = o.head ? o.head.slice(0, 7) : ''
+  const sha = o.head ? shortSha(o.head) : ''
   const stand = behindText(o.behind)
-  if (o.source === 'personal') {
-    const written = `Written${agent ? ` with ${agent}` : ''}${sha ? ` for ${sha}` : ''}`
-    return [written, stand].filter(Boolean).join(' · ')
-  }
-  return [o.by ? `Shared by ${o.by}` : 'Shared on the pull request', agent ? `written with ${agent}` : '', sha ? `for ${sha}` : '', stand]
-    .filter(Boolean).join(' · ')
+  if (o.source === 'personal') return [writtenLine(sha, agent), stand].filter(Boolean).join(' · ')
+  const parts = [
+    o.by ? `Shared by ${o.by}` : 'Shared on the pull request',
+    agent ? `written with ${agent}` : '',
+    sha ? `for ${sha}` : '',
+    stand,
+  ]
+  return parts.filter(Boolean).join(' · ')
 }
 
 /** Who may add a tour to the pull request. Its head branch must be in the clone's repository (a fork's branch is
