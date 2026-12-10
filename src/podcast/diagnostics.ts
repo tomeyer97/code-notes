@@ -1,5 +1,5 @@
 // What the author is told about podcast files: Problems-view diagnostics on the `.podcast.json` (on the segment or
-// field at fault) and warning lines in the "Code Notes" output (once per change, not per scan); and a watch on the
+// field at fault) and warning lines in the "Code Journeys" output (once per change, not per scan); and a watch on the
 // audio files the podcasts name, so a podcast comes back as soon as its audio is there (or goes when it goes)
 // without touching the JSON.
 
@@ -99,7 +99,7 @@ function diagnostic(raw: string, p: PodcastProblem): vscode.Diagnostic {
   const end = Math.min(span.end, eol >= 0 ? eol : span.end)
   const b = lineCol(raw, Math.max(end, span.start + 1))
   const d = new vscode.Diagnostic(new vscode.Range(a.line, a.col, b.line, b.col), p.message, SEVERITY[p.level])
-  d.source = 'Code Notes podcast'
+  d.source = 'Code Journeys podcast'
   d.code = p.code
   return d
 }

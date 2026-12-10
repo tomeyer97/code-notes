@@ -1,5 +1,5 @@
 // How each row of the Journeys view looks: its groups and intro here, a journey's row and its questions' in
-// journeyRows.ts, a question's own row as the Code Notes view draws it (notesRows.ts).
+// journeyRows.ts, a question's own row as the Notes view draws it (notesRows.ts).
 
 import * as vscode from 'vscode'
 import { tour } from './ports'

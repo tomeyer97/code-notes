@@ -19,7 +19,7 @@ let host: Host | undefined
 /** Makes the host services for this window (`stored`: activate's, over the context's Mementos); the Output channel
  *  goes with the extension. */
 export function startHost(context: vscode.ExtensionContext, stored: StateStore): Host {
-  const log = vscode.window.createOutputChannel('Code Notes', { log: true })
+  const log = vscode.window.createOutputChannel('Code Journeys', { log: true })
   context.subscriptions.push(log)
   host = {
     log,
@@ -32,7 +32,7 @@ export function startHost(context: vscode.ExtensionContext, stored: StateStore):
 }
 
 function started(): Host {
-  if (!host) throw new Error('Code Notes: read before the extension started')
+  if (!host) throw new Error('Code Journeys: read before the extension started')
   return host
 }
 

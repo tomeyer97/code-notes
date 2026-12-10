@@ -144,7 +144,7 @@ export async function explainLink(query: string): Promise<void> {
   await handleRequest(req, 'uri')
 }
 
-/** Reads and deletes .code-notes/.request.json, unless it needs a newer Code Notes (left for that window). */
+/** Reads and deletes .code-notes/.request.json, unless it needs a newer Code Journeys (left for that window). */
 async function consumeRequest(folder: vscode.WorkspaceFolder): Promise<void> {
   const uri = vscode.Uri.joinPath(folder.uri, REQUEST_FILE)
   const raw = await wfs.readFile(uri).then((b) => new TextDecoder().decode(b), () => undefined)
@@ -152,7 +152,7 @@ async function consumeRequest(folder: vscode.WorkspaceFolder): Promise<void> {
   if (raw === undefined) return
   const env = readEnvelope(raw, { version: extVersion(), now: Date.now() })
   if (env.kind === 'too-new') {
-    log().info(`explain: the request needs Code Notes ${env.needs} (this is ${extVersion()}): left for a reloaded window`)
+    log().info(`explain: the request needs Code Journeys ${env.needs} (this is ${extVersion()}): left for a reloaded window`)
     logRequest({ action: env.action, question: env.question, via: 'file', outcome: 'too-new' })
     return
   }

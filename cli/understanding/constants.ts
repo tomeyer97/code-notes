@@ -47,7 +47,7 @@ export const MAX_TEXT = 240
 /** The check's journey (a guided tour of the change, `journey` in the file): at most this many steps (first set plus top-ups). */
 export const MAX_TOUR_STEPS = 20
 /** The merge request comment's line for reviewers when the check has a tour. */
-export const TOUR_LINE = 'A guided tour of this change: open it in VS Code with Code Notes (Check view)'
+export const TOUR_LINE = 'A guided tour of this change: open it in VS Code with Code Journeys (Check view)'
 /** The project's repository: the docs, the CI recipes and the skill, for people who only have this file. */
 const REPO_URL = 'https://github.com/tomeyer97/code-notes'
 export const DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`

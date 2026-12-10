@@ -1,4 +1,4 @@
-// Code Notes: notes on code that agents answer in threads, and code journeys. This file is the composition root: it
+// Code Journeys: notes on code that agents answer in threads, and code journeys. This file is the composition root: it
 // makes each feature (its activate, in src/<feature>/index.ts) and hands it what it needs from the others as ports.
 // A feature only gets what is made before it; a port to a feature made later is a function that reads `later`, which
 // throws if it is called before that feature is made (nothing calls one before activate returns).

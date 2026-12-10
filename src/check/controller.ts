@@ -292,7 +292,7 @@ export class CheckController implements CheckQuery, vscode.Disposable {
     }
     if (!this.writer.writing) this.status.show(this.statusLook())
     if (st?.check) await this.threads.sync(st.check)
-    // While there is a check, an empty Code Notes view steps aside: the Check view gets its room (package.json).
+    // While there is a check, an empty Notes view steps aside: the Check view gets its room (package.json).
     this.setCheckOpen(!!st?.check)
     // On a default branch with no check file there is nothing to check: the Check view is hidden (package.json).
     this.onBase = !!st?.onBase && !st.exists
