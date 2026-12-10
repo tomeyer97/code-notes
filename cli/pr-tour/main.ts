@@ -6,7 +6,7 @@ import { checkRunText, commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
 import { upsertCheckRun } from './checkRun'
 import { upsertComment } from './comment'
-import { readContext, type PrContext, type Resolved } from './env'
+import { contextFromPull, readContext, type PrContext, type Resolved } from './env'
 import { baseJourneys, rankJourneys } from './journeys'
 import { sharedTour } from './tour'
 import { VERSION } from './version'
@@ -33,28 +33,21 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line:
 }
 
 async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
-  const read = readContext(env, VERSION)
-  let r: Resolved
-  if (read.ok === 'push') {
-    const push = read
-    // A push that changed a shared tour: the comment of the branch's open pull request, if it has one.
-    let pull: unknown
-    try {
-      pull = await pullOfPush(github(push.api, push.token), env.GITHUB_REPOSITORY ?? '', push.branch)
-    } catch (e) {
-      if (!(e instanceof ApiError)) throw e
-      print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
-      return EXIT.failed
-    }
-    if (!pull) {
-      print(`PR tour: no open pull request from ${push.branch}; nothing to update.`)
-      return EXIT.ok
-    }
-    r = push.complete(pull)
-  } else {
-    r = read
+  const refused = (e: unknown) => onApiError(e, (err) => {
+    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(err.message)}`)
+    return EXIT.failed
+  })
+  let r: Awaited<ReturnType<typeof resolveContext>>
+  try {
+    r = await resolveContext(env)
+  } catch (e) {
+    return refused(e)
   }
-  if (!r.ok) {
+  if (r.kind === 'no-pull') {
+    print(`PR tour: no open pull request from ${r.branch}; nothing to update.`)
+    return EXIT.ok
+  }
+  if (r.kind === 'error') {
     print(`✗ PR tour: ${r.why}`)
     return EXIT.failed
   }
@@ -62,29 +55,52 @@ async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): P
   let parts: CommentParts
   try {
     parts = await partsFor(gh, r.ctx)
-    const done = await upsertComment(gh, r.ctx, commentBody(parts))
-    print(`PR tour comment ${done} on #${r.ctx.pr}.`)
+    print(`PR tour comment ${await upsertComment(gh, r.ctx, commentBody(parts))} on #${r.ctx.pr}.`)
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e
-    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
-    return EXIT.failed
+    return refused(e)
   }
   try {
     print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`)
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e
     // The comment is there: a missing check run is a warning (an older workflow without `checks: write`), not a failure.
-    const why = e.status === 403 ? 'the workflow needs `checks: write` in its permissions' : oneLine(e.message)
-    print(`::warning::PR tour: no check run (${why}); the comment is up to date.`)
+    onApiError(e, (err) => {
+      const why = err.status === 403 ? 'the workflow needs `checks: write` in its permissions' : oneLine(err.message)
+      print(`::warning::PR tour: no check run (${why}); the comment is up to date.`)
+    })
   }
   return EXIT.ok
 }
 
+/** `handle(e)` when GitHub refused a call (an ApiError); any other error is a bug: thrown on. */
+function onApiError<T>(e: unknown, handle: (e: ApiError) => T): T {
+  if (!(e instanceof ApiError)) throw e
+  return handle(e)
+}
+
+/**
+ * The pull request this run is about: the event's; on a push that changed a shared tour, the pushed branch's open pull
+ * request (`no-pull`: it has none). Throws an ApiError when GitHub refuses the lookup.
+ */
+async function resolveContext(env: NodeJS.ProcessEnv): Promise<Resolved | { kind: 'no-pull'; branch: string }> {
+  const read = readContext(env, VERSION)
+  if (read.kind !== 'push') return read
+  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch)
+  return pull ? contextFromPull(read.base, pull) : { kind: 'no-pull', branch: read.branch }
+}
+
+/** A pull request as the pulls API lists it: the fields pullOfPush reads. */
+interface ListedPull { head?: { ref?: string; repo?: { full_name?: string } | null } }
+
+/** The pull request's head is `branch` of `repo` itself (a fork's branch of the same name is someone else's). */
+const isBranchOf = (repo: string, branch: string) => (p: ListedPull | null | undefined) =>
+  p?.head?.ref === branch && p?.head?.repo?.full_name === repo
+
 /** The open pull request whose head is `branch` of `repo` itself (a fork's branch is not pushed here), if any. */
-async function pullOfPush(gh: Github, repo: string, branch: string): Promise<unknown> {
+async function pullOfPush(gh: Github, repo: string, branch: string): Promise<ListedPull | undefined> {
   const owner = repo.split('/')[0]
-  const pulls = await gh.find(`/repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=10`)
-  return Array.isArray(pulls) ? pulls.find((p: any) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo) : undefined
+  const query = new URLSearchParams({ state: 'open', head: `${owner}:${branch}`, per_page: '10' })
+  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`)
+  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : undefined
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -93,8 +109,19 @@ const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)])
   return {
-    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author }) },
-    ref: ctx.actionRef, openPage: ctx.openPage, tour, small: changes.size.small,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files), web: ctx.web, baseSha: ctx.baseSha,
+    link: {
+      repo: ctx.repo,
+      pr: ctx.pr,
+      head: ctx.head,
+      host: ctx.host,
+      ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author }),
+    },
+    ref: ctx.actionRef,
+    openPage: ctx.openPage,
+    tour,
+    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
+    small: changes.size.small,
+    web: ctx.web,
+    baseSha: ctx.baseSha,
   }
 }

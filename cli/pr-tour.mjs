@@ -360,7 +360,9 @@ var JOURNEYS_VAR = "PR_TOUR_JOURNEYS_FOLDER";
 var ACTION_REF_VAR = "PR_TOUR_ACTION_REF";
 var OPEN_PAGE_VAR = "PR_TOUR_OPEN_PAGE";
 var REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/;
-var FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/;
+function isFolderInside(folder) {
+  return folder.split("/").every((part) => /^[\w.-]+$/.test(part) && part !== "." && part !== "..");
+}
 function readContext(env, version) {
   const token = env.GITHUB_TOKEN;
   if (!token) return fail("GITHUB_TOKEN is not set (the action passes its token input)");
@@ -369,22 +371,27 @@ function readContext(env, version) {
   const ev = readEvent(env.GITHUB_EVENT_PATH);
   if (typeof ev === "string") return fail(ev);
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, "");
-  if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
+  if (!isFolderInside(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`);
   const page = env[OPEN_PAGE_VAR]?.trim() || OPEN_PAGE;
   const openPage = validOpenPage(page);
   if (!openPage) return fail(`open-page "${page}" is not an https URL (without a #fragment)`);
   const web = webOf(env.GITHUB_SERVER_URL);
   if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`);
-  const api = (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
-  const withPull = (pull) => {
-    const pr = pullPart(pull);
-    if (typeof pr === "string") return fail(pr);
-    return {
-      ok: true,
-      ctx: { repo, ...pr, host: web.host, web: web.origin, api, token, journeysFolder: folder, actionRef: actionRef(env, version), openPage }
-    };
+  const base = {
+    repo,
+    host: web.host,
+    web: web.origin,
+    api: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
+    token,
+    journeysFolder: folder,
+    actionRef: actionRef(env, version),
+    openPage
   };
-  return "branch" in ev ? { ok: "push", branch: ev.branch, api, token, complete: withPull } : withPull(ev.pull);
+  return "branch" in ev ? { kind: "push", branch: ev.branch, base } : contextFromPull(base, ev.pull);
+}
+function contextFromPull(base, pull) {
+  const part = pullPart(pull);
+  return typeof part === "string" ? fail(part) : { kind: "pr", ctx: { ...base, ...part } };
 }
 function actionRef(env, version) {
   const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || "").replace(/^refs\/(?:heads|tags)\//, "");
@@ -424,7 +431,7 @@ function webOf(server) {
     return void 0;
   }
 }
-var fail = (why) => ({ ok: false, why });
+var fail = (why) => ({ kind: "error", why });
 
 // src/core/anchors/kinds.ts
 var str = (v) => typeof v === "string" ? v : "";
@@ -754,27 +761,21 @@ async function main(argv, env, print) {
   return cmd === void 0 || cmd === "help" ? EXIT.ok : EXIT.failed;
 }
 async function comment(env, print) {
-  const read = readContext(env, VERSION);
+  const refused2 = (e) => onApiError(e, (err) => {
+    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(err.message)}`);
+    return EXIT.failed;
+  });
   let r;
-  if (read.ok === "push") {
-    const push = read;
-    let pull;
-    try {
-      pull = await pullOfPush(github(push.api, push.token), env.GITHUB_REPOSITORY ?? "", push.branch);
-    } catch (e) {
-      if (!(e instanceof ApiError)) throw e;
-      print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`);
-      return EXIT.failed;
-    }
-    if (!pull) {
-      print(`PR tour: no open pull request from ${push.branch}; nothing to update.`);
-      return EXIT.ok;
-    }
-    r = push.complete(pull);
-  } else {
-    r = read;
+  try {
+    r = await resolveContext(env);
+  } catch (e) {
+    return refused2(e);
   }
-  if (!r.ok) {
+  if (r.kind === "no-pull") {
+    print(`PR tour: no open pull request from ${r.branch}; nothing to update.`);
+    return EXIT.ok;
+  }
+  if (r.kind === "error") {
     print(`✗ PR tour: ${r.why}`);
     return EXIT.failed;
   }
@@ -782,37 +783,53 @@ async function comment(env, print) {
   let parts;
   try {
     parts = await partsFor(gh, r.ctx);
-    const done = await upsertComment(gh, r.ctx, commentBody(parts));
-    print(`PR tour comment ${done} on #${r.ctx.pr}.`);
+    print(`PR tour comment ${await upsertComment(gh, r.ctx, commentBody(parts))} on #${r.ctx.pr}.`);
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`);
-    return EXIT.failed;
+    return refused2(e);
   }
   try {
     print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`);
   } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    const why = e.status === 403 ? "the workflow needs `checks: write` in its permissions" : oneLine(e.message);
-    print(`::warning::PR tour: no check run (${why}); the comment is up to date.`);
+    onApiError(e, (err) => {
+      const why = err.status === 403 ? "the workflow needs `checks: write` in its permissions" : oneLine(err.message);
+      print(`::warning::PR tour: no check run (${why}); the comment is up to date.`);
+    });
   }
   return EXIT.ok;
 }
+function onApiError(e, handle) {
+  if (!(e instanceof ApiError)) throw e;
+  return handle(e);
+}
+async function resolveContext(env) {
+  const read = readContext(env, VERSION);
+  if (read.kind !== "push") return read;
+  const pull = await pullOfPush(github(read.base.api, read.base.token), read.base.repo, read.branch);
+  return pull ? contextFromPull(read.base, pull) : { kind: "no-pull", branch: read.branch };
+}
+var isBranchOf = (repo, branch) => (p) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo;
 async function pullOfPush(gh, repo, branch) {
   const owner = repo.split("/")[0];
-  const pulls = await gh.find(`/repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=10`);
-  return Array.isArray(pulls) ? pulls.find((p) => p?.head?.ref === branch && p?.head?.repo?.full_name === repo) : void 0;
+  const query = new URLSearchParams({ state: "open", head: `${owner}:${branch}`, per_page: "10" });
+  const pulls = await gh.find(`/repos/${repo}/pulls?${query}`);
+  return Array.isArray(pulls) ? pulls.find(isBranchOf(repo, branch)) : void 0;
 }
 var oneLine = (s) => s.replace(/\s+/g, " ").trim();
 async function partsFor(gh, ctx) {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)]);
   return {
-    link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author }) },
+    link: {
+      repo: ctx.repo,
+      pr: ctx.pr,
+      head: ctx.head,
+      host: ctx.host,
+      ...validOptionals({ branch: ctx.headRef, base: ctx.baseRef, author: ctx.author })
+    },
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    small: changes.size.small,
     journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
+    small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha
   };
