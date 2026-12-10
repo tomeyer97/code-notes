@@ -112,3 +112,16 @@ export function removalSummary(removed: readonly number[], open: readonly number
   if (removed.length && kept) parts.push(kept)
   return parts.join(' ')
 }
+
+/** The question before removing worktrees of which some would lose something (`atRisk`; `kept`: keptLine). */
+export const removeQuestion = (atRisk: readonly ListedWorktree[], kept: string) => ({
+  message: `${atRiskLine(atRisk)}.`,
+  detail: `Removing a worktree deletes its folder: those are lost.${kept ? ` ${kept}` : ''} Cancel removes none.`,
+})
+
+/** The question before removing the worktree `me` (named `name`) from its own window, which closes. */
+export function removeThisQuestion(name: string, me: ListedWorktree): { message: string; detail: string } {
+  const loss = hasWork(me) ? `${atRiskLine([me])}: they are lost. ` : ''
+  const kept = keptLine([me])
+  return { message: `Remove ${name} and close this window?`, detail: `${loss}${kept ? `${kept} ` : ''}Your clone stays as it is.` }
+}

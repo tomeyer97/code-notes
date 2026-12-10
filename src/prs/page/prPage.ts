@@ -9,7 +9,7 @@ import { DEFAULT_HOST } from '../../core/prLink'
 import { copyPrompt, SKILL, type PrChange } from '../../core/prTourPrompt'
 import type { PrOffer } from '../../protocol/map'
 import { agentRunner } from '../../platform/agent/runner'
-import { confirmModal } from '../../platform/confirm'
+import { confirm } from '../../platform/ask'
 import { showError } from '../../platform/run'
 import { journeySkill } from '../../write/claudeRun'
 import { openDiff } from '../tour/diffView'
@@ -20,7 +20,7 @@ import { headOf } from '../tour/tourGit'
 import { stepCount, type FoundTour, type PassedOver } from '../tour/tourLookup'
 import { plural } from '../../core/text'
 import { tourShape, UNKNOWN_CHANGE_STEPS } from '../tour/tourShape'
-import { depsMissing } from '../open/prepareWorktree'
+import { depsMissing } from '../open/depsCheck'
 import { writePrTour } from './writePrTour'
 
 export class PrPage {
@@ -120,7 +120,7 @@ export class PrPage {
   /** A fork's pull request: its files may carry instructions for the agent that reads them. Asked once per write. */
   private forkOk(): Promise<boolean> {
     if (!this.ctx.intent.fork) return Promise.resolve(true)
-    return confirmModal('warning', `Pull request #${this.prNumber} is from a fork.`, FORK_DETAIL, 'Write Anyway')
+    return confirm({ message: `Pull request #${this.prNumber} is from a fork.`, detail: FORK_DETAIL }, 'Write Anyway')
   }
 
   /** Claude Code is writing the tour now (switching the window away would stop it: asked first). */
@@ -136,7 +136,7 @@ export class PrPage {
     if (!own) return true
     const title = typeof own.tour.title === 'string' ? `"${own.tour.title}" ` : ''
     const detail = `Your tour ${title}(${plural(stepCount(own), 'step')}) stays until the new one is written.`
-    return confirmModal('info', `Rewrite your tour of #${this.prNumber}?`, detail, 'Rewrite')
+    return confirm({ message: `Rewrite your tour of #${this.prNumber}?`, detail }, 'Rewrite', 'info')
   }
 
   /** Write a tour of this PR: asked first (a tour of the person's own, a fork's pull request), then Claude Code writes

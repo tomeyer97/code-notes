@@ -12,46 +12,22 @@ import { folderName } from '../../notes/notesFolder'
 import { inspectClone, realPath } from '../open/cloneGit'
 import { cleanupRow } from './cleanupRows'
 import { githubSignedIn } from '../github'
-import { isOpenHere, openFolders } from '../window/openFolders'
-import { atRiskLine, hasWork, keptLine, listPrWorktrees, removalSummary, removePrWorktrees, type ListedWorktree } from './listWorktrees'
+import { isOpenHere } from '../window/openFolders'
+import { hasWork, keptLine, listPrWorktrees, removalSummary, removePrWorktrees, removeQuestion, removeThisQuestion, type ListedWorktree } from './listWorktrees'
 import type { ReviewStore } from '../window/prRecords'
 import { forgetRecent } from '../window/recents'
-
-/** The clones to look in, each once: this window's folders', and those of every worktree recorded (a record whose
- *  worktree is gone is forgotten). */
-export async function clonesToList(store: ReviewStore): Promise<string[]> {
-  const roots = new Set<string>()
-  for (const f of openFolders()) {
-    const info = await inspectClone(f.uri.fsPath)
-    if (info) roots.add(info.root)
-  }
-  for (const r of await store.all()) {
-    const info = await inspectClone(r.worktree)
-    if (info) roots.add(info.root)
-    else if (!fs.existsSync(r.worktree)) await store.forget(r.worktree)
-  }
-  return [...roots]
-}
-
-/** The modal question when some would lose something: one answer for all; cancel removes nothing. */
-async function confirmLoss(atRisk: ListedWorktree[], kept: string): Promise<boolean> {
-  const yes = 'Remove Anyway'
-  const a = await vscode.window.showWarningMessage(`${atRiskLine(atRisk)}.`,
-    { modal: true, detail: `Removing a worktree deletes its folder: those are lost.${kept ? ` ${kept}` : ''} Cancel removes none.` }, yes)
-  return a === yes
-}
+import { clonesToList } from '../window/reviewClones'
+import type { WindowBus } from '../window/windowRegistry'
+import { confirmRemoval, reviewWorktreeOf, tell } from './reviewWorktrees'
 
 type Row = vscode.QuickPickItem & { wt: ListedWorktree; clone: string; open: boolean; known: boolean }
 
 /** The command's one name (the palette's, the list's). */
 const TITLE = 'Clean up review worktrees'
 
-/** A message nobody waits on. */
-const tell = (text: string) => fireAndForget(vscode.window.showInformationMessage(text), 'review worktrees: tell')
-
 /** The rows to pick from: every review worktree of those clones (this window's own too: said, never picked). */
-async function worktreeRows(store: ReviewStore): Promise<Row[]> {
-  const elsewhere = new Set((await store.openWindows()).map((w) => realPath(w.worktree)))
+async function worktreeRows(store: ReviewStore, bus: WindowBus): Promise<Row[]> {
+  const elsewhere = new Set((await bus.openWindows()).map((w) => realPath(w.worktree)))
   const rows: Row[] = []
   const clones = await clonesToList(store)
   for (const clone of clones) {
@@ -72,7 +48,7 @@ async function worktreeRows(store: ReviewStore): Promise<Row[]> {
 /** A worktree removed: its record and its Open Recent entry forgotten. */
 async function forgetWorktree(store: ReviewStore, wt: string): Promise<void> {
   await store.forget(wt)
-  forgetRecent(wt)
+  forgetRecent(wt, 0)
 }
 
 /** Removes the picked worktrees of one clone (already confirmed) and forgets each one removed; a failure is said. The
@@ -85,8 +61,8 @@ async function removeGroup(store: ReviewStore, clone: string, rows: readonly Row
 }
 
 /** The command: pick, confirm the ones with something to lose, remove, say what happened. */
-export async function removePrWorktreesCommand(store: ReviewStore): Promise<void> {
-  const rows = await worktreeRows(store)
+export async function removePrWorktreesCommand(store: ReviewStore, bus: WindowBus): Promise<void> {
+  const rows = await worktreeRows(store, bus)
   if (!rows.length) { tell('No review worktrees to remove.'); return }
   // No state known and no GitHub sign-in: why nothing is picked, once.
   const placeHolder = rows.some((r) => r.known) || (await githubSignedIn()) ? 'Done ones are picked' : 'Sign in to GitHub to see which are merged'
@@ -96,12 +72,21 @@ export async function removePrWorktreesCommand(store: ReviewStore): Promise<void
   const go = picked.filter((p) => !p.open)
   const atRisk = go.filter((p) => hasWork(p.wt)).map((p) => p.wt)
   const kept = keptLine(go.map((p) => p.wt))
-  if (atRisk.length && !(await confirmLoss(atRisk, kept))) return
+  if (atRisk.length && !(await confirmRemoval(removeQuestion(atRisk, kept), 'Remove Anyway'))) return
   const removed: number[] = []
-  for (const clone of new Set(go.map((r) => r.clone))) removed.push(...(await removeGroup(store, clone, go.filter((p) => p.clone === clone))))
+  for (const [clone, rows] of byClone(go)) removed.push(...(await removeGroup(store, clone, rows)))
   log().info(`review worktrees: removed ${removed.map((n) => `#${n}`).join(', ') || 'none'}`)
-  const summary = removalSummary(removed, open, atRisk.length ? '' : keptLine(go.filter((p) => removed.includes(p.wt.pr)).map((p) => p.wt)))
+  // Said once: in the question when there was one, else after.
+  const keptNote = atRisk.length ? '' : keptLine(go.filter((p) => removed.includes(p.wt.pr)).map((p) => p.wt))
+  const summary = removalSummary(removed, open, keptNote)
   if (summary) tell(summary)
+}
+
+/** The rows by their clone. */
+function byClone(rows: readonly Row[]): Map<string, Row[]> {
+  const out = new Map<string, Row[]>()
+  for (const r of rows) out.set(r.clone, [...(out.get(r.clone) ?? []), r])
+  return out
 }
 
 /** Remove This Worktree (from its own window): asked first (with what would be lost), then removed and the window
@@ -109,13 +94,9 @@ export async function removePrWorktreesCommand(store: ReviewStore): Promise<void
 export async function removeThisWorktree(wt: string, store: ReviewStore): Promise<void> {
   const info = await inspectClone(wt)
   if (!info) return
-  const me = (await listPrWorktrees(info.root, folderName())).find((w) => realPath(w.path) === realPath(wt))
+  const me = await reviewWorktreeOf(info.root, wt)
   if (!me) { tell('This folder is not a review worktree.'); return }
-  const yes = 'Remove and Close'
-  const loss = hasWork(me) ? `${atRiskLine([me])}: they are lost. ` : ''
-  const kept = keptLine([me])
-  const a = await vscode.window.showWarningMessage(`Remove ${path.basename(wt)} and close this window?`, { modal: true, detail: `${loss}${kept ? `${kept} ` : ''}Your clone stays as it is.` }, yes)
-  if (a !== yes) return
+  if (!(await confirmRemoval(removeThisQuestion(path.basename(wt), me), 'Remove and Close'))) return
   const r = await removePrWorktrees(info.root, [me], async () => true)
   if (r.failed.length) { fireAndForget(showError(`Couldn't remove the worktree: ${r.failed[0].why}`), 'review worktrees: tell'); return }
   await forgetWorktree(store, wt)
