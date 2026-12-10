@@ -72,7 +72,7 @@ export const requestsTests = [
     assert.deepEqual(handled(), [], 'an old request does nothing')
   }),
 
-  test('a request that needs a newer Code Notes is left for it', async () => {
+  test('a request that needs a newer Code Journeys is left for it', async () => {
     // For the reloaded window.
     const handled = newOutcomes()
     request({ action: 'ask', question: 'How does saving a note work?', id: 'req-new', needs: '99.0.0' })

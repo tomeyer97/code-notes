@@ -66,7 +66,7 @@ function filesList(files, post) {
   return section
 }
 
-/** One line of news, with its action ("This PR's tour needs a newer Code Notes. · Update"). */
+/** One line of news, with its action ("This PR's tour needs a newer Code Journeys. · Update"). */
 function noteLine(note, post) {
   const line = el('p', note.warn ? 'prnote warn' : 'prnote', note.text)
   if (note.action) line.append(' · ', button('link pract', note.action.label, offerAct(post, note.action.id)))

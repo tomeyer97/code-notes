@@ -821,11 +821,11 @@ async function prOffer(p) {
   const copied = await p.page.evaluate(() => document.querySelector('.prstate.copied')?.textContent)
   if (copied !== 'Copied. The tour opens once your agent saves it.') p.problem(`after Copy "${copied}"`)
   await p.shot('pr-offer-copied')
-  // A tour this Code Notes can't open: the note with its action; Write is a link then.
-  await p.send(p.toMap.prOffer({ ...OFFER, write: 'link', notes: [{ text: "This PR's tour needs a newer Code Notes.", action: { label: 'Update', id: 'update' } }] }))
+  // A tour this Code Journeys can't open: the note with its action; Write is a link then.
+  await p.send(p.toMap.prOffer({ ...OFFER, write: 'link', notes: [{ text: "This PR's tour needs a newer Code Journeys.", action: { label: 'Update', id: 'update' } }] }))
   await p.settle()
   const newer = await p.page.evaluate(() => ({ note: document.querySelector('.prnote')?.textContent, write: document.querySelector('.prwrite')?.className }))
-  if (newer.note !== "This PR's tour needs a newer Code Notes. · Update" || !/\blink\b/.test(newer.write ?? '')) p.problem(`a newer tour ${JSON.stringify(newer)}`)
+  if (newer.note !== "This PR's tour needs a newer Code Journeys. · Update" || !/\blink\b/.test(newer.write ?? '')) p.problem(`a newer tour ${JSON.stringify(newer)}`)
   await p.clickPosts('.prnote .pract', { type: FROM.prOffer, action: 'update' }, 'Update')
   for (const c of await contrasts(p, '.prnote, .prnote .link')) if (c.ratio < 4.5) p.problem(`note "${c.text}" contrast ${c.ratio.toFixed(2)}:1 < 4.5`)
   // Merged: said, no offer, Remove this worktree.

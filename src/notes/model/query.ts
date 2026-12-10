@@ -1,10 +1,10 @@
-// Which notes the Code Notes view lists and how: the filter, resolved notes shown or not, hidden sessions, grouping by
+// Which notes the Notes view lists and how: the filter, resolved notes shown or not, hidden sessions, grouping by
 // file or by session, and the order of notes. Pure: what a note's thread or read state says comes in as NoteFacts.
 
 import type { Message } from '../../core/format/noteModel'
 import type { Note } from '../store'
 
-/** What the Code Notes view lists (the picker: FILTERS). Who spoke last is each row's icon, not a filter. */
+/** What the Notes view lists (the picker: FILTERS). Who spoke last is each row's icon, not a filter. */
 export type Filter = 'all' | 'unread' | 'stale'
 
 export const FILTERS: { id: Filter; label: string; detail: string }[] = [
@@ -26,7 +26,7 @@ export const order = (a: Note, b: Note) =>
 
 /** What the query asks about a note beyond its data. */
 export interface NoteFacts {
-  /** A question of the understanding check: listed in the Check view, not in Code Notes. */
+  /** A question of the understanding check: listed in the Check view, not in Notes. */
   isCheck(n: Note): boolean
   /** How many of its messages and status changes the person has not seen. */
   unread(n: Note): number

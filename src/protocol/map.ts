@@ -147,10 +147,10 @@ export interface PrTourInfo {
 }
 
 /** What the pull request page's buttons and links do: write the tour, copy the prompt, open a file's diff (`path`),
- *  list all changed files, remove the worktree, update Code Notes, open the tour file that can't be read. */
+ *  list all changed files, remove the worktree, update Code Journeys, open the tour file that can't be read. */
 export type PrOfferAction = 'write' | 'copy' | 'diff' | 'files' | 'remove' | 'update' | 'openFile'
 
-/** One line on the pull request page, with at most one action ("This PR's tour needs a newer Code Notes · Update"). */
+/** One line on the pull request page, with at most one action ("This PR's tour needs a newer Code Journeys · Update"). */
 export interface PrOfferNote { text: string; action?: { label: string; id: PrOfferAction }; warn?: boolean }
 
 /** The pull request's page: what changed (each file opens its diff), and, when a tour is worth it, the offer to write

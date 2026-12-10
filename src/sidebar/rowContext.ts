@@ -1,4 +1,4 @@
-// The contextValue of a Code Notes row: words joined by `;` that package.json's menus match (`viewItem =~ /^note/ &&
+// The contextValue of a Notes row: words joined by `;` that package.json's menus match (`viewItem =~ /^note/ &&
 // viewItem =~ /stale/`). Made here only, from typed flags; test/notesRows.test.ts checks package.json against ROW_WORDS.
 import type { NoteData } from '../core/format/noteModel'
 

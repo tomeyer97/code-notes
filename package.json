@@ -1,6 +1,6 @@
 {
   "name": "code-notes",
-  "displayName": "Code Notes",
+  "displayName": "Code Journeys",
   "description": "Understand code you did not write: notes your coding agent answers, journeys through how it works, and an understanding check before you merge.",
   "version": "0.27.0",
   "publisher": "tomeyer97",
@@ -70,7 +70,7 @@
       "activitybar": [
         {
           "id": "codeNotes",
-          "title": "Code Notes",
+          "title": "Code Journeys",
           "icon": "media/notes.svg"
         }
       ]
@@ -79,7 +79,7 @@
       "codeNotes": [
         {
           "id": "codeNotes.notes",
-          "name": "Code Notes",
+          "name": "Notes",
           "when": "codeNotes.listsNotes || !codeNotes.checkOpen"
         },
         {
@@ -119,473 +119,473 @@
       {
         "command": "codeNotes.add",
         "title": "Add Note",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(comment)"
       },
       {
         "command": "codeNotes.reply",
         "title": "Reply",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.createFromThread",
         "title": "Save Note",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.reveal",
         "title": "Open Thread",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.resolve",
         "title": "Resolve",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(check)"
       },
       {
         "command": "codeNotes.reopen",
         "title": "Reopen",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(issue-reopened)"
       },
       {
         "command": "codeNotes.delete",
         "title": "Delete Note",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(trash)"
       },
       {
         "command": "codeNotes.acceptCode",
         "title": "Keep Note Here",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(pinned)"
       },
       {
         "command": "codeNotes.moveToSelection",
         "title": "Move Note…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(move)"
       },
       {
         "command": "codeNotes.completeMove",
         "title": "Move Note Here",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.cancelMove",
         "title": "Cancel Moving Note",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.openNoteFile",
         "title": "Open Note File (JSON)",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.copyNotePrompt",
         "title": "Copy Prompt for This Note",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(copy)"
       },
       {
         "command": "codeNotes.resolveChecked",
         "title": "Resolve Selected Notes",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(check-all)"
       },
       {
         "command": "codeNotes.resolveAll",
         "title": "Resolve All Open Notes…",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.deleteResolved",
         "title": "Purge Resolved Notes…",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.markAllRead",
         "title": "Mark All Read",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.showResolved",
         "title": "Show Resolved Notes",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(eye)"
       },
       {
         "command": "codeNotes.hideResolved",
         "title": "Hide Resolved Notes",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(eye-closed)"
       },
       {
         "command": "codeNotes.nextUnread",
         "title": "Next Unread Reply",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(arrow-down)"
       },
       {
         "command": "codeNotes.previousUnread",
         "title": "Previous Unread Reply",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(arrow-up)"
       },
       {
         "command": "codeNotes.filter",
         "title": "Filter Notes…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(filter)"
       },
       {
         "command": "codeNotes.find",
         "title": "Find Note…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(search)"
       },
       {
         "command": "codeNotes.refresh",
         "title": "Reload Notes",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.copyAgentPrompt",
         "title": "Copy Prompt for Agent",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(copy)"
       },
       {
         "command": "codeNotes.hideSession",
         "title": "Hide Session in Editor",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(eye-closed)"
       },
       {
         "command": "codeNotes.showSession",
         "title": "Show Session in Editor",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(eye)"
       },
       {
         "command": "codeNotes.showOnlySession",
         "title": "Show Only This Session in Editor",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(target)"
       },
       {
         "command": "codeNotes.showAllSessions",
         "title": "Show All Sessions",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.resolveSession",
         "title": "Resolve Session…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(check-all)"
       },
       {
         "command": "codeNotes.deleteSession",
         "title": "Delete Session…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(trash)"
       },
       {
         "command": "codeNotes.openAt",
         "title": "Open Code Reference",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.expandThread",
         "title": "Show Whole Thread",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.markUnread",
         "title": "Mark as Unread",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.askClaude",
         "title": "Ask Claude",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(sparkle)"
       },
       {
         "command": "codeNotes.cancelClaude",
         "title": "Stop Claude",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(debug-stop)"
       },
       {
         "command": "codeNotes.replyReopen",
         "title": "Reply & Reopen",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.filterActive",
         "title": "Filter Notes (filtered)…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(filter-filled)"
       },
       {
         "command": "codeNotes.undo",
         "title": "Undo",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.openBroken",
         "title": "Open Note File at the Problem",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.restoreBroken",
         "title": "Restore Last Good Version",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.collapseThread",
         "title": "Show Fewer Replies",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.openJourney",
         "title": "Open Journey…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(map)"
       },
       {
         "command": "codeNotes.askQuestion",
         "title": "Find or Write a Journey…",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.startJourney",
         "title": "Start Journey",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(play)"
       },
       {
         "command": "codeNotes.nextStep",
         "title": "Next Step",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(chevron-right)"
       },
       {
         "command": "codeNotes.previousStep",
         "title": "Previous Step",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(chevron-left)"
       },
       {
         "command": "codeNotes.endJourney",
         "title": "End Journey",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.next",
         "title": "Next Step or Unread Reply",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.previous",
         "title": "Previous Step or Unread Reply",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.resolveNext",
         "title": "Resolve and Go to Next Unread",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.groupByFile",
         "title": "Group by File",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(files)"
       },
       {
         "command": "codeNotes.groupBySession",
         "title": "Group by Session",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(list-tree)"
       },
       {
         "command": "codeNotes.addPathNote",
         "title": "Add Code Note…",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(comment)"
       },
       {
         "command": "codeNotes.applySuggestion",
         "title": "Apply Suggestion",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.showMap",
         "title": "Show Journey Map",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(map)"
       },
       {
         "command": "codeNotes.askStep",
         "title": "Ask About This Step",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.stepDetails",
         "title": "Show Step Details",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.tutorial",
         "title": "Journey Tutorial",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.backToStep",
         "title": "Back to the Journey Step",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.askFromThread",
         "title": "Ask",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.toggleAuthorMode",
         "title": "Turn Off Journey Author Mode",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.toggleAnimation",
         "title": "Play or Stop the Step's Animation",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.playPodcast",
         "title": "Listen to Journey",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(play)"
       },
       {
         "command": "codeNotes.podcastToggle",
         "title": "Listen: Pause/Play",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.podcastBack",
         "title": "Listen: Back 15 s",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.podcastForward",
         "title": "Listen: Forward 15 s",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.podcastPrevStep",
         "title": "Listen: Previous Step",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.podcastNextStep",
         "title": "Listen: Next Step",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.podcastOpen",
         "title": "Listen: Open the Map",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.checkUnderstanding",
         "title": "Check my understanding",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(checklist)"
       },
       {
         "command": "codeNotes.answerCheck",
         "title": "Answer",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.gradeCheck",
         "title": "Grade the Answer Again",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.checkConcern",
         "title": "Act on a Concern Found During the Check",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.concernFix",
         "title": "Suggest a Fix",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.concernTodo",
         "title": "Add TODO",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.concernFlag",
         "title": "Flag for Reviewer",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.concernDismiss",
         "title": "Dismiss Concern",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.pickJourneyStep",
         "title": "Pick a Journey Step Here",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.searchJourneys",
         "title": "Search Journeys",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(search)"
       },
       {
         "command": "codeNotes.sortJourneys",
         "title": "Sort Journeys",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(list-filter)"
       },
       {
         "command": "codeNotes.refreshJourney",
         "title": "Refresh Journey",
-        "category": "Code Notes",
+        "category": "Code Journeys",
         "icon": "$(sync)"
       },
       {
         "command": "codeNotes.removePrWorktrees",
         "title": "Remove Pull Request Worktrees",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.addPrTours",
         "title": "Add PR Tours to This Repo",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.showPullRequest",
         "title": "Show Pull Request",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.removeThisPrWorktree",
         "title": "Remove This Pull Request Worktree",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       },
       {
         "command": "codeNotes.journeysHereAll",
         "title": "Show All Journeys in This File",
-        "category": "Code Notes"
+        "category": "Code Journeys"
       }
     ],
     "keybindings": [
@@ -1581,7 +1581,7 @@
       ]
     },
     "configuration": {
-      "title": "Code Notes",
+      "title": "Code Journeys",
       "properties": {
         "codeNotes.author": {
           "type": "string",

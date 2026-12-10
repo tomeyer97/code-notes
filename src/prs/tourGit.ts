@@ -12,7 +12,7 @@ import { gitOut, gitTry, NETWORK_GIT } from '../platform/git'
 /** The worktree's HEAD commit. */
 export const headOf = (wt: string) => gitOut(wt, ['rev-parse', 'HEAD'])
 
-/** How far `to` is from `from`: the commits it has that `from` hasn't (those that change only Code Notes' own files,
+/** How far `to` is from `from`: the commits it has that `from` hasn't (those that change only Code Journeys' own files,
  *  such as the commit that added a shared tour, don't count), or `rewritten` when `from` is not in `to`'s history (a
  *  force-push: then no count means anything). */
 export interface Behind { count: number; rewritten: boolean }
@@ -28,7 +28,7 @@ export async function commitsBehind(wt: string, from: string, to: string): Promi
   return { count: countedCommits(log), rewritten: false }
 }
 
-/** The commits of `git log --format=%x00%H --name-only` output that change more than Code Notes' own files (a merge,
+/** The commits of `git log --format=%x00%H --name-only` output that change more than Code Journeys' own files (a merge,
  *  listing none, counts). */
 export function countedCommits(log: string): number {
   return log.split('\0').slice(1).filter((c) => {
@@ -48,7 +48,7 @@ export interface PrDiff {
   base: string
   /** Where the change left the base branch (the merge base). */
   from: string
-  /** The changed files, Code Notes' own (a shared tour, notes) left out. */
+  /** The changed files, Code Journeys' own (a shared tour, notes) left out. */
   files: string[]
   /** Each of them with its lines added and removed (`git diff --numstat`; a binary file: 0). */
   numstat: ChangedFile[]
@@ -108,7 +108,7 @@ export async function branchIsHere(wt: string, remote: string, branch: string, h
   return !!sha && heads.includes(sha)
 }
 
-/** The hunks of `from`..`to` (`to` undefined: the working tree), Code Notes' own files left out; undefined when git
+/** The hunks of `from`..`to` (`to` undefined: the working tree), Code Journeys' own files left out; undefined when git
  *  can't say (`from` not in this clone). */
 export async function diffHunks(wt: string, from: string, to?: string): Promise<Map<string, Hunk[]> | undefined> {
   const out = await gitOut(wt, ['diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', from, ...(to ? [to] : [])], true, { maxBuffer: 32 << 20 })

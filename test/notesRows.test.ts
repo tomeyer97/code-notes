@@ -1,4 +1,4 @@
-// The Code Notes view's pure parts (src/sidebar/): the rows kept per key and forgotten, the structure made once per
+// The Notes view's pure parts (src/sidebar/): the rows kept per key and forgotten, the structure made once per
 // drawing (groups, parents, order, counts), the rows' texts, and the contextValue words package.json's menus match.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -160,14 +160,14 @@ test('contextValue: the same strings the menus matched before', () => {
   assert.equal(rowContext({ kind: 'file' }), 'file')
 })
 
-test('contextValue: every word the Code Notes view\'s menus look for is one a row can have', () => {
+test('contextValue: every word the Notes view\'s menus look for is one a row can have', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'))
   const whens = Object.values(pkg.contributes.menus as Record<string, { when?: string }[]>).flat()
     .map((m) => m.when ?? '').filter((w) => /\bview == codeNotes\.notes\b/.test(w))
   const looked = new Set<string>()
   for (const w of whens) {
     for (const m of w.matchAll(/(!?\(?)viewItem\s*=~\s*\/((?:[^/\\]|\\.)*)\//g)) {
-      // `check` is only ever ruled out (no Code Notes row is a check's question).
+      // `check` is only ever ruled out (no Notes row is a check's question).
       if (m[1].startsWith('!')) continue
       for (const word of m[2].split(/[^A-Za-z]+/).filter(Boolean)) looked.add(word)
     }

@@ -40,7 +40,7 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
     case 'notGitHub': return `${what}: the clone's remote is not ${l.repo} on ${l.host}. Pick a clone of that repository.`
     case 'cloneTargetExists': return `${what}: the folder to clone into already exists. Choose "I have it" and locate it, or pick another folder.`
     case 'worktreeFolderTaken': return `${what}: its worktree folder${folder ? ` (${folder})` : ''} holds something else. Move it away, then click the link again.`
-    case 'git': return `${what}: git failed. The Code Notes output has the details.`
+    case 'git': return `${what}: git failed. The Code Journeys output has the details.`
   }
 }
 

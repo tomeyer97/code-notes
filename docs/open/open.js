@@ -1,4 +1,4 @@
-// Code Notes: the page a pull request's "Tour this PR in VS Code" badge opens (docs/pr-tours.md, part 2).
+// Code Journeys: the page a pull request's "Tour this PR in VS Code" badge opens (docs/pr-tours.md, part 2).
 // Generated from web/open/page.ts and src/core/prLink.ts by scripts/build/openPage.mjs (npm run build): edit those.
 "use strict";
 (() => {
@@ -67,7 +67,7 @@
   var HELP_AFTER_MS = 2e3;
   var el = (id) => document.getElementById(id);
   function broken(e) {
-    document.title = "Broken link · Code Notes";
+    document.title = "Broken link · Code Journeys";
     el("title").textContent = "This link can't be opened";
     el("why").textContent = `Its "${e.param}" value is ${e.reason}. Use the link in the pull request again.`;
     el("why").hidden = false;

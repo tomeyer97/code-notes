@@ -45,7 +45,7 @@ function statusRows(n: Note, chk: ThreadsCheck, tour: Pick<TourApi, 'seeAlsoLink
     ...(s?.checking ? [{ comment: systemRow('_Checking your answer…_', 'Understanding check', 'checking…') }] : []),
     ...(s?.concern ? [concernRow(s.concern)] : []),
     ...seeAlsoRow(n, chk, tour),
-    ...(s?.error ? [{ comment: systemRow((l) => `⚠ ${s.error} ${l.to('Try again', Cmd.gradeCheck, id)}`, 'Code Notes') }] : []),
+    ...(s?.error ? [{ comment: systemRow((l) => `⚠ ${s.error} ${l.to('Try again', Cmd.gradeCheck, id)}`, 'Code Journeys') }] : []),
   ]
 }
 

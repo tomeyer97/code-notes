@@ -1,6 +1,6 @@
 // What an agent is told to write a pull request's tour: the check's tour rules (docs/understanding-check.md, "The tour
 // of the change") for a change named by its diff range. Two prompts: one for any agent (copied; it saves the tour
-// where Code Notes looks), one for Claude Code run by the extension (it writes into a staging folder). No vscode here
+// where Code Journeys looks), one for Claude Code run by the extension (it writes into a staging folder). No vscode here
 // (unit-tested).
 import { skillPreamble } from './agentText'
 import { shortSha } from './prLink'
@@ -65,7 +65,7 @@ export function copyPrompt(c: PrChange & { output: string; skill: string }): str
     changeLine(c),
     rules(c),
     `Save the journey file as ${c.output}, with one more top-level field:\n${prField(c.ref)}`,
-    'Code Notes opens the tour as soon as that file is there.',
+    'Code Journeys opens the tour as soon as that file is there.',
   ].join('\n\n')
 }
 
@@ -80,7 +80,7 @@ export function writePrompt(c: PrChange & { skill: string; bundled: boolean; sta
     rules(c),
     [
       `Write exactly one journey with the skill's journey.py, slug \`${TOUR_SLUG}\`, always with \`--dir ${c.stage}\``,
-      '(a staging folder: Code Notes keeps the tour once it passes its check).',
+      '(a staging folder: Code Journeys keeps the tour once it passes its check).',
       `Run its scripts by their full path (${c.skill}/scripts/…), one command per call: no shell variables, no && or pipes.`,
       'Do not modify any other file.',
     ].join(' '),

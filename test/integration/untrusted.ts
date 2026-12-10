@@ -19,7 +19,7 @@ let suite: SuiteContext
 const tests = [
   test('Restricted Mode: the folder\'s claude.path is ignored', async () => {
     assert.equal(vscode.workspace.isTrusted, false, 'the folder is not trusted')
-    // The folder's own settings can't pick the program Code Notes runs (restrictedConfigurations).
+    // The folder's own settings can't pick the program Code Journeys runs (restrictedConfigurations).
     assert.ok(!/evil/.test(vscode.workspace.getConfiguration('codeNotes').get<string>('claude.path') ?? ''), 'a folder setting for claude.path is ignored')
   }),
 

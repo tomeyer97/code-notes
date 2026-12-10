@@ -1,7 +1,7 @@
 // Workflows for the PR tours setup tests (test/prWorkflowPin.test.ts, test/prWorkflowTexts.test.ts).
 
 // The workflow an earlier version wrote: on every push (synchronize), without checks: write.
-export const OLD_SETUP = `# Code Notes PR tours (an older setup)
+export const OLD_SETUP = `# Code Journeys PR tours (an older setup)
 name: PR tour
 on:
   pull_request_target:

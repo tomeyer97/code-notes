@@ -29,7 +29,7 @@ export interface PrContext {
   token: string
   /** The repository's journeys folder (codeNotes.journeys.folder). */
   journeysFolder: string
-  /** The https page the badge links to (the action's `open-page` input; Code Notes' own page by default). */
+  /** The https page the badge links to (the action's `open-page` input; Code Journeys' own page by default). */
   openPage: string
 }
 
@@ -49,7 +49,7 @@ export const DEFAULT_JOURNEYS_FOLDER = 'journeys'
 export const JOURNEYS_VAR = 'PR_TOUR_JOURNEYS_FOLDER'
 /** The variable the action sets to its own ref (`github.action_ref`); GITHUB_ACTION_REF is read when it is empty. */
 export const ACTION_REF_VAR = 'PR_TOUR_ACTION_REF'
-/** The variable the action sets from its `open-page` input; empty means Code Notes' own page. */
+/** The variable the action sets from its `open-page` input; empty means Code Journeys' own page. */
 export const OPEN_PAGE_VAR = 'PR_TOUR_OPEN_PAGE'
 
 /** A git ref as a URL path: a tag, a branch (with slashes) or a commit; nothing that leaves the path. */

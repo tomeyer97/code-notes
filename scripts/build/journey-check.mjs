@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const BUILT = path.join(root, 'skills/code-journey/scripts/journey-check.mjs')
 
 const HEADER = `#!/usr/bin/env node
-// The code-journey skill's checks (journey.py check, scene, mark, marks, podcast) on the Code Notes extension's own
+// The code-journey skill's checks (journey.py check, scene, mark, marks, podcast) on the Code Journeys extension's own
 // rules for journeys, scenes, marks, podcasts and anchors. journey.py runs it when node is on PATH; without node it
 // uses its own copy of the rules. One file, Node >= 18, no dependencies.
 //

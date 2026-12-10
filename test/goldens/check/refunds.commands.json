@@ -2,7 +2,7 @@
   "help": "understanding.mjs: an understanding check for a change (docs: https://github.com/tomeyer97/code-notes/blob/main/docs/understanding-check.md)",
   "status.none.text": {
     "code": 0,
-    "out": "No check yet for feat/refunds · 68 code lines changed · 3 questions, ~2 min.\n  Run \"Code Notes: Check my understanding\" in VS Code.\n  Without VS Code: add the understanding-check skill to .claude/skills (https://github.com/tomeyer97/code-notes/tree/main/skills/understanding-check), then type /understanding-check in Claude Code.\n  feat/refunds · understanding/feat-refunds.json (none yet) · 68 code lines changed"
+    "out": "No check yet for feat/refunds · 68 code lines changed · 3 questions, ~2 min.\n  Run \"Code Journeys: Check my understanding\" in VS Code.\n  Without VS Code: add the understanding-check skill to .claude/skills (https://github.com/tomeyer97/code-notes/tree/main/skills/understanding-check), then type /understanding-check in Claude Code.\n  feat/refunds · understanding/feat-refunds.json (none yet) · 68 code lines changed"
   },
   "status.none.json": {
     "branch": "feat/refunds",

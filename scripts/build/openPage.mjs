@@ -12,7 +12,7 @@ import * as esbuild from 'esbuild'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const BUILT = path.join(root, 'docs/open/open.js')
 
-const HEADER = `// Code Notes: the page a pull request's "Tour this PR in VS Code" badge opens (docs/pr-tours.md, part 2).
+const HEADER = `// Code Journeys: the page a pull request's "Tour this PR in VS Code" badge opens (docs/pr-tours.md, part 2).
 // Generated from web/open/page.ts and src/core/prLink.ts by scripts/build/openPage.mjs (npm run build): edit those.`
 
 /** The built file's text, and the source files it was built from (relative to the repository). */

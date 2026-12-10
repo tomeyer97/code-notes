@@ -1,7 +1,7 @@
 # src/check: the understanding check in VS Code
 
 Claude writes a few questions about the branch's change (skills/understanding-check). They show as note threads on
-their lines and as rows in the Check view (in the Code Notes sidebar). An answer in a thread is graded by Claude
+their lines and as rows in the Check view (in the Code Journeys sidebar). An answer in a thread is graded by Claude
 (read-only) and the reply lands in the same thread. The file `understanding/<branch>.json` is the source of truth;
 the threads are a view of it, kept in sync both ways. Where the check stands comes from the CLI (`checkState`,
 `stateWords`), so the status bar, the view, `status` and CI say the same thing. See docs/understanding-check.md.

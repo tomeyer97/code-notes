@@ -1,4 +1,4 @@
-// How each row of the Code Notes view looks (a note's row also in the Journeys view, under its step). The counts and
+// How each row of the Notes view looks (a note's row also in the Journeys view, under its step). The counts and
 // the grouping come in as RowFacts (noteGroups.ts); a builder only draws.
 
 import * as vscode from 'vscode'
@@ -23,7 +23,7 @@ export const SEV_ICON: Record<Severity, [string, string]> = {
   high: ['flame', 'charts.red'], medium: ['triangle-up', 'charts.orange'], low: ['triangle-down', 'charts.blue'], nit: ['dash', 'descriptionForeground'],
 }
 
-/** A row of the Code Notes view. */
+/** A row of the Notes view. */
 export function notesRowItem(node: NoteNode, facts: RowFacts): vscode.TreeItem {
   switch (node.kind) {
     case 'session': return sessionItem(node, facts.session(node.name))

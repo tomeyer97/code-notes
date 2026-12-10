@@ -17,7 +17,7 @@ export type TourSource = 'check' | 'shared' | 'personal'
 /** A tour found: where (`file`, absolute), what it is, and the pull request it records (none in a check file). */
 export interface FoundTour { source: TourSource; file: string; tour: Record<string, unknown>; pr?: PrRef }
 
-/** A file that was there but can't be walked: `newer` (a later Code Notes reads it), `broken` (fix it), `other` (it is
+/** A file that was there but can't be walked: `newer` (a later Code Journeys reads it), `broken` (fix it), `other` (it is
  *  another pull request's). */
 export interface PassedOver { source: TourSource; file: string; why: string; kind: 'newer' | 'broken' | 'other'; line?: number }
 
@@ -42,7 +42,7 @@ export interface LookupInput {
 type Seen = FoundTour | Omit<PassedOver, 'source'> | undefined
 type Place = { source: TourSource; at: (i: LookupInput) => Promise<Seen> }
 
-/** A tour file passed over: `p` says why, and whether a newer Code Notes would read it. */
+/** A tour file passed over: `p` says why, and whether a newer Code Journeys would read it. */
 const problem = (file: string, p: TourProblem, line?: number): Omit<PassedOver, 'source'> =>
   ({ file, why: p.why, kind: p.kind, ...(line ? { line } : {}) })
 

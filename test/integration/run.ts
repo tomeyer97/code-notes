@@ -101,7 +101,7 @@ interface Suite {
   env?: (ws: string, userData: string) => Env
   /**
    * Which of the safety nets every run applies fail this suite (the others are printed only): tree view errors in the
-   * extension host's log, Trusted Types and Code Notes errors in the workbench console.
+   * extension host's log, Trusted Types and Code Journeys errors in the workbench console.
    */
   failOn: { treeErrors: boolean; consoleErrors: boolean }
 }
@@ -185,7 +185,7 @@ async function launch(suite: Suite): Promise<void> {
   } finally { watcher.stop() }
   report(suite.failOn.treeErrors, 'tree view errors in the extension host log', treeErrors(userData), 'extension host log: no tree view errors')
   const consoleErrors = (JSON.parse(fs.readFileSync(consoleLog, 'utf8')) as string[]).filter((e) => /TrustedHTML|TrustedScript|code-notes|codeNotes/i.test(e))
-  report(suite.failOn.consoleErrors, 'workbench console errors', consoleErrors, 'workbench console: no Trusted Types or Code Notes errors')
+  report(suite.failOn.consoleErrors, 'workbench console errors', consoleErrors, 'workbench console: no Trusted Types or Code Journeys errors')
 }
 
 /** Collects the workbench window's console errors (and page errors) into `file` until stopped. */

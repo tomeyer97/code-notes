@@ -36,7 +36,7 @@ test('not adopted: the wrong length for the change, a question no step shows, a 
   assert.equal(broken.ok, false)
 })
 
-test('the same code: the same head, or only Code Notes\' own files changed since (the commit that added the tour)', async () => {
+test('the same code: the same head, or only Code Journeys\' own files changed since (the commit that added the tour)', async () => {
   const repo = gitRepo({ files: { 'api/orders.js': 'x\n' } })
   try {
     const a = repo.git('rev-parse', 'HEAD')

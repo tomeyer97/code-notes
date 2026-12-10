@@ -1,4 +1,4 @@
-// The PR tours setup people copy: the README's and docs/pr-tours.md's workflow is exactly what Code Notes: Add PR
+// The PR tours setup people copy: the README's and docs/pr-tours.md's workflow is exactly what Code Journeys: Add PR
 // Tours to This Repo writes, pinned to this version; action/action.yml runs the committed CLI with the inputs the docs
 // name; any third-party action is pinned to a commit.
 import { test } from 'node:test'

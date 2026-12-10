@@ -109,11 +109,11 @@ function cantRun(p: Exclude<AgentProblem, { kind: 'untrusted' }>): { said: strin
   switch (p.kind) {
     case 'no-cli':
       return {
-        said: 'Claude Code (the `claude` CLI) was not found. Install it, or set **Code Notes › Claude: Path**.',
+        said: 'Claude Code (the `claude` CLI) was not found. Install it, or set **Code Journeys › Claude: Path**.',
         logged: 'Ask Claude failed: the claude CLI was not found (setting codeNotes.claude.path, PATH)',
       }
     case 'bad-model':
-      return { said: `${p.message} (setting Code Notes › Claude: Model)`, logged: `Ask Claude not run: ${p.message}` }
+      return { said: `${p.message} (setting Code Journeys › Claude: Model)`, logged: `Ask Claude not run: ${p.message}` }
   }
 }
 

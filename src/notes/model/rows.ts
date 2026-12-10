@@ -1,4 +1,4 @@
-// A row of the Code Notes view as a command gets it (sidebar/nodes.ts's Node has these kinds, and more). Commands
+// A row of the Notes view as a command gets it (sidebar/nodes.ts's Node has these kinds, and more). Commands
 // only look at these shapes, so the notes don't depend on the view's row type.
 
 import type { Note } from '../store'

@@ -1,4 +1,4 @@
-# Code Notes
+# Code Journeys
 
 Three things for understanding code you did not write, in VS Code:
 
@@ -15,7 +15,7 @@ Three things for understanding code you did not write, in VS Code:
 
 - **Add one:** select code, press **Ctrl+'** then **C**, type, Ctrl+Enter. Or right-click → **Add Note**. A note can also be on a whole file or folder (right-click it in the Explorer).
 - **Threads:** each note is a comment thread on its lines. Reply in the thread.
-- **Answers from an agent** arrive as unread: a dot in the sidebar and a badge on the Code Notes icon. With the [Claude Code](https://claude.com/claude-code) CLI installed, **Ask Claude** on a note answers
+- **Answers from an agent** arrive as unread: a dot in the sidebar and a badge on the Code Journeys icon. With the [Claude Code](https://claude.com/claude-code) CLI installed, **Ask Claude** on a note answers
   it right there; any other agent can answer by editing the note files (see [Storage](#storage)).
 - **Resolve:** ✓ on the thread or the list row; tick several and resolve them together. Resolved notes are hidden.
 - **Suggestions:** an agent's ` ```suggestion ` block gets **Apply suggestion**, which replaces the note's lines.
@@ -25,7 +25,7 @@ Three things for understanding code you did not write, in VS Code:
 ## Code Journeys
 
 A journey is one JSON file in your repository (`journeys/` by default), reviewed in pull requests like code. Open one
-from the **Journeys** view in the Code Notes sidebar, or run **Ask a Question About the Code…** and have Claude Code
+from the **Journeys** view in the Code Journeys sidebar, or run **Ask a Question About the Code…** and have Claude Code
 write one.
 
 - **Finding one:** the Journeys view groups them: **In this file** (journeys with a step in the file you are in),
@@ -65,7 +65,7 @@ the repository's copy wins.
 
 ## Understanding check
 
-**Code Notes: Check my understanding** has Claude Code ask a few questions about your branch's change. You answer
+**Code Journeys: Check my understanding** has Claude Code ask a few questions about your branch's change. You answer
 them next to the code, Claude grades each answer, and a short tour of the change walks you through the code that holds
 the answers. The answers are saved in `understanding/<branch>.json`; a CI job on GitLab or GitHub (no model, no key)
 checks that file on the merge request. How to use it, its settings and the CI recipes:
@@ -78,13 +78,13 @@ tab). One click opens the pull request in VS Code, in a worktree next to your ow
 whether it has a tour yet (who committed it, how many steps, for which commit) and links the repository's journeys
 that walk the changed code. A small change (docs only, or under 20 code lines) gets one line: **Open in VS Code**.
 
-Setup: **Code Notes: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
+Setup: **Code Journeys: Add PR Tours to This Repo** writes `.github/workflows/pr-tour.yml` (pinned to this version) and
 a `.gitattributes` line that collapses shared tours in Files changed. Merge both into the default branch: GitHub runs
 this workflow as the base branch has it, so the pull request adding it gets no comment, and open ones get theirs when
 reopened or when their tour changes. Or copy it:
 
 ```yaml
-# Code Notes PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# Code Journeys PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
 # (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
 # shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
 # GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
@@ -108,7 +108,7 @@ jobs:
 ```
 
 > **Roll out.** Cost: one short job per pull request, plus one when the tour changes; no model, no server, no secret. A tour is written only when a
-> reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code Notes; writing a tour needs
+> reviewer asks, by their own coding agent (about 3 min, about $0.75). Reviewers need Code Journeys; writing a tour needs
 > an agent CLI, sharing one VS Code's GitHub sign-in. Many repositories: an organisation ruleset that requires this
 > workflow. `pull_request_target` is safe here: the action never checks out or runs the pull request's code.
 
@@ -122,14 +122,14 @@ A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` op
 comment's badge links to its https form, `https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…` (the values in
 the fragment never reach a server): that page checks them, opens VS Code, and says what to do if nothing happened.
 
-1. Code Notes finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
+1. Code Journeys finds your clone of the repository: an open folder with it as a remote, a clone it remembers from an
    earlier link, or it asks (**Clone owner/name…** or **I have it: locate the folder…**).
 2. It fetches the pull request (`git fetch <remote> pull/<n>/head`) into a worktree next to the clone,
    `<clone>.worktrees/pr-<n>`, detached. Your own checkout (its branch, files and index) is never touched. Opening it
    again moves the worktree to the latest commit; if you edited it, you choose **Open as Is** or **Discard My Edits**.
 3. The worktree opens in a new window (or the window that has it already comes to the front).
 
-**Code Notes: Remove Pull Request Worktrees** lists the open clone's pull request worktrees and removes the ones you
+**Code Journeys: Remove Pull Request Worktrees** lists the open clone's pull request worktrees and removes the ones you
 pick (one with uncommitted changes only after you confirm). [docs/pr-tours.md](docs/pr-tours.md) describes the whole
 feature.
 
@@ -183,7 +183,7 @@ The extension changes two VS Code defaults; a value in your own settings wins:
 | `comments.openView`: `never` | the Comments panel doesn't pop up for every note (this applies to other comment extensions too) | `"comments.openView": "firstFile"` |
 | `editor.smoothScrolling`: `true` | the editor glides between a journey's steps | `"editor.smoothScrolling": false` |
 
-All other settings are under **Code Notes** in the Settings editor, named by what they are about:
+All other settings are under **Code Journeys** in the Settings editor, named by what they are about:
 
 | Prefix | About |
 |---|---|

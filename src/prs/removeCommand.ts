@@ -1,4 +1,4 @@
-// Code Notes: Remove Pull Request Worktrees: the open clones' pull request worktrees, by title, state and age (done
+// Code Journeys: Remove Pull Request Worktrees: the open clones' pull request worktrees, by title, state and age (done
 // ones come picked), removed after one question about what would be lost (edits, notes); cancelling it removes
 // nothing. Worktrees open in a window are kept (the window would lose its folder); the window's own is removed from
 // the window itself (Remove This Worktree: the window closes).

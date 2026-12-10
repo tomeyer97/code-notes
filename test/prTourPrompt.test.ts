@@ -23,7 +23,7 @@ test('copy the prompt: self-contained, naming the diff range, the code-journey s
   assert.ok(p.includes(`"pr":{"host":"github.com","repo":"octo/hello","number":7,"head":"${HEAD}"}`), 'the pr field to add')
   assert.match(p, /4-7 steps through the changed code AND the unchanged code it depends on/)
   assert.match(p, /except its step count \(6-14 is for a journey of the repository; this tour has 4-7\)/)
-  assert.match(p, /Code Notes opens the tour as soon as that file is there\.$/)
+  assert.match(p, /Code Journeys opens the tour as soon as that file is there\.$/)
 })
 
 test('the kinds of change get the check\'s rules: documentation, a removal', () => {

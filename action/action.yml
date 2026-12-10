@@ -1,8 +1,8 @@
-# Code Notes PR tours: keeps one "Tour this PR in VS Code" comment and a "PR tour" check run on a pull request
+# Code Journeys PR tours: keeps one "Tour this PR in VS Code" comment and a "PR tour" check run on a pull request
 # (docs/pr-tours.md). It runs cli/pr-tour.mjs of this same ref with the runner's Node. GitHub API calls only: nothing of
 # the pull request is checked out, built or run, so it is safe under pull_request_target (which fork pull requests need
 # for the comment). The workflow grants pull-requests: write (the comment) and checks: write (the check run).
-name: Code Notes PR tour
+name: Code Journeys PR tour
 description: Keeps a "Tour this PR in VS Code" comment and check run, with the tour's status, on every pull request.
 inputs:
   token:
@@ -10,7 +10,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   journeys-folder:
-    description: The folder of the repository's journeys (Code Notes' codeNotes.journeys.folder). Empty means its default, journeys.
+    description: The folder of the repository's journeys (Code Journeys' codeNotes.journeys.folder). Empty means its default, journeys.
     required: false
     default: ''
   open-page:

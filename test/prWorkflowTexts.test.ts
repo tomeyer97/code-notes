@@ -1,4 +1,4 @@
-// What Code Notes: Add PR Tours to This Repo says (src/prs/workflowTexts.ts): merge which files into the default
+// What Code Journeys: Add PR Tours to This Repo says (src/prs/workflowTexts.ts): merge which files into the default
 // branch, a pin that differs, an older setup, a file left as it was; after an update, merge it or move a commit pin.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

@@ -71,7 +71,7 @@ export function checkRunText(p: CommentParts): CheckRunText {
 /** The check run's title: the tour's state, or why there is none. */
 function titleOf(p: CommentParts): string {
   const t = p.tour
-  if (isProblem(t)) return t.problem === 'newer' ? 'Tour needs a newer Code Notes' : 'Tour can\'t be read'
+  if (isProblem(t)) return t.problem === 'newer' ? 'Tour needs a newer Code Journeys' : 'Tour can\'t be read'
   if (t) return `Tour ready · ${count(t.steps, 'step')}`
   return p.small ? 'Small change' : 'No tour yet'
 }
@@ -89,7 +89,7 @@ export function statusLine(tour: FoundTour | undefined): string {
 }
 
 function problemLine(t: TourProblem): string {
-  if (t.problem === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Notes`
+  if (t.problem === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ''} can't be read: fix or delete it`
 }
 

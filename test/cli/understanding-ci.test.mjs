@@ -21,7 +21,7 @@ test('ci: no check file: fails, with what to do in VS Code, without it, and to s
   const d = repo()
   const r = await ci(d, gitlabEnv(d))
   assert.equal(r.code, EXIT.fail)
-  assert.match(r.lines[0], /^✗ No understanding check yet: a few questions about your change \(3 questions, about 2 min\)\. Run "Code Notes: Check my understanding"/)
+  assert.match(r.lines[0], /^✗ No understanding check yet: a few questions about your change \(3 questions, about 2 min\)\. Run "Code Journeys: Check my understanding"/)
   assert.equal(r.lines[1], `  Without VS Code: add the understanding-check skill to .claude/skills (${SKILL_URL}), then type /understanding-check in Claude Code.`)
   assert.match(r.lines[2], /skip-understanding.*then re-run this job/)
 })

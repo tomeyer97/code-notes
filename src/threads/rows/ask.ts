@@ -36,6 +36,6 @@ export const claudeFailed: ThreadContribution = {
     if (!err) return []
     const text = (l: Links) =>
       `⚠ Claude couldn't answer: ${err}\n\n${l.to('Try again', Cmd.askClaude, id)} · ${l.to('Dismiss', Cmd.cancelClaude, id)}`
-    return [{ comment: systemRow(text, 'Code Notes') }]
+    return [{ comment: systemRow(text, 'Code Journeys') }]
   },
 }

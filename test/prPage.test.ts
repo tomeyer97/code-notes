@@ -1,6 +1,6 @@
 // The pull request's page (src/prs/pageModel.ts) and what GitHub says of a pull request (src/prs/prInfo.ts): a tour
 // is offered only when it is worth it (not for a small change: its diff instead; not for a closed or merged pull
-// request: Remove this worktree instead), a tour this Code Notes can't open is named with what to do, a fork's pull
+// request: Remove this worktree instead), a tour this Code Journeys can't open is named with what to do, a fork's pull
 // request is said.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,11 +38,11 @@ test('closed or merged: said, no tour offer, Remove this worktree', () => {
   assert.equal(pageOf({ ...base, info: { state: 'closed' } }).closed, 'Closed without merging')
 })
 
-test('a tour this Code Notes can\'t open: named with what to do; Write is only a link then', () => {
+test('a tour this Code Journeys can\'t open: named with what to do; Write is only a link then', () => {
   const newer: PassedOver = { source: 'shared', file: '/wt/.code-notes/tours/x.json', why: 'format v3 is newer than this extension reads (v2)', kind: 'newer' }
   const broken: PassedOver = { source: 'shared', file: '/wt/.code-notes/tours/x.json', why: 'not valid JSON (line 12)', kind: 'broken', line: 12 }
   const p = pageOf({ ...base, passedOver: [newer] })
-  assert.deepEqual(p.notes, [{ text: 'This PR\'s tour needs a newer Code Notes.', action: { label: 'Update', id: 'update' } }])
+  assert.deepEqual(p.notes, [{ text: 'This PR\'s tour needs a newer Code Journeys.', action: { label: 'Update', id: 'update' } }])
   assert.equal(p.write, 'link')
   const b = pageOf({ ...base, passedOver: [broken] })
   assert.deepEqual(b.notes, [{ text: 'The tour in .code-notes/tours/x.json (line 12) can\'t be read.', action: { label: 'Open the file', id: 'openFile' }, warn: true }])

@@ -31,7 +31,7 @@ export interface NotesChange {
   readonly kind: NotesChangeKind
   /** The notes that changed; none: any may have. */
   readonly ids?: readonly string[]
-  /** A line the Code Notes view shows until the next change (a notes folder being read). */
+  /** A line the Notes view shows until the next change (a notes folder being read). */
   readonly notice?: string
 }
 

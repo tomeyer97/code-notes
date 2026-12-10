@@ -1,4 +1,4 @@
-// The Check view (a webview in the Code Notes sidebar): the page's script, bundled as out/pages/check.js. Plain DOM,
+// The Check view (a webview in the Code Journeys sidebar): the page's script, bundled as out/pages/check.js. Plain DOM,
 // textContent only. The answer box under the selected question is checkAnswer.js; how a question's state looks is
 // src/protocol/check.ts QSTATE (the journey panel's storyline draws them too). Its messages both ways are
 // src/protocol/check.ts (ToCheck, FromCheck). Its classes are scoped under #app.check (check.css).

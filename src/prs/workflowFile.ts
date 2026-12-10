@@ -1,4 +1,4 @@
-// What Code Notes: Add PR Tours to This Repo writes and checks in a repository folder: the PR tours workflow (never
+// What Code Journeys: Add PR Tours to This Repo writes and checks in a repository folder: the PR tours workflow (never
 // over a file that is there: the repository's own version of it may be edited), the .gitattributes line that marks
 // shared tours as generated (GitHub collapses them in a diff), and whether the repository has a GitHub remote. An
 // existing workflow's pin is read and updated in workflowPin.ts; what the command says is in workflowTexts.ts. No

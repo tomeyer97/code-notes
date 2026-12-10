@@ -1,4 +1,4 @@
-// Short texts of the Code Notes rows that follow rules worth testing. No vscode here.
+// Short texts of the Notes rows that follow rules worth testing. No vscode here.
 import type { Note } from '../notes/store'
 import type { Message, NoteEvent } from '../core/format/noteModel'
 import { baseName } from '../core/paths'

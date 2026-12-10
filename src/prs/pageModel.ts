@@ -1,7 +1,7 @@
 // The pull request's page in the journey panel (no tour shown): what it says, from what is known. Each changed file
 // opens its diff; a tour is offered only when one is worth it: not for a small change (docs only, or under 20 changed
 // code lines: the diff is quicker), not for a closed or merged pull request (Remove this worktree instead), and only
-// as a link when the pull request has a tour this Code Notes can't open (it says why, with what to do). No vscode here
+// as a link when the pull request has a tour this Code Journeys can't open (it says why, with what to do). No vscode here
 // (unit-tested).
 import { groupChangedFiles } from '../core/changedFiles'
 import { definedOnly } from '../core/objects'
@@ -49,7 +49,7 @@ export function smallLine(files: readonly ChangedFile[]): string {
 function tourNotes(i: PageInput): PrOfferNote[] {
   const notes: PrOfferNote[] = []
   if (i.passedOver.some((p) => p.kind === 'newer')) {
-    notes.push({ text: 'This PR\'s tour needs a newer Code Notes.', action: { label: 'Update', id: 'update' } })
+    notes.push({ text: 'This PR\'s tour needs a newer Code Journeys.', action: { label: 'Update', id: 'update' } })
   }
   const broken = i.passedOver.find((p) => p.kind === 'broken')
   if (broken) {

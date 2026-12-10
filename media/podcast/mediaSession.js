@@ -18,7 +18,7 @@ export function mediaKeys(a, signal) {
   })
 }
 
-/** "Now playing": the part (or the episode), the journey, Code Notes; set again only when the part changes. */
+/** "Now playing": the part (or the episode), the journey, Code Journeys; set again only when the part changes. */
 export function nowPlaying() {
   let key = ''
   return (ep, ci, name) => {
@@ -27,7 +27,7 @@ export function nowPlaying() {
     if (k === key) return
     key = k
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({ title: ci >= 0 ? name : ep.title, artist: ep.journey || ep.title, album: 'Code Notes' })
+      navigator.mediaSession.metadata = new MediaMetadata({ title: ci >= 0 ? name : ep.title, artist: ep.journey || ep.title, album: 'Code Journeys' })
     } catch { /* not in this runtime */ }
   }
 }

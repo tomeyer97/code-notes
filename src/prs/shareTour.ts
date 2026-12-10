@@ -93,7 +93,7 @@ export function refusalText(r: PushRefusal, branch: string): string {
   switch (r) {
     case 'behind': return `${branch} has commits this worktree hasn't: open the pull request again from its link, then add the tour.`
     case 'denied': return `You can't push to ${branch} from here (no permission, or the branch is protected).`
-    case 'other': return `Couldn't push to ${branch}: see the Code Notes log.`
+    case 'other': return `Couldn't push to ${branch}: see the Code Journeys log.`
   }
 }
 

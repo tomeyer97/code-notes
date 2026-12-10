@@ -61,12 +61,12 @@ async function newNote(folder: vscode.WorkspaceFolder, body: string, place: () =
   }
 }
 
-const OWN_FILES = "No notes on Code Notes' own files"
+const OWN_FILES = "No notes on Code Journeys' own files"
 /** A file not saved inside the open folder: no mistake, a limit (an offer to save it, not an error). */
 const SAVE_INSIDE = 'Save the file inside the open folder to add notes to it.'
 export const SAVE_AS = 'Save As…'
 
-/** Why no note can go on `uri` (undefined: one can): it is one of Code Notes' own files (the notes, their README),
+/** Why no note can go on `uri` (undefined: one can): it is one of Code Journeys' own files (the notes, their README),
  *  or not saved inside the open folder. */
 function canAnnotate(uri: vscode.Uri, untitled = false): string | undefined {
   if (inNotesFolder(uri)) return OWN_FILES
@@ -74,7 +74,7 @@ function canAnnotate(uri: vscode.Uri, untitled = false): string | undefined {
   return undefined
 }
 
-/** Says why no note was made on one of Code Notes' own files: a short hint. */
+/** Says why no note was made on one of Code Journeys' own files: a short hint. */
 function refuse(why: string): undefined {
   hint(why)
   return undefined
@@ -194,7 +194,7 @@ export async function addPathNote(uri?: vscode.Uri, text?: unknown): Promise<Not
   uri = uri instanceof vscode.Uri ? uri : vscode.window.activeTextEditor?.document.uri
   const folder = uri && vscode.workspace.getWorkspaceFolder(uri)
   if (!uri || !folder) { hint('Pick a file or folder in the Explorer first'); return undefined }
-  // The notes folder itself is Code Notes' own too.
+  // The notes folder itself is Code Journeys' own too.
   const why = canAnnotate(uri) ?? (uri.path.endsWith(`/${folderName()}`) ? OWN_FILES : undefined)
   if (why) return refuse(why)
   const file = relPath(folder, uri)

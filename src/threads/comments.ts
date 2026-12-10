@@ -87,7 +87,7 @@ function staleBanner(n: Note): ThreadRow[] {
   }
   const links = new Links(BANNER_COMMANDS)
   const body = linkedMarkdown(staleText(facts, links), links)
-  return [{ comment: { body, mode: vscode.CommentMode.Preview, author: { name: 'Code Notes' }, contextValue: COMMENT_CONTEXT.system } }]
+  return [{ comment: { body, mode: vscode.CommentMode.Preview, author: { name: 'Code Journeys' }, contextValue: COMMENT_CONTEXT.system } }]
 }
 
 // --- Messages

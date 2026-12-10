@@ -2,7 +2,7 @@
 // link's values in the fragment (`#repo=…&pr=…&head=…`; a fragment never reaches a server). It checks them with the
 // extension's own rules (src/core/prLink.ts, bundled in) and opens the one vscode:// link it builds itself: it never
 // goes to a URL it was given. A bad fragment gets a plain message and no navigation. If the page still has the focus
-// a moment later (nothing took it: no VS Code, no Code Notes, or VS Code's permission prompt behind the browser), or
+// a moment later (nothing took it: no VS Code, no Code Journeys, or VS Code's permission prompt behind the browser), or
 // gets it back, it says what to do.
 import { parsePrFragment, prLinkUri, prName, type PrLinkError } from '../../src/core/prLink'
 
@@ -12,7 +12,7 @@ const HELP_AFTER_MS = 2000
 const el = (id: string) => document.getElementById(id) as HTMLElement
 
 function broken(e: PrLinkError): void {
-  document.title = 'Broken link · Code Notes'
+  document.title = 'Broken link · Code Journeys'
   el('title').textContent = 'This link can\'t be opened'
   el('why').textContent = `Its "${e.param}" value is ${e.reason}. Use the link in the pull request again.`
   el('why').hidden = false

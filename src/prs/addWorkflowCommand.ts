@@ -1,4 +1,4 @@
-// Code Notes: Add PR Tours to This Repo: writes .github/workflows/pr-tour.yml (pinned to this extension's version) and
+// Code Journeys: Add PR Tours to This Repo: writes .github/workflows/pr-tour.yml (pinned to this extension's version) and
 // the .gitattributes line that collapses shared tours, in a workspace folder, and opens the workflow; the person merges
 // both into the default branch. A repository without a GitHub remote is asked about first. A workflow already there is
 // opened, never overwritten; when it pins another version or is an older setup (on every push), one click brings its

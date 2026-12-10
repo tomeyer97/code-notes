@@ -1,4 +1,4 @@
-// What Code Notes: Add PR Tours to This Repo says (no vscode: unit-tested): after writing the workflow, and after
+// What Code Journeys: Add PR Tours to This Repo says (no vscode: unit-tested): after writing the workflow, and after
 // updating an existing one's pin, triggers and permissions.
 import * as path from 'path'
 import { PR_TOUR_WORKFLOW } from '../core/prTourRecipe'

@@ -8,7 +8,7 @@ import { clock } from '../core/format/podcast/model'
 import type { PodcastStatus } from '../tour/api'
 
 /** The groups under which a journey's row lists its step questions: Continue, All and its areas, and a row of no group
- *  (the Code Notes view's). A journey is listed once there (a walked one only in Continue); "In this file" repeats it. */
+ *  (the Notes view's). A journey is listed once there (a walked one only in Continue); "In this file" repeats it. */
 export const nestsQuestions = (group: string | undefined) => !group || group === 'all' || group === 'continue' || group.startsWith('area:')
 
 /** What a journey's row says, worked out once: its description, tooltip, screen-reader label, icon and menus are all

@@ -40,7 +40,7 @@ export const DEFAULT_HOST = 'github.com'
 export const LINK_AUTHORITY = 'tomeyer97.code-notes'
 
 /**
- * Code Notes' GitHub repository: the action, the badge and the open page are served from it. action/action.yml and
+ * Code Journeys' GitHub repository: the action, the badge and the open page are served from it. action/action.yml and
  * docs/open/index.html can't import it: test/prTourRecipe.test.ts checks they name the same.
  */
 export const REPO = 'tomeyer97/code-notes'

@@ -33,7 +33,7 @@ export const folderName = (): string => settingFolder(folderSetting('folder', DE
 
 export const notesDir = (folder: vscode.WorkspaceFolder): vscode.Uri => vscode.Uri.joinPath(folder.uri, folderName())
 
-/** Code Notes' own folder (notes, README): no notes on those. */
+/** Code Journeys' own folder (notes, README): no notes on those. */
 export const inNotesFolder = (uri: vscode.Uri) => uri.path.includes(`/${folderName()}/`)
 
 /** Where a note file of `folder` goes when it is deleted (restore brings it back). */
@@ -67,7 +67,7 @@ export async function writeGitignore(folder: vscode.WorkspaceFolder): Promise<vo
   await wfs.writeFile(vscode.Uri.joinPath(notesDir(folder), '.gitignore'), encoder.encode(on ? '*\n' : '.trash/\n'))
 }
 
-/** Before a note is written: the README, and the .gitignore of a folder Code Notes made (or already uses), never
+/** Before a note is written: the README, and the .gitignore of a folder Code Journeys made (or already uses), never
  *  someone else's folder. */
 export async function setUpFolder(folder: vscode.WorkspaceFolder, person: string): Promise<void> {
   const dir = notesDir(folder)

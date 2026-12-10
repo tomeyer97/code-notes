@@ -46,7 +46,7 @@ export const startTests = [
     assert.ok(readCheck().questions.every((q: any) => q.file === 'api/limits.js'), 'questions only about the committed change')
   }),
 
-  test('Start writes the questions at HEAD; only question 1 opens (its code and its thread, one editor group); the list is the Check view, not the Code Notes tree', async () => {
+  test('Start writes the questions at HEAD; only question 1 opens (its code and its thread, one editor group); the list is the Check view, not the Notes tree', async () => {
     const written = readCheck()
     assert.deepEqual(written.questions.map((q: any) => q.kind), ['failure', 'why', 'edge'])
     assert.equal(written.head, git('rev-parse', 'HEAD'))
@@ -56,7 +56,7 @@ export const startTests = [
     await until('q1\'s code on screen', () => vscode.window.visibleTextEditors.some((e) => e.document.uri.fsPath === limitsPath))
     await until('q1 open on its lines', () => noteById(left.q1Note.id)?.threadExpanded && inLines(3, 6))
     assert.equal(vscode.window.tabGroups.all.length, 1, 'one editor group')
-    assert.ok(!(api.snapshot().tree() as string[]).some((l) => /What does allow\(\)|per customer rather|API process restarts/.test(l)), 'no check rows in the Code Notes tree')
+    assert.ok(!(api.snapshot().tree() as string[]).some((l) => /What does allow\(\)|per customer rather|API process restarts/.test(l)), 'no check rows in the Notes tree')
     await until('q1 selected: its answer box', () => view()?.answer?.id === 'q1' && view().answer!.open)
   }),
 
@@ -90,10 +90,10 @@ export const startTests = [
     await pageShot('check-1-questions')
   }),
 
-  test('1280×800, no notes: the Code Notes view steps aside; the Check view shows all 3 questions and the answer box', async () => {
+  test('1280×800, no notes: the Notes view steps aside; the Check view shows all 3 questions and the answer box', async () => {
     // No zoom; nothing may need scrolling.
     const fit = await withWindowSize(1280, 800, async (page) => {
-      await until('the empty Code Notes view steps aside', async () => !(await page.locator('.pane-header h3.title', { hasText: /^Code Notes$/ }).count()))
+      await until('the empty Notes view steps aside', async () => !(await page.locator('.pane-header h3.title', { hasText: /^Notes$/ }).count()))
       const m = await until('the Check view laid out', async () => {
         await settle(300, 'the view lays itself out at the new size before it is measured')
         const frame = await checkFrame()

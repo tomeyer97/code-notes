@@ -3,7 +3,7 @@ name: code-journey
 description: >-
   Answers "how does X work?" / "how do we Y?" about a codebase as a CODE JOURNEY: a small layered map (system →
   module → function, never more than 7 boxes per level) plus a storyline of 6-14 steps through the real code, each
-  step a one-line fact anchored on the exact lines (the user's VS Code extension, Code Notes, shows the map, the
+  step a one-line fact anchored on the exact lines (the user's VS Code extension, Code Journeys, shows the map, the
   storyline and a tour). Use when the user asks for a journey, a tour, a walkthrough, "explain how … works end to
   end", or wants to understand an AI-written area of the code without reading it all. Steps get code links,
   value hints and short step animations. Every claim points at code; nothing is invented.
@@ -174,7 +174,7 @@ anchors).
 ## Podcasts
 
 A journey may have an audio episode next to it: `journeys/<slug>.podcast.json` plus its audio file (format:
-`docs/podcast-format.md` in the Code Notes extension, also on its GitHub page). The extension plays it and moves the
+`docs/podcast-format.md` in the Code Journeys extension, also on its GitHub page). The extension plays it and moves the
 walk with the voice. Segments link to steps **by id** (`check … story` prints them) and to beats **by position**
 (1-based), so a podcast must be checked again after `rmstep`, `scene` or `rmscene` on its journey. After writing or
 editing one, run `$J podcast <repo> <slug> [<audio seconds>]` (`check` runs it too): fix every PROBLEM (the extension

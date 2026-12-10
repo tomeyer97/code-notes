@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const BUILT = path.join(root, 'cli/pr-tour.mjs')
 
 const HEADER = `#!/usr/bin/env node
-// Code Notes PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). One file,
+// Code Journeys PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). One file,
 // Node >= 18, no dependencies; only GitHub API calls (it never checks out or runs the pull request's code).
 //
 // Generated from cli/pr-tour/*.ts by scripts/build/prTour.mjs (npm run build): edit those, not this file.`

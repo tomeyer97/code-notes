@@ -81,7 +81,7 @@ test('open-page: a company\'s own https copy of the page is linked instead; anyt
     assert.match(commentLine(api, 0), /\]\(https:\/\/tours\.example\.com\/open\/#repo=o%2Fshop&pr=5&head=[0-9a-f]{40}&/)
     assert.match(api.checkRuns[0].details_url, /^https:\/\/tours\.example\.com\/open\/#repo=/)
     await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: '' }))
-    assert.ok(commentLine(api, 0).includes(`](${PAGE}#repo=`), 'empty: Code Notes\' own page')
+    assert.ok(commentLine(api, 0).includes(`](${PAGE}#repo=`), 'empty: Code Journeys\' own page')
     for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)', 'https://user:pw@tours.example.com/', 'https://tours.example.com/open/#x', 'tours.example.com/open/']) {
       const r = await runComment(cli, prEnv(api.url, { PR_TOUR_OPEN_PAGE: bad }))
       assert.equal(r.code, cli.EXIT.failed, bad)
@@ -171,7 +171,7 @@ test('a tour file that can\'t be read, or is in a newer format, is named: it is 
   const cases = [
     ['{\n  "steps": [],\n}', `The tour in \`${file}\` (line 3) can't be read: fix or delete it`, 'Tour can\'t be read'],
     [JSON.stringify({ title: 'no steps' }), `The tour in \`${file}\` can't be read: fix or delete it`, 'Tour can\'t be read'],
-    [JSON.stringify({ ...tour(3, HEAD), version: 3 }), `The tour in \`${file}\` is format v3: it needs a newer Code Notes`, 'Tour needs a newer Code Notes'],
+    [JSON.stringify({ ...tour(3, HEAD), version: 3 }), `The tour in \`${file}\` is format v3: it needs a newer Code Journeys`, 'Tour needs a newer Code Journeys'],
   ]
   for (const [text, want, title] of cases) {
     await withApi({ trees: { [HEAD]: { [file]: text } }, prFiles: PR_FILES }, async (api) => {

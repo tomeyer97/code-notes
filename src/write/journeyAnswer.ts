@@ -130,6 +130,6 @@ export async function showJourneysHome(unanswered?: Unanswered): Promise<void> {
     const said = notify(notAnsweredLine(unanswered.question), WRITE_ONE).then((b) => { if (b) return unanswered.ask() })
     fireAndForget(said, 'requests: notify')
   } else if (!lj) {
-    fireAndForget(vscode.window.showInformationMessage('Code Notes: no journeys in this workspace yet.'), 'requests: window.showInformationMessage')
+    fireAndForget(vscode.window.showInformationMessage('Code Journeys: no journeys in this workspace yet.'), 'requests: window.showInformationMessage')
   }
 }

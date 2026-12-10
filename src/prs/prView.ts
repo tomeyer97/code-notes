@@ -1,4 +1,4 @@
-// The "Pull request" section of the Code Notes sidebar, in a pull request's window: the pull request (click: its tour
+// The "Pull request" section of the Code Journeys sidebar, in a pull request's window: the pull request (click: its tour
 // or page again, after the panel was closed or the window reloaded), its tours (the shown one, and the other: yours,
 // the author's), its changed files (each opens its diff), and Remove This Worktree once it is merged or closed.
 import * as path from 'path'

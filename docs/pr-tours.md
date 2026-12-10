@@ -30,7 +30,7 @@ PR page                         browser                      VS Code (any window
 
 **Setup, per repository:** one workflow file, `.github/workflows/pr-tour.yml`, and one `.gitattributes` line,
 `.code-notes/tours/** linguist-generated=true` (GitHub collapses shared tours in Files changed). The command
-**Code Notes: Add PR Tours to This Repo** writes both in the workspace folder (the workflow pinned to the extension's
+**Code Journeys: Add PR Tours to This Repo** writes both in the workspace folder (the workflow pinned to the extension's
 own version tag; the line appended to `.gitattributes` unless it is there) and opens the workflow. It says to merge
 them into the default branch: `pull_request_target` runs the workflow as the base branch has it, so the pull request
 that adds it gets no comment, and open pull requests get theirs when reopened or when their tour changes. In a
@@ -43,7 +43,7 @@ commit is kept (its new sha can't be known here): the message asks to update the
 installs the extension once.
 
 ```yaml
-# Code Notes PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# Code Journeys PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
 # (docs/pr-tours.md). It runs when a pull request opens, reopens or is ready for review, and on a push that changes a
 # shared tour: not on every push. pull_request_target, so that fork pull requests get it too: the action only calls
 # GitHub's API, it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
@@ -81,7 +81,7 @@ request reopens), the link opens the latest head anyway (the extension fetches i
 commits behind".
 
 **Roll out** (the README's box): one short job per pull request, plus one when the tour changes; a tour only when a
-reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Notes (an agent CLI to write a tour, VS Code's GitHub sign-in to
+reviewer asks, by their own agent (about 3 min, about $0.75); reviewers need Code Journeys (an agent CLI to write a tour, VS Code's GitHub sign-in to
 share one); many repositories: an organisation ruleset requiring this workflow; `pull_request_target` is safe because
 nothing of the pull request is checked out or run. A shared tour stays in the repository after merge, as the change's
 documentation.
@@ -110,7 +110,7 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    committed that file (the commits API), in a code span: never an @-mention; "Tour · N steps" when GitHub doesn't
    know one. Never "N commits behind": the comment is not updated on every push (When it runs), so a count would
    go stale; VS Code shows how far behind the tour is when it opens. A tour file that is there but can't be used
-   says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it needs a newer Code Notes". Else
+   says so: "The tour in `<file>` (line N) can't be read: fix or delete it", or "… is format vN: it needs a newer Code Journeys". Else
    "Opens this PR in VS Code · no tour yet": the click opens it, never writes a tour.
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
@@ -147,8 +147,8 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   value: "This link can't be opened" and which value, no navigation.
 - **What the reader sees**: "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once.
   If the page still has the focus 2 s later (nothing took it), or gets it back, it shows **Nothing happened?**:
-  install Code Notes (Marketplace, Open VSX), **Try again**, and "VS Code may be asking for permission: look at its
-  window" (VS Code's "Allow 'Code Notes' to open this URI?" can sit behind the browser). One line for people without
+  install Code Journeys (Marketplace, Open VSX), **Try again**, and "VS Code may be asking for permission: look at its
+  window" (VS Code's "Allow 'Code Journeys' to open this URI?" can sit behind the browser). One line for people without
   VS Code links to the README.
 - **The page itself**: static HTML, CSS and one script from the same origin; a CSP meta (`default-src 'none';
   script-src 'self'; style-src 'self'; img-src 'self'`), no inline script, nothing from elsewhere (no fonts, no
@@ -213,16 +213,16 @@ it on when another window should act on it:
 **Nothing is written into a pull request's worktree** by opening it (no notes README, no personal tour): a worktree
 opened twice is as clean as git made it.
 
-**The window**: a **Pull Request** section in the Code Notes sidebar (the pull request and its state; its tours, the
+**The window**: a **Pull Request** section in the Code Journeys sidebar (the pull request and its state; its tours, the
 shown one and the other; its changed files, each opening its diff; Remove This Worktree once it is merged or closed),
-and **Code Notes: Show Pull Request**, so the tour or the page comes back after the panel was closed. The author-side
+and **Code Journeys: Show Pull Request**, so the tour or the page comes back after the panel was closed. The author-side
 understanding check's status item is not shown in a review window.
 
 All of it runs under one progress notification ("Opening pull request #N of o/r…"); a failure is one error in words
-(no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Notes
+(no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
 log.
 
-**Cleanup**: **Code Notes: Remove Pull Request Worktrees** lists the open clones' pull request worktrees by number,
+**Cleanup**: **Code Journeys: Remove Pull Request Worktrees** lists the open clones' pull request worktrees by number,
 title, state (merged, closed, open: asked of GitHub with the VS Code sign-in when there is one) and age; merged and
 closed ones (or, state unknown, untouched for 14 days) come picked. Worktrees open in a window are kept (and said).
 Ones with edits or with the person's notes (git-ignored, so git calls them clean) are named in one question; Cancel
@@ -247,7 +247,7 @@ Once the new window has shown everything, the tours of the pull request it was o
 3. **None** (d): the pull request's page (below).
 
 A file that is there but can't be walked is passed over and said on the page, not only in the log: a newer format
-("This PR's tour needs a newer Code Notes · Update", Write then only a link), a file that can't be read ("The tour in
+("This PR's tour needs a newer Code Journeys · Update", Write then only a link), a file that can't be read ("The tour in
 .code-notes/tours/x.json (line 12) can't be read · Open the file").
 
 **The tour's line** under its header says whose it is, for which commit and how it stands, in plain words:
@@ -268,7 +268,7 @@ current; else it records the new head. In a review window, a See-also step that 
 shows "‹ PR #n tour" in place of "‹ Journeys", back to the tour.
 
 **The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API; the number
-alone when it can't be read), the changed files by top folder (Code Notes' own files left out; 6 names at most, then
+alone when it can't be read), the changed files by top folder (Code Journeys' own files left out; 6 names at most, then
 "… N more" listing them all), **each opening its diff** against the merge base. Then, only when a tour is worth it:
 
 - a **small change** (`src/core/prSize.ts`: docs only, or under 20 changed code lines, from `git diff --numstat`):
@@ -309,7 +309,7 @@ push to someone else's branch). The shared tour stays in the repository after th
 documentation (marked generated). The comment (part 1) will then say "Tour by `<author>`" (whoever committed the tour file).
 
 **One tour per pull request.** When the understanding check is about to write its tour and the branch has a shared
-tour of the same code (its `head`, or a later commit that changed only Code Notes' own files, such as the one that
+tour of the same code (its `head`, or a later commit that changed only Code Journeys' own files, such as the one that
 added it), the check takes that tour instead of writing another (`src/check/sharedTour.ts`): checked as `tour-finish`
 checks a tour (the step count for the change's size, each question after the first step in its file, the file still
 valid); one that doesn't fit is logged and the tour is written as before.

@@ -104,7 +104,7 @@ export class PrPage {
     if (picked) await openDiff(this.ctx.worktree, d.from, picked, this.prNumber)
   }
 
-  /** Update (a tour needs a newer Code Notes): the extension's page. */
+  /** Update (a tour needs a newer Code Journeys): the extension's page. */
   private async openExtensionPage(): Promise<void> {
     await vscode.commands.executeCommand('extension.open', this.ctx.ports.extensionId)
   }

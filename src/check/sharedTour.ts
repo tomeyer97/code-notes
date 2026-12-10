@@ -48,7 +48,7 @@ export function adoptTour(check: Check, tour: Record<string, unknown>, now: Date
   return errs.length ? { ok: false, why: `the check file would not be valid: ${errs[0]}` } : { ok: true, check: out }
 }
 
-/** The same code: `from` is `to`, or only Code Notes' own files changed between them (the commit that added the tour
+/** The same code: `from` is `to`, or only Code Journeys' own files changed between them (the commit that added the tour
  *  to the pull request, the check file itself). */
 export async function sameCode(repo: string, from: string, to: string): Promise<boolean> {
   if (from === to) return true

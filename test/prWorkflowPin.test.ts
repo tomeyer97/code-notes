@@ -23,7 +23,7 @@ test('Update: an older workflow gets this version\'s triggers, permissions and p
   assert.ok(out.includes(recipe.slice(recipe.indexOf('on:\n'), recipe.indexOf('jobs:\n'))), 'the recipe\'s on: and permissions:')
   assert.doesNotMatch(out, /synchronize/, 'no longer on every push')
   assert.match(out, /uses: tomeyer97\/code-notes\/action@v1\.2\.3\n {8}with:\n {10}journeys-folder: docs\/journeys\n/)
-  assert.ok(out.startsWith('# Code Notes PR tours (an older setup)\nname: PR tour\n'))
+  assert.ok(out.startsWith('# Code Journeys PR tours (an older setup)\nname: PR tour\n'))
   assert.ok(workflowIsCurrent(out, '1.2.3'))
   assert.equal(updatePin(out, '1.2.3'), out, 'nothing more the second time')
   assert.equal(updatePin(prTourWorkflow('0.1.0'), '1.2.3'), recipe)

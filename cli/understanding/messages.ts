@@ -56,13 +56,13 @@ export const ANNOTATION_TITLE = 'Understanding check'
 
 /** No check file yet: the log's lines (the first without its glyph). `quiet`: no skip instructions (advisory, or label set). */
 export function missingLog(rel: string, { size, skipLabel, rerun, quiet, withoutVs }: { size: string; skipLabel: string; rerun: string; quiet: boolean; withoutVs: string }): [string, ...string[]] {
-  return [`No understanding check yet: a few questions about your change (${size}). Run "Code Notes: Check my understanding" in VS Code, then commit ${rel} and push.`,
+  return [`No understanding check yet: a few questions about your change (${size}). Run "Code Journeys: Check my understanding" in VS Code, then commit ${rel} and push.`,
     `  ${withoutVs}`,
     ...(quiet ? [] : [`  Or add the label "${skipLabel}" and get a reviewer's approval${rerun}.`])]
 }
 /** The merge request comment while there is no check yet: what it is and what to do, in two lines. */
 export function missingBody(rel: string, cfg: Config = DEFAULTS, rerun = ', then re-run the job', { quiet = false, size = 'about 5 min' }: { quiet?: boolean; size?: string } = {}): string {
-  return [MARKER, `**Understanding check: not done yet.** A few questions about your change (${size}): run **Code Notes: Check my understanding** in VS Code, then commit \`${rel}\` and push.`,
+  return [MARKER, `**Understanding check: not done yet.** A few questions about your change (${size}): run **Code Journeys: Check my understanding** in VS Code, then commit \`${rel}\` and push.`,
     ...(quiet ? [] : [`<sub>Or add the label \`${cfg.skipLabel}\` and get a reviewer's approval${rerun}.</sub>`])].join('\n')
 }
 

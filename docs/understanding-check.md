@@ -11,10 +11,10 @@ will find a way around it, so every design choice below favours little friction.
 
 ## Using it
 
-**Code Notes: Check my understanding** (or **Understanding: start** in the status bar) has Claude Code read your
+**Code Journeys: Check my understanding** (or **Understanding: start** in the status bar) has Claude Code read your
 branch's change and ask a few questions about it (1 for a small change, documentation or a removal, up to 5 for a big one): how a part behaves, why
 it is built this way, how it fails. The first question opens as a thread on its lines; the list is the **Check** view
-in the Code Notes sidebar. Answer in 1-3 sentences and press Ctrl+Enter: Claude checks the answer against the code and
+in the Code Journeys sidebar. Answer in 1-3 sentences and press Ctrl+Enter: Claude checks the answer against the code and
 replies in the thread, naming the code it means as links you can click. A miss gets a hint and a second try; a second
 miss gets the explanation, which you may say back in one sentence (a right one counts as passed). **Next question ›** goes to
 the next open question. You can also answer in the Check view: the selected question has a box there (Ctrl+Enter
@@ -88,7 +88,7 @@ The command line, [cli/understanding.mjs](../cli/understanding.mjs) (Node 18+, n
 1. Dev works on a branch, pushes, opens a merge request. The CI job `understanding` fails with one friendly
    line: what to run and that it takes about 5 minutes.
    (They can also do it before pushing.)
-2. In VS Code: **Code Notes: Check my understanding** (the status bar says `Understanding: start`). The
+2. In VS Code: **Code Journeys: Check my understanding** (the status bar says `Understanding: start`). The
    extension asks the coding agent (same Claude Code runner as "Ask Claude", read-only tools) to write the
    questions with the bundled skill `skills/understanding-check` (SKILL.md + a script that validates and writes the
    file). Questions cover committed code only: the check starts anyway, and one line in the Check view names every uncommitted
@@ -113,8 +113,8 @@ The command line, [cli/understanding.mjs](../cli/understanding.mjs) (Node 18+, n
    and leave the keyboard in the box; after a grade that asks for more (a retry, "say it back") the keyboard is in the
    box again, so what is typed next lands there. The box has two lines and grows with the answer. After a pass the box closes and
    **Next question ›** appears. An unsent answer is kept per question in the workspace's state (never in the file).
-   The list is the **Check** view in the Code Notes sidebar (the only list of them: the
-   Code Notes tree doesn't repeat them, and steps aside while a check is open and there are no other notes): where the check stands,
+   The list is the **Check** view in the Code Journeys sidebar (the only list of them: the
+   Notes tree doesn't repeat them, and steps aside while a check is open and there are no other notes): where the check stands,
    one row per question, one button (Start, Add questions, Commit & push). Ctrl+' D / A walk the open questions (the tour's steps while it is walked);
    journey lenses step aside in the function of an open question (the rest of the file keeps them); another branch's check threads (and notes made from them) are hidden. Threads
    follow the file on disk: a changed question gets a new thread, a removed one loses it, and an answer is stored
@@ -192,7 +192,7 @@ is placed after the step that shows its answer (`step` on the question), so the 
   "See also: Order and payment, step 3" (a link that walks it). Ranked like "In this file" (journeyList.ts `seeAlso`):
   a step on the question's lines, then the journey with most steps in the file. No model call.
 - **Reviewers.** The merge request comment starts with one line: "A guided tour of this change: open it in VS Code with
-  Code Notes (Check view)". Nothing else changes in CI.
+  Code Journeys (Check view)". Nothing else changes in CI.
 - **Why in the check file** (`journey`, not a file of its own): one file is the whole check, so the steps the questions
   point at can never disagree with the questions; Commit & push, the branch cache, `.gitattributes` and CI handle one
   file as before; older files simply have none. A tour is never required: `validate` and `ci` check its shape and the

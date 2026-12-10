@@ -35,9 +35,9 @@ export const STATE = {
   seenTimes: ws<Record<string, string> | undefined>('codeNotes.seen', undefined),
   /** Names this person wrote under before (the author setting changed): still theirs. */
   pastNames: ws<string[]>('codeNotes.pastNames', []),
-  /** Sessions hidden in the Code Notes view. */
+  /** Sessions hidden in the Notes view. */
   hiddenSessions: ws<string[]>('codeNotes.hiddenSessions', []),
-  /** The Code Notes view's grouping: 'file' or 'session' (unset: by file). */
+  /** The Notes view's grouping: 'file' or 'session' (unset: by file). */
   groupBy: ws<string | undefined>('codeNotes.groupBy', undefined),
   /** Note id -> why asking Claude about it failed: survives a reload, until retried or dismissed. */
   askErrors: ws<Record<string, string>>('codeNotes.askErrors', {}),

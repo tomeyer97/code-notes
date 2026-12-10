@@ -71,7 +71,7 @@ export interface NotesFeature {
 export async function activateNotes(context: vscode.ExtensionContext, ports: NotesFeaturePorts, events: WorkspaceEvents, steppers: Steppers): Promise<NotesFeature> {
   await initIdentity(vscode.workspace.workspaceFolders?.[0])
   const store = new Store(log(), me)
-  const controller = vscode.comments.createCommentController(CONTROLLER_ID, 'Code Notes')
+  const controller = vscode.comments.createCommentController(CONTROLLER_ID, 'Code Journeys')
   useNotes({ store, controller, ports, hidden: [] })
   const model = startNotesModel({
     byId, notes: visibleNotes, unread,

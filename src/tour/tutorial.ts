@@ -42,7 +42,7 @@ export class Tutorial implements vscode.Disposable {
 
   dispose(): void { this.changed.dispose() }
 
-  /** Code Notes: Journey Tutorial: the map (the tour's, the last one, or picked) with the tutorial from card 1. With
+  /** Code Journeys: Journey Tutorial: the map (the tour's, the last one, or picked) with the tutorial from card 1. With
    *  no room for the panel beside 80 columns of code: the step card alone, as any walk (the status bar says so). */
   async start(): Promise<void> {
     const { walk, journeys, mapPanel } = this.p

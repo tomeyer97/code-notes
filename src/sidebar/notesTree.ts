@@ -1,4 +1,4 @@
-// The Code Notes view: notes by file or session. Its structure: noteGroups.ts (made once per drawing); its rows:
+// The Notes view: notes by file or session. Its structure: noteGroups.ts (made once per drawing); its rows:
 // notesRows.ts; which notes: the notes model.
 
 import * as vscode from 'vscode'
@@ -86,10 +86,10 @@ function brokenNode(uri: string, why: string): BrokenNode {
   return { kind: 'broken', uri, why, ...(title ? { title } : {}), ...(known ? { known } : {}) }
 }
 
-/** What a note row shows that depends on the rows around it, as the Code Notes view has them now. */
+/** What a note row shows that depends on the rows around it, as the Notes view has them now. */
 export const notesRowFacts = (): RowFacts => tree.layout()
 
-/** The Code Notes view. */
+/** The Notes view. */
 export function createNotesView(context: vscode.ExtensionContext): void {
   tree = new NotesTree()
   treeView = vscode.window.createTreeView('codeNotes.notes', {
@@ -98,7 +98,7 @@ export function createNotesView(context: vscode.ExtensionContext): void {
   context.subscriptions.push(...tree.sync.watch(treeView))
 }
 
-/** Rows selected in the Code Notes view: two or more are the notes bulk actions work on. */
+/** Rows selected in the Notes view: two or more are the notes bulk actions work on. */
 export function rowsSelected(e: vscode.TreeViewSelectionChangeEvent<NoteNode>): void {
   const sel = selection()
   sel.select(e.selection.flatMap((x) => (x.kind === 'note' ? [x.note.data.id] : [])))

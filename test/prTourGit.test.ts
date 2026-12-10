@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { branchIsHere, commitsBehind, countedCommits, diffHunks, headOf, prDiff, remoteOf } from '../src/prs/tourGit'
 import { prRepos } from './helpers/prRepo'
 
-test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t; a commit of only Code Notes\' own files (the shared tour) doesn\'t count; a rewritten head is said', async () => {
+test('behind: the commits the worktree\'s head has that the tour\'s head hasn\'t; a commit of only Code Journeys\' own files (the shared tour) doesn\'t count; a rewritten head is said', async () => {
   const r = prRepos()
   try {
     const first = r.pushPr(3, { 'feature.js': 'one\n' })
@@ -75,7 +75,7 @@ test('the head branch is here when the remote has it at the pull request\'s head
   } finally { r.cleanup() }
 })
 
-test('the change leaves out Code Notes\' own files (a shared tour is not a changed file to tour)', async () => {
+test('the change leaves out Code Journeys\' own files (a shared tour is not a changed file to tour)', async () => {
   const r = prRepos()
   try {
     const head = r.pushPr(5, { 'src/a.js': 'a\n', '.code-notes/tours/feat.json': '{}\n' })

@@ -14,7 +14,7 @@ import { VERSION } from './version'
 /** 0: the comment is up to date; 2: it couldn't be (the reason is the one line printed). */
 export const EXIT = { ok: 0, failed: 2 } as const
 
-const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Notes,
+const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Journeys,
 docs/pr-tours.md)
 
   comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target

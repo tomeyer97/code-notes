@@ -20,8 +20,8 @@ let win: Window = {
 
 export function useWindow(w: Window): void { win = w }
 
-/** What every message the extension shows starts with (the Output channel is Code Notes' own: no prefix there). */
-export const PREFIX = 'Code Notes: '
+/** What every message the extension shows starts with (the Output channel is Code Journeys' own: no prefix there). */
+export const PREFIX = 'Code Journeys: '
 
 /** Shows `text` as an error (with PREFIX) and logs it; resolves to the button clicked. */
 export function showError(text: string, ...items: string[]): Thenable<string | undefined> {

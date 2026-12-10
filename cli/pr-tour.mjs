@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Code Notes PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). One file,
+// Code Journeys PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). One file,
 // Node >= 18, no dependencies; only GitHub API calls (it never checks out or runs the pull request's code).
 //
 // Generated from cli/pr-tour/*.ts by scripts/build/prTour.mjs (npm run build): edit those, not this file.
@@ -242,7 +242,7 @@ function checkRunText(p) {
 }
 function titleOf(p) {
   const t = p.tour;
-  if (isProblem(t)) return t.problem === "newer" ? "Tour needs a newer Code Notes" : "Tour can't be read";
+  if (isProblem(t)) return t.problem === "newer" ? "Tour needs a newer Code Journeys" : "Tour can't be read";
   if (t) return `Tour ready · ${count(t.steps, "step")}`;
   return p.small ? "Small change" : "No tour yet";
 }
@@ -254,7 +254,7 @@ function statusLine(tour) {
   return parts.join(" · ");
 }
 function problemLine(t) {
-  if (t.problem === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Notes`;
+  if (t.problem === "newer") return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Journeys`;
   return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ""} can't be read: fix or delete it`;
 }
 function byWhom(login) {
@@ -761,7 +761,7 @@ var VERSION = true ? "0.27.0" : "0.0.0";
 
 // cli/pr-tour/main.ts
 var EXIT = { ok: 0, failed: 2 };
-var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Notes,
+var HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Journeys,
 docs/pr-tours.md)
 
   comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target

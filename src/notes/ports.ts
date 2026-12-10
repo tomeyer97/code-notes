@@ -52,7 +52,7 @@ let made: Made | undefined
 export function useNotes(m: Made): void { made = m }
 
 function the(): Made {
-  if (!made) throw new Error('Code Notes: the notes are read before they are started')
+  if (!made) throw new Error('Code Journeys: the notes are read before they are started')
   return made
 }
 

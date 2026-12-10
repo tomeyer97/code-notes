@@ -1,4 +1,4 @@
-// Code Notes: Add PR Tours to This Repo's files: the README's recipe pinned to the extension's version, written once (a
+// Code Journeys: Add PR Tours to This Repo's files: the README's recipe pinned to the extension's version, written once (a
 // file already there is never overwritten); the .gitattributes line that marks shared tours generated, added once; a
 // GitHub remote or not. The pin of a workflow already there: test/prWorkflowPin.test.ts; what the command says:
 // test/prWorkflowTexts.test.ts.

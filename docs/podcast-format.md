@@ -1,7 +1,7 @@
 # Journey podcasts
 
 A journey can have a podcast: one audio file that talks through the journey, whose parts are linked to the journey's
-steps and animation beats. Code Notes plays it in the journey panel and moves the walk with the voice: each step's code
+steps and animation beats. Code Journeys plays it in the journey panel and moves the walk with the voice: each step's code
 opens as the voice reaches it, and its animation goes to the beat being talked about. The extension only plays
 podcasts; how you make one (a text-to-speech service, a recording) is up to you.
 
@@ -11,7 +11,7 @@ described under "Validation" below.
 
 ## Where it goes
 
-Next to its journey, with the same name (a podcast file named otherwise is not played; the "Code Notes" output says
+Next to its journey, with the same name (a podcast file named otherwise is not played; the "Code Journeys" output says
 why, and which journey its `journey.id` names):
 
 ```
@@ -102,7 +102,7 @@ position.
 - **The podcast file saved again** while it plays keeps its place: the same time, or, when the segment playing then has
   new times, the same moment of that segment (by `id`); it keeps playing if it was.
 - **The time shown is the audio's own**: after a seek, the walk, the player and the status bar show where the audio
-  actually is. If it could not get there, the player says so and the Code Notes output channel logs it, as it logs
+  actually is. If it could not get there, the player says so and the Code Journeys output channel logs it, as it logs
   audio errors.
 - **A link the journey can't show degrades**: a beat the step doesn't have (the journey was edited) shows the step
   without its animation; a step id that isn't in the journey keeps the view of the segment before it. Each is a
@@ -112,9 +112,9 @@ position.
 ## Listening
 
 - **▶ Listen** on the journey's row (not while it plays; paused, it goes on where it was), the ▶ on its row in
-  **Open Journey…** (a ♪ after the title; the one listened to says "listening"), the command **Code Notes: Listen to
+  **Open Journey…** (a ♪ after the title; the one listened to says "listening"), the command **Code Journeys: Listen to
   Journey**, or the player's ▶ in the panel. The row says the length ("♪ 12:47") and nothing more.
-- **Where the audio lives**: in the **Listen** view (in the Code Notes side bar, under Journeys; there only while a
+- **Where the audio lives**: in the **Listen** view (in the Code Journeys side bar, under Journeys; there only while a
   journey is listened to, playing or paused). It goes on when the journey panel is closed, behind another tab, or VS Code isn't focused. While the
   journey panel shows the episode, its player is the player and the Listen view is one line (the journey, ⏸ / ▶, the
   time); the whole player shows there when the panel is closed. Closing the Listen view itself stops it (where it was
@@ -142,7 +142,7 @@ position.
   15 s, **Ctrl+' Shift+←** / **→** the previous and next step (commands **Listen: Pause/Play**, **Listen: Back 15 s**,
   **Listen: Forward 15 s**, **Listen: Previous Step**, **Listen: Next Step**, in the palette only while a journey is
   listened to). While the journey panel is not on screen, the status bar says **Listening · 6:58** or **Paused ·
-  6:58** (it is the only Code Notes item then; gone after the end); a click opens the journey's map. Headphone and
+  6:58** (it is the only Code Journeys item then; gone after the end); a click opens the journey's map. Headphone and
   media keys work too (the system's "now playing" names the journey and the step).
 - The speed and muting are remembered (every journey).
 
@@ -286,7 +286,7 @@ header, or `ffprobe` when it is installed).
   Problems view lists ("⚠ 3 problems"), with **Show why**. With no problem but steps whose code changed since it was
   recorded, that line is "Code changed since recording: steps 2, 5, 9".
 - **Every problem** is in the Problems view, on the `.podcast.json` at the field or segment it is about, and in the
-  "Code Notes" output (at warning level, once per change).
+  "Code Journeys" output (at warning level, once per change).
 - **A file that breaks while it plays** (half-written by an agent or an editor) doesn't stop the audio: the last good
   version plays on, the panel says "The podcast file has errors: playing the last good version", and the file is
   read again as soon as it is valid. Paused or not playing, the file is shown as it is.

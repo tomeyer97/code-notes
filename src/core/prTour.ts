@@ -45,7 +45,7 @@ export function readPrTour(v: unknown): PrTourRead {
   return typeof pr === 'string' ? { ok: false, kind: 'broken', why: pr } : { ok: true, tour: v as Record<string, unknown>, pr }
 }
 
-/** Why a tour can't be walked, and of which kind: `newer` (a later format: a newer Code Notes reads it), `broken`. */
+/** Why a tour can't be walked, and of which kind: `newer` (a later format: a newer Code Journeys reads it), `broken`. */
 export interface TourProblem { kind: 'newer' | 'broken'; why: string }
 
 /** Why `v` is no tour to walk (a journey the reader refuses, steps it leaves out, no steps), else undefined. */

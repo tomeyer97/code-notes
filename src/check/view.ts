@@ -1,4 +1,4 @@
-// The Check view in the Code Notes sidebar (media/check.js, media/checkAnswer.js): where the check stands, the
+// The Check view in the Code Journeys sidebar (media/check.js, media/checkAnswer.js): where the check stands, the
 // questions as rows, one button. This side only carries messages (src/protocol/check.ts): the page's reports about
 // itself are handled here, its requests go to the controller (controller.ts), which decides what they do.
 import * as vscode from 'vscode'

@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- Code Notes is now Code Journeys (same extension id, settings and links).
+
 ### Added
 
 - **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
-  (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Notes:
+  (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Journeys:
   Remove Pull Request Worktrees** cleans them up.
 - **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment and a "PR tour"
   check run (merge box, Checks tab) on every pull request: a **Tour this PR in VS Code** badge that opens it from that
@@ -14,10 +18,10 @@
   can't be read), and links to the repository's journeys that walk the most changed lines. A small
   change (docs only, or under 20 code lines) gets one line, **Open in VS Code**. Only GitHub API calls with the
   workflow's token: no server, no model, safe under `pull_request_target`. It runs when a pull request opens, reopens
-  or is ready for review, and on a push that changes a shared tour: not on every push. **Code Notes: Add PR Tours to
+  or is ready for review, and on a push that changes a shared tour: not on every push. **Code Journeys: Add PR Tours to
   This Repo** writes the workflow and a `.gitattributes` line that collapses shared tours in Files changed, asks first in a
   repository without a GitHub remote, and offers to bring an existing workflow to this version (pin, triggers, permissions). The badge opens a small page
-  (GitHub Pages, `docs/open/`) that opens VS Code and says what to do when nothing happens (install Code Notes, try
+  (GitHub Pages, `docs/open/`) that opens VS Code and says what to do when nothing happens (install Code Journeys, try
   again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The action's
   `open-page` input points it at your own copy.
 - **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
@@ -35,7 +39,7 @@
   changes, nor merged or closed pull requests). A tour marks the changed lines and tags each step changed or context;
   its line says whose it is, for which commit and how far behind (or rewritten by a force-push), with Refresh for any
   tour (it lists new changes no step covers), Write my own, and the other tour. Personal tours live outside the
-  worktree, and nothing is written into it on open. A **Pull Request** sidebar section and **Code Notes: Show Pull
+  worktree, and nothing is written into it on open. A **Pull Request** sidebar section and **Code Journeys: Show Pull
   Request** bring it back. Adding a tour to the pull request asks first, marks shared tours generated in
   `.gitattributes`, and commits in your own clone when it has the branch. Cleanup shows titles, states and ages, and
   Cancel removes nothing. A link to another host than github.com is asked about once.
