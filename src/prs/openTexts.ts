@@ -2,6 +2,7 @@
 // the one line after it opened (offline, edits that conflicted and are kept).
 import { baseName, shortList } from '../core/changedFiles'
 import { shortSha } from '../core/prLink'
+import { plural } from '../core/text'
 import type { DirtyInfo, PrWorktree } from './worktree'
 
 /** "a.js, b.js and 2 more" (file names, not paths: the question is short). */
@@ -13,9 +14,9 @@ export function dirtyQuestion(name: string, info: DirtyInfo): { message: string;
   const shas = `${shortSha(info.from)} → ${shortSha(info.to)}`
   const moved = info.rewritten
     ? `The pull request was force-pushed (${shas}).`
-    : `The pull request has ${info.newCommits ? `${info.newCommits} ` : ''}new commit${info.newCommits === 1 ? '' : 's'} (${shas}).`
+    : `The pull request has ${info.newCommits ? plural(info.newCommits, 'new commit') : 'new commits'} (${shas}).`
   return {
-    message: `${name} has ${n} edited file${n === 1 ? '' : 's'}: ${fileList(info.files)}.`,
+    message: `${name} has ${plural(n, 'edited file')}: ${fileList(info.files)}.`,
     detail: `${moved} Update moves the worktree to the new head and puts your edits back.`,
   }
 }

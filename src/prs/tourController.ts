@@ -9,6 +9,7 @@ import * as vscode from 'vscode'
 import { definedOnly } from '../core/objects'
 import { mapRange } from '../core/prDiffMap'
 import { shortSha } from '../core/prLink'
+import { plural } from '../core/text'
 import { withPr } from '../core/prTour'
 import type { PrTourPanel } from '../journeys/panel/features/pullRequest'
 import { fileOf, type LoadedJourney } from '../journeys/steps'
@@ -101,7 +102,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     this.bar = this.barFor(now, st, lj)
     this.gaps = undefined
     await this.reanchor(lj, now, st.head)
-    this.ctx.say(`the ${now.source} tour opens (${lj.j.steps.length} step${lj.j.steps.length === 1 ? '' : 's'})`)
+    this.ctx.say(`the ${now.source} tour opens (${plural(lj.j.steps.length, 'step')})`)
     this.changes.fire()
     fireAndForget(this.ports.store.keep({ worktree: this.ctx.intent.worktree, tour: now.source === 'personal' ? 'personal' : 'author' }), 'pull request: the tour shown')
     await this.ports.tour.walkJourney(lj)

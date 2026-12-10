@@ -12,6 +12,7 @@ import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../cli/understanding/checkFile'
 import type { Check } from '../../cli/understanding/types'
 import { SHARED_TOURS_DIR, sharedTourPath, withPr, type PrRef } from '../core/prTour'
+import { plural } from '../core/text'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { adoptTour } from '../check/sharedTour'
 
@@ -105,7 +106,7 @@ export interface SharePlan { added: number; collapsed: boolean; branch: string }
 
 /** "Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again." */
 export const planText = (p: SharePlan) =>
-  `Adds 1 commit (+${p.added} line${p.added === 1 ? '' : 's'}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
+  `Adds 1 commit (+${plural(p.added, 'line')}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
 
 /** A commit or push that failed. */
 export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }

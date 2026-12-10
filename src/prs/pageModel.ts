@@ -8,6 +8,7 @@ import { definedOnly } from '../core/objects'
 import { DEFAULT_HOST } from '../core/prLink'
 import { changeSize, type ChangedFile } from '../core/prSize'
 import { writeEstimate } from '../core/prTour'
+import { plural } from '../core/text'
 import type { PrOffer, PrOfferNote } from '../protocol/map'
 import type { PassedOver } from './tourLookup'
 
@@ -54,7 +55,7 @@ export const NO_CLI = 'Claude Code isn\'t installed here: copy the prompt into y
 export function smallLine(files: readonly ChangedFile[]): string {
   const s = changeSize([...files])
   if (s.docsOnly) return 'Only docs changed: the diff is quicker than a tour.'
-  return `A small change (${s.codeLines} code line${s.codeLines === 1 ? '' : 's'}): the diff is quicker than a tour.`
+  return `A small change (${plural(s.codeLines, 'code line')}): the diff is quicker than a tour.`
 }
 
 /** The notes about tours the pull request has that can't be opened here. */

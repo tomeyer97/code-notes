@@ -4,6 +4,7 @@
 // question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
 import { baseName, shortList } from '../core/changedFiles'
+import { plural } from '../core/text'
 import { gitTry, statusPaths } from '../platform/git'
 import { prOfWorktreeName } from '../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
@@ -79,8 +80,8 @@ export async function removePrWorktrees(clone: string, picked: readonly ListedWo
 export function lostWork(w: ListedWorktree): string[] {
   const n = w.edited.length
   return [
-    n ? `${n} edited file${n === 1 ? '' : 's'} (${shortList(w.edited.map(baseName))})` : w.dirty ? 'uncommitted changes' : '',
-    w.notes ? `${w.notes} note${w.notes === 1 ? '' : 's'} of yours` : '',
+    n ? `${plural(n, 'edited file')} (${shortList(w.edited.map(baseName))})` : w.dirty ? 'uncommitted changes' : '',
+    w.notes ? `${plural(w.notes, 'note')} of yours` : '',
   ].filter(Boolean)
 }
 
@@ -91,7 +92,7 @@ export const atRiskLine = (ws: readonly ListedWorktree[]): string =>
 /** "Removed 2 pull request worktrees. Kept #7 (open in a window)." */
 export function removalSummary(removed: readonly number[], open: readonly number[]): string {
   const parts = []
-  if (removed.length) parts.push(`Removed ${removed.length} pull request worktree${removed.length === 1 ? '' : 's'}.`)
+  if (removed.length) parts.push(`Removed ${plural(removed.length, 'pull request worktree')}.`)
   if (open.length) parts.push(`Kept ${open.map((n) => `#${n}`).join(', ')} (open in a window).`)
   return parts.join(' ')
 }

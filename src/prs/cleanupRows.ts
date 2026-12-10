@@ -1,6 +1,7 @@
 // The rows of "Remove Pull Request Worktrees", worked out (no vscode: unit-tested): each worktree by its pull request's
 // title, state and age; what removing it would lose; open in a window (kept). Done pull requests (merged, closed; or,
 // when GitHub can't be asked, untouched for STALE_DAYS) come picked.
+import { plural } from '../core/text'
 import { lostWork, type ListedWorktree } from './prWorktrees'
 import { isDone, type PrRecord } from './prRecords'
 
@@ -13,7 +14,7 @@ export interface CleanupRow { label: string; description: string; detail?: strin
 /** "today", "1 day", "5 days". */
 export const ageText = (ms: number) => {
   const d = Math.floor(ms / DAY)
-  return d < 1 ? 'today' : `${d} day${d === 1 ? '' : 's'}`
+  return d < 1 ? 'today' : plural(d, 'day')
 }
 
 /** A worktree's row: "#2 · Fix README typos" (the title, else the branch), "open · today · shop" (the repository only
