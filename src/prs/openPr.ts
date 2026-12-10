@@ -147,8 +147,8 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   try {
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => openPr(l, deps))
   } catch (e) {
-    const kind = e instanceof PrFailure ? e.kind : 'git'
+    const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
-    await showError(failureMessage(kind, l))
+    await showError(failureMessage(f?.kind ?? 'git', l, f?.folder))
   }
 }

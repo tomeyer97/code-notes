@@ -32,6 +32,7 @@ test('each failure is one message: what failed and what to do, no git output', (
   assert.match(failureMessage('prNotFound', L), /no such pull request/)
   assert.match(failureMessage('gitMissing', L), /git is not installed/)
   assert.match(failureMessage('notGitHub', L), /not octo\/hello on github\.com/)
+  assert.match(failureMessage('worktreeFolderTaken', L, '/src/hello.worktrees/hello-pr-42'), /its worktree folder \(\/src\/hello\.worktrees\/hello-pr-42\) holds something else/, 'the real folder')
 })
 
 test('a broken link names the parameter', () => {

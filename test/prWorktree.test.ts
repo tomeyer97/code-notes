@@ -175,7 +175,7 @@ test('no such pull request, a folder that is not its worktree: failures with the
     const sha = r.pushPr(2, { 'b.js': 'x\n' })
     fs.mkdirSync(at(r, 2), { recursive: true })
     fs.writeFileSync(path.join(at(r, 2), 'keep.txt'), 'not ours\n')
-    await assert.rejects(prepareWorktree(r.clone, 'origin', link(sha, 2), deps()), (e) => e instanceof PrFailure && e.kind === 'worktreeFolderTaken')
+    await assert.rejects(prepareWorktree(r.clone, 'origin', link(sha, 2), deps()), (e) => e instanceof PrFailure && e.kind === 'worktreeFolderTaken' && e.folder === at(r, 2))
     assert.ok(fs.existsSync(path.join(at(r, 2), 'keep.txt')), 'left alone')
   } finally { r.cleanup() }
 })

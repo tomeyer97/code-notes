@@ -132,7 +132,7 @@ async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, f
 /** A new worktree for `l` at `head` in `folder`. */
 async function create(clone: string, l: PrLink, folder: string, head: string, fork: boolean): Promise<PrWorktree> {
   const wt = worktreePath(folder, l)
-  if (fs.existsSync(wt)) throw new PrFailure('worktreeFolderTaken', `${wt} exists and is not a worktree of ${clone}`)
+  if (fs.existsSync(wt)) throw new PrFailure('worktreeFolderTaken', `${wt} exists and is not a worktree of ${clone}`, wt)
   fs.mkdirSync(folder, { recursive: true })
   await git(clone, ['worktree', 'add', '--detach', wt, head], NETWORK_GIT)
   return { path: wt, head, state: 'created', fork }

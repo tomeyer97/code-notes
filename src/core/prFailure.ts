@@ -6,9 +6,10 @@ import { DEFAULT_HOST, prName, type PrLink, type PrLinkError } from './prLink'
 export type PrFailureKind =
   | 'gitMissing' | 'network' | 'prNotFound' | 'repoNotFound' | 'notGitHub' | 'cloneTargetExists' | 'worktreeFolderTaken' | 'git'
 
-/** A failure the flow stops on (thrown by its steps, shown once by the caller). */
+/** A failure the flow stops on (thrown by its steps, shown once by the caller). `folder`: the folder it is about,
+ *  when the message names one (the worktree's folder that is taken). */
 export class PrFailure extends Error {
-  constructor(readonly kind: PrFailureKind, readonly detail = '') {
+  constructor(readonly kind: PrFailureKind, readonly detail = '', readonly folder?: string) {
     super(detail ? `${kind}: ${detail}` : kind)
   }
 }
@@ -28,8 +29,8 @@ export function failureOfGit(stderr: string, spawnFailed = false): PrFailureKind
 export const prLabel = (l: Pick<PrLink, 'pr' | 'repo' | 'host'>) =>
   l.host === DEFAULT_HOST ? prName(l) : `#${l.pr} of ${l.host}/${l.repo}`
 
-/** The one message shown for a failure. */
-export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>): string {
+/** The one message shown for a failure (`folder`: the PrFailure's). */
+export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>, folder?: string): string {
   const what = `Couldn't open pull request ${prLabel(l)}`
   switch (kind) {
     case 'gitMissing': return `${what}: git is not installed or not on the PATH. Install git, then click the link again.`
@@ -38,7 +39,7 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
     case 'repoNotFound': return `${what}: ${l.repo} was not found on ${l.host}, or you have no access to it. Sign in to git for ${l.host}, then click the link again.`
     case 'notGitHub': return `${what}: the clone's remote is not ${l.repo} on ${l.host}. Pick a clone of that repository.`
     case 'cloneTargetExists': return `${what}: the folder to clone into already exists. Choose "I have it" and locate it, or pick another folder.`
-    case 'worktreeFolderTaken': return `${what}: its worktree folder (<clone>.worktrees/pr-${l.pr}) holds something else. Move it away, then click the link again.`
+    case 'worktreeFolderTaken': return `${what}: its worktree folder${folder ? ` (${folder})` : ''} holds something else. Move it away, then click the link again.`
     case 'git': return `${what}: git failed. The Code Notes output has the details.`
   }
 }
