@@ -1,7 +1,7 @@
 // "Add this tour to the pull request" in a pull request's window (docs/pr-tours.md, "Share it"): offered to the
 // author only (the head branch in this repository, the signed-in GitHub account the link's author, else their git
 // identity a committer of it), confirmed in one modal (what the commit does; a tour behind its head says so, with
-// Refresh First), committed with who shared it and pushed (shareTour.ts). The tour's line (tourController.ts) shows
+// Refresh First), committed with who shared it and pushed (shareTour.ts); its words are shareTexts.ts'. The tour's line (tourController.ts) shows
 // the offer and while it is added.
 import * as vscode from 'vscode'
 import { definedOnly } from '../core/objects'
@@ -15,7 +15,8 @@ import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { githubLogins } from './github'
 import type { PrContext } from './prContext'
-import { planText, shareFailureText, sharedText, shareTour, type SharePlan } from './shareTour'
+import { REFRESH_FIRST, SHARE_YES, shareFailureText, sharedText, shareQuestion } from './shareTexts'
+import { shareTour, type SharePlan } from './shareTour'
 import { branchIsHere, committedHere, headOf, type PrDiff } from './tourGit'
 
 type Bar = NonNullable<PrTourInfo['prTour']>
@@ -29,8 +30,7 @@ export async function mayShare(ctx: PrContext, pr: PrRef, diff: PrDiff | undefin
   const remote = await ctx.remote()
   const heads = [pr.head, linked, head].filter((h): h is string => !!h)
   const sameRepo = !!remote && (await branchIsHere(ctx.worktree, remote, branch, heads))
-  const logins = await githubLogins()
-  const login = logins.find((l) => l.toLowerCase() === author?.toLowerCase()) ?? logins[0]
+  const login = await githubLogin(author)
   const committed = !login && !!diff && (await committedHere(ctx.worktree, diff.from))
   return canShareTour(definedOnly({ login, author: author || undefined, sameRepo, committedHere: committed }))
 }
@@ -75,16 +75,19 @@ export async function shareFlow(lj: LoadedJourney, d: ShareDeps): Promise<void> 
 /** Who shares the tour, for its credit: the GitHub account VS Code is signed in with (the pull request's author's
  *  first), else the git name. */
 async function sharer(ctx: PrContext): Promise<string | undefined> {
+  return (await githubLogin(ctx.intent.author)) ?? (await gitOut(ctx.worktree, ['config', 'user.name']))
+}
+
+/** The person on GitHub: the login VS Code is signed in with, the pull request's `author` first when it is one. */
+async function githubLogin(author: string | undefined): Promise<string | undefined> {
   const logins = await githubLogins()
-  const author = ctx.intent.author?.toLowerCase()
-  return logins.find((l) => l.toLowerCase() === author) ?? logins[0] ?? (await gitOut(ctx.worktree, ['config', 'user.name']))
+  return logins.find((l) => l.toLowerCase() === author?.toLowerCase()) ?? logins[0]
 }
 
 /** One modal: what adding the tour does to the branch; a tour behind its head says so first (Refresh First). */
 async function confirmShare(d: ShareDeps, p: SharePlan): Promise<'yes' | 'refresh' | undefined> {
-  const yes = 'Add to Pull Request', first = 'Refresh First'
-  const q = `Add this tour to pull request #${d.ctx.prNumber}?`
-  const behind = d.bar.behind ? `This tour is ${d.bar.behind}${d.bar.notCovered ? ' and misses new changes' : ''}: reviewers get it as it is. ` : ''
-  const a = await vscode.window.showInformationMessage(q, { modal: true, detail: `${behind}${planText(p)}` }, yes, ...(behind ? [first] : []))
-  return a === yes ? 'yes' : a === first ? 'refresh' : undefined
+  const behind = d.bar.behind ? { text: d.bar.behind, missesNew: !!d.bar.notCovered } : undefined
+  const q = shareQuestion(d.ctx.prNumber, p, behind)
+  const a = await vscode.window.showInformationMessage(q.message, { modal: true, detail: q.detail }, SHARE_YES, ...(q.refreshFirst ? [REFRESH_FIRST] : []))
+  return a === SHARE_YES ? 'yes' : a === REFRESH_FIRST ? 'refresh' : undefined
 }

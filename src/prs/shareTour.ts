@@ -5,17 +5,17 @@
 // that marks shared tours generated is the setup command's (Add PR Tours to This Repo), never this commit's. The person
 // confirms first (one commit, its size, whether GitHub collapses it, CI runs again). The commit is made in the
 // person's own clone when it has the branch checked out at the pull request's head (so their next push isn't refused),
-// else in the worktree. One commit, one push; a refused push is explained, never forced. No vscode here (unit-tested
-// against temporary repositories).
+// else in the worktree. One commit, one push; a refused push is read (pushRefusal.ts) and explained (shareTexts.ts),
+// never forced. No vscode here (unit-tested against temporary repositories).
 import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../cli/understanding/checkFile'
 import type { Check } from '../../cli/understanding/types'
 import { SHARED_TOURS_DIR, sharedTourPath, withPr, type PrRef } from '../core/prTour'
-import { plural } from '../core/text'
 import { gitTry, NETWORK_GIT } from '../platform/git'
 import { adoptTour } from '../check/sharedTour'
 import { checkedOut } from './cloneGit'
+import { pushRefusal, type PushRefusal } from './pushRefusal'
 
 export const SHARE_COMMIT = 'Add a tour of this change'
 /** The .gitattributes line that marks shared tours generated: collapsed in GitHub's diff, left out of language stats. */
@@ -64,50 +64,8 @@ export function withGeneratedLine(attrs: string): string | undefined {
   return `${attrs}${attrs && !attrs.endsWith('\n') ? '\n' : ''}${GENERATED_LINE}\n`
 }
 
-/** Why a push was refused, as the person can act on it. */
-export type PushRefusal = 'behind' | 'denied' | 'other'
-
-/** git push's words when the branch has commits the push hasn't. */
-const BEHIND = [
-  /\[rejected\]/i, //            ! [rejected]        HEAD -> feat/x (fetch first)
-  /non-fast-forward/i, //        ! [rejected]        HEAD -> feat/x (non-fast-forward)
-  /fetch first/i, //             ! [rejected]        HEAD -> feat/x (fetch first)
-  /\(stale info\)/i, //          ! [rejected]        HEAD -> feat/x (stale info)
-]
-
-/** git push's (or the server's) words when the person may not push to the branch. */
-const DENIED = [
-  /permission/i, //              remote: Permission to octo/shop.git denied to ann.
-  /denied/i, //                  ERROR: Permission to octo/shop.git denied to deploy key
-  /\b403\b/, //                  The requested URL returned error: 403
-  /not allowed/i, //             remote: error: … You're not allowed to push code to protected branches on this project.
-  /protected branch/i, //        remote: error: GH006: Protected branch update failed for refs/heads/main.
-  /authentication failed/i, //   fatal: Authentication failed for 'https://github.com/octo/shop.git/'
-  /could not read username/i, // fatal: could not read Username for 'https://github.com': terminal prompts disabled
-]
-
-/** git push's error output read as a refusal. */
-export function pushRefusal(err: string): PushRefusal {
-  if (BEHIND.some((p) => p.test(err))) return 'behind'
-  if (DENIED.some((p) => p.test(err))) return 'denied'
-  return 'other'
-}
-
-/** What the person is told about a refused push of `branch`. */
-export function refusalText(r: PushRefusal, branch: string): string {
-  switch (r) {
-    case 'behind': return `${branch} has commits this worktree hasn't: open the pull request again from its link, then add the tour.`
-    case 'denied': return `You can't push to ${branch} from here (no permission, or the branch is protected).`
-    case 'other': return `Couldn't push to ${branch}: see the Code Journeys log.`
-  }
-}
-
 /** What the commit will be, for the person to confirm: its lines, whether GitHub collapses it. */
 export interface SharePlan { added: number; collapsed: boolean; branch: string }
-
-/** "Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again." */
-export const planText = (p: SharePlan) =>
-  `Adds 1 commit (+${plural(p.added, 'line')}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
 
 /** A commit or push that failed. */
 export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
@@ -116,11 +74,6 @@ export type ShareResult =
   | { ok: true; target: ShareTarget['kind']; file: string; commit: string; where: 'clone' | 'worktree' }
   | ShareFailure
   | { ok: false; step: 'cancelled' }
-
-/** What the person is told when adding the tour to `branch` failed: the commit's first line of git's words, or the
- *  push's refusal. */
-export const shareFailureText = (r: ShareFailure, branch: string) =>
-  r.step === 'commit' ? `Couldn't commit the tour: ${r.detail.split('\n')[0]}` : refusalText(r.refusal ?? 'other', branch)
 
 /** GitHub collapses a shared tour in "Files changed": the repository's .gitattributes (at `file`) has the line. */
 const collapsedOnGitHub = (file: string) => withGeneratedLine(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') === undefined
@@ -159,8 +112,3 @@ export async function shareTour(o: {
   if (!push.ok) return { ok: false, step: 'push', refusal: pushRefusal(push.err), detail: push.err }
   return { ok: true, target: target.kind, file: target.file, commit: sha, where: clone ? 'clone' : 'worktree' }
 }
-
-/** What the author is told once it is pushed: from the worktree, their own clone is one commit behind now. */
-export const sharedText = (n: number, branch: string, where: 'clone' | 'worktree') => where === 'clone'
-  ? `Tour added to #${n} as one commit on ${branch} (in your clone).`
-  : `Tour added to #${n} as one commit on ${branch}: pull before you push again.`
