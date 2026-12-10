@@ -3,37 +3,34 @@
 // it is, for which commit, how it stands; Refresh, Write my own, the other tour; Add this tour to the pull request).
 // No tour, or "Write my own": the pull request's page (prPage.ts), whose actions come back here as results (a tour
 // written opens; a copied prompt's file is watched until the agent's tour is there). The change is marked in the
-// editor meanwhile (prContext.ts).
+// editor meanwhile (prContext.ts). Adding the tour to the pull request is shareFlow.ts'.
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { definedOnly } from '../core/objects'
 import { mapRange } from '../core/prDiffMap'
 import { shortSha } from '../core/prLink'
-import { canShareTour, withPr, type PrRef } from '../core/prTour'
+import { withPr } from '../core/prTour'
 import type { PrTourPanel } from '../journeys/panel/features/pullRequest'
 import { fileOf, type LoadedJourney } from '../journeys/steps'
 import type { PrOfferAction, PrTourAction, PrTourInfo } from '../protocol/map'
-import { gitOut } from '../platform/git'
 import { log } from '../platform/host'
 import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { refreshJourney } from '../write/refreshJourney'
-import { githubLogins } from './github'
 import type { PrIntent } from './intent'
 import { savePersonalTour } from './personalTour'
 import { PrContext, type PrTourPorts } from './prContext'
 import { openExtensionPage, PrPage, type PageResult } from './prPage'
 import { openChanges } from './diffView'
 import { notInTourLine, refreshed, uncoveredBy } from './refreshTour'
-import { planText, shareFailureText, sharedText, shareTour, type SharePlan } from './shareTour'
+import { mayShare, shareFlow } from './shareFlow'
 import { otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
-import { branchIsHere, committedHere, diffHunks, headOf, type PrDiff } from './tourGit'
+import { diffHunks, headOf } from './tourGit'
 import { otherTour, passedOverLine, tourHash, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
 
 export type { PrTourPorts } from './prContext'
 
 type Bar = NonNullable<PrTourInfo['prTour']>
-/** Add this tour to the pull request: offered, being added, or not (none, or done). */
 type ShareState = Bar['share']
 
 export class PrTourController implements PrTourPanel, vscode.Disposable {
@@ -152,23 +149,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
         this.bar.notCovered = notInTourLine(files)
       }
     }
-    const offer = found.source === 'personal' && !!found.pr && (await this.mayShare(found.pr, diff))
+    const offer = found.source === 'personal' && !!found.pr && (await mayShare(this.ctx, found.pr, diff))
     this.setShare(offer ? 'offer' : this.bar.share)
-  }
-
-  /** The head branch is in this repository (no fork) and the person is its author: the signed-in GitHub account is
-   *  the link's author; not signed in, their git identity wrote a commit of it (the push decides the rest). */
-  private async mayShare(pr: PrRef, diff: PrDiff | undefined): Promise<boolean> {
-    const { author, branch, fork, head: linked } = this.ctx.intent
-    if (!branch || fork) return false
-    const head = await headOf(this.worktree)
-    const remote = await this.ctx.remote()
-    const heads = [pr.head, linked, head].filter((h): h is string => !!h)
-    const sameRepo = !!remote && (await branchIsHere(this.worktree, remote, branch, heads))
-    const logins = await githubLogins()
-    const login = logins.find((l) => l.toLowerCase() === author?.toLowerCase()) ?? logins[0]
-    const committed = !login && !!diff && (await committedHere(this.worktree, diff.from))
-    return canShareTour(definedOnly({ login, author: author || undefined, sameRepo, committedHere: committed }))
   }
 
   // ---------- the panel (journeys/panel/features/pullRequest.ts) ----------
@@ -197,7 +179,9 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
       refresh: () => this.refresh(lj),
       own: () => this.showPage({ asked: true, passedOver: [] }),
       other: () => this.openOther(),
-      share: () => this.share(lj),
+      share: () => shareFlow(lj, {
+        ctx: this.ctx, bar: this.bar, setShare: (st) => this.setShare(st), refresh: () => this.refresh(lj),
+      }),
     }[action]
     fireAndForget(run(), `pull request: ${action}`, 'toast')
   }
@@ -343,63 +327,12 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     await this.openFile(lj.uri.fsPath)
   }
 
-  // ---------- Add this tour to the pull request ----------
+  // ---------- Add this tour to the pull request (shareFlow.ts) ----------
 
   private setShare(s: ShareState): void {
     this.bar.share = s
     this.ports.mapPanel.update()
     this.changes.fire()
-  }
-
-  /** What adding the tour needs: its pull request, the head branch, the remote and the tour file's JSON; undefined
-   *  when one of them is missing. */
-  private async shareInputs(lj: LoadedJourney): Promise<{ ref: PrRef; branch: string; remote: string; tour: Record<string, unknown> } | undefined> {
-    const ref = lj.pr?.ref, branch = this.ctx.intent.branch
-    const remote = await this.ctx.remote()
-    const tour = await readJsonFile(lj.uri.fsPath)
-    if (!ref || !branch || !remote || !tour || typeof tour !== 'object') return undefined
-    return { ref, branch, remote, tour: tour as Record<string, unknown> }
-  }
-
-  /** Add this tour to the pull request: confirmed, committed on its branch with who shared it, and pushed
-   *  (shareTour.ts). */
-  private async share(lj: LoadedJourney): Promise<void> {
-    const inputs = await this.shareInputs(lj)
-    if (!inputs || this.bar.share !== 'offer') return
-    const { branch } = inputs
-    this.setShare('sharing')
-    let refreshFirst = false
-    const confirm = async (p: SharePlan) => {
-      const a = await this.confirmShare(p)
-      refreshFirst = a === 'refresh'
-      return a === 'yes'
-    }
-    const r = await shareTour({ ...inputs, wt: this.worktree, now: new Date(), sharedBy: await this.sharer(), confirm })
-    this.setShare(r.ok ? undefined : 'offer')
-    if (r.ok) {
-      this.ctx.say(`tour added: ${r.file} in ${shortSha(r.commit)} (${r.where}), pushed to ${branch}`)
-      fireAndForget(vscode.window.showInformationMessage(sharedText(this.ctx.prNumber, branch, r.where)), 'pull request: shared')
-    } else if (r.step !== 'cancelled') {
-      log().error(`pull request #${this.ctx.prNumber}: adding the tour failed at ${r.step}: ${r.detail}`)
-      fireAndForget(showError(shareFailureText(r, branch)), 'pull request: share failed')
-    } else if (refreshFirst) await this.refresh(lj)
-  }
-
-  /** Who shares the tour, for its credit: the GitHub account VS Code is signed in with (the pull request's author's
-   *  first), else the git name. */
-  private async sharer(): Promise<string | undefined> {
-    const logins = await githubLogins()
-    const author = this.ctx.intent.author?.toLowerCase()
-    return logins.find((l) => l.toLowerCase() === author) ?? logins[0] ?? (await gitOut(this.worktree, ['config', 'user.name']))
-  }
-
-  /** One modal: what adding the tour does to the branch; a tour behind its head says so first (Refresh First). */
-  private async confirmShare(p: SharePlan): Promise<'yes' | 'refresh' | undefined> {
-    const yes = 'Add to Pull Request', first = 'Refresh First'
-    const q = `Add this tour to pull request #${this.ctx.prNumber}?`
-    const behind = this.bar.behind ? `This tour is ${this.bar.behind}${this.bar.notCovered ? ' and misses new changes' : ''}: reviewers get it as it is. ` : ''
-    const a = await vscode.window.showInformationMessage(q, { modal: true, detail: `${behind}${planText(p)}` }, yes, ...(behind ? [first] : []))
-    return a === yes ? 'yes' : a === first ? 'refresh' : undefined
   }
 
   dispose(): void {
