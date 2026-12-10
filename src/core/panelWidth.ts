@@ -67,7 +67,11 @@ export function panelShare(total: number, o: ShareOptions): number {
   const cap = o.remembered ? want : Math.min(want, MAX_SHARE)
   const roomLeft = (total - need) / total
   const share = Math.min(cap, roomLeft)
-  return total * share < (o.panelMin ?? PANEL_MIN_PX) ? 0 : thousandth(share)
+  const min = o.panelMin ?? PANEL_MIN_PX
+  if (total * share >= min) return thousandth(share)
+  // A remembered share too small for the panel in this window (set in a narrower one): the panel's least width, when the
+  // code keeps its columns beside it. Whether it fits is decided by the width now, never by a narrower past.
+  return min / total <= roomLeft ? thousandth(min / total) : 0
 }
 
 /** While an episode plays, the panel holds the step's animation and the player: this wide (px), the code the rest. */

@@ -43,6 +43,6 @@ test("a question's line naming its step: by title and id, and its journey", () =
 })
 
 test('the question box says when Enter starts Claude (it takes time and costs), like Write a tour does', () => {
-  assert.equal(askHint(true), 'Enter asks Claude (about 30 s) · Esc keeps the draft')
+  assert.equal(askHint(true), 'Enter asks Claude · about 30 s · Esc keeps the draft')
   assert.equal(askHint(false), 'Enter saves the question · Esc keeps the draft')
 })

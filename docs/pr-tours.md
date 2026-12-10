@@ -314,8 +314,8 @@ the personal tour (c); one progress notification; a failure says "Couldn't write
 Claude Code CLI only Copy the prompt is offered, with one line why. Copy the prompt puts a self-contained prompt for
 any agent on the clipboard: the diff range, **the code-journey skill's SKILL.md and journey.py by their absolute
 paths** (the agent may not have the skill installed), the exact path of (c) and the `pr` field to add; the page
-watches that path and opens the tour when it is there. "Ask" on a step says it runs Claude ("Enter asks Claude
-(about 30 s)").
+watches that path and opens the tour when it is there. "Ask" on a step says it runs Claude ("Enter asks Claude ·
+about 30 s").
 
 Every tour is walked like the check's (storyline, map, code links; step 1 or where it was left) and is not listed with
 the repository's journeys. Its format: docs/journey-format.md, "A pull request's tour".
