@@ -109,7 +109,7 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
    repository, the pull request, its head commit, branch, base, author and host.
 2. **The tour's status**: "Tour by <name> · N steps" when the head has a shared tour (the understanding check file's
    `journey`, else `.code-notes/tours/<branch-slug>.json`). The name is the panel's too, one rule
-   (`src/core/prTour.ts` `tourCredit`): the tour's `pr.sharedBy` (written by the author's VS Code when sharing), else
+   (`src/core/tourCredit.ts`): the tour's `pr.sharedBy` (written by the author's VS Code when sharing), else
    the pull request author's GitHub name, else their login; never whoever last committed the file (a reformat would
    take the credit), and never an @-mention (`@` is dropped). When the tour was written for an earlier
    commit, how far behind it was when the job ran, in words: "2 commits behind" (commits that change only Code

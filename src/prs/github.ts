@@ -3,6 +3,7 @@
 // shown (Add this tour to the pull request) or says less (the offer's title line).
 import * as vscode from 'vscode'
 import type { PrRef } from '../core/prTour'
+import type { NameOf } from '../core/tourCredit'
 import { readPrInfo, type PrInfo } from './prInfo'
 import { log } from '../platform/host'
 
@@ -48,7 +49,7 @@ const NAME_WAIT_MS = 1500
 const names = new Map<string, Promise<string | undefined>>()
 
 /** A login's GitHub name (its profile's), on github.com, asked once per login per window; undefined when it has none
- *  or GitHub doesn't say (the login stands for it then: core/prTour.ts tourCredit). */
+ *  or GitHub doesn't say (the login stands for it then: core/tourCredit.ts). */
 export function githubName(login: string | undefined, host = 'github.com'): Promise<string | undefined> {
   if (!login || host !== 'github.com') return Promise.resolve(undefined)
   let asked = names.get(login.toLowerCase())
@@ -70,6 +71,9 @@ export function githubName(login: string | undefined, host = 'github.com'): Prom
   }
   return asked
 }
+
+/** githubName on `host`: the extension's way to ask for a name, as core/tourCredit.ts takes it. */
+export const githubNameOn = (host: string): NameOf => (login) => githubName(login, host)
 
 /** The pull request as GitHub's API says it, on github.com: its title, whether it is open, closed or merged, its base
  *  branch. Undefined elsewhere, offline, or when GitHub doesn't say. */

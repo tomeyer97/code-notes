@@ -6,7 +6,7 @@
 import { promises as fs } from 'fs'
 import * as path from 'path'
 import { remoteRepo, type Remote } from '../../core/gitRemote'
-import { withGeneratedTours } from '../../core/prTour'
+import { toursMarked, withGeneratedTours } from '../../core/prTour'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../../core/prTourRecipe'
 
 /** The workflow file's path, and whether this call wrote it (false: it was there, left as it was). */
@@ -25,30 +25,27 @@ export async function writePrTourWorkflow(folder: string, version: string): Prom
   }
 }
 
-/** The folder's .gitattributes doesn't mark shared tours generated yet (nothing is written here). */
-export async function toursUnmarked(folder: string): Promise<boolean> {
-  let text = ''
+const attributesFile = (folder: string) => path.join(folder, '.gitattributes')
+
+/** The folder's .gitattributes text; '' when it has none. */
+export async function readAttributes(folder: string): Promise<string> {
   try {
-    text = await fs.readFile(path.join(folder, '.gitattributes'), 'utf8')
+    return await fs.readFile(attributesFile(folder), 'utf8')
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw e
   }
-  return withGeneratedTours(text) !== undefined
 }
+
+/** The folder's .gitattributes doesn't mark shared tours generated yet (nothing is written here). */
+export const toursUnmarked = async (folder: string): Promise<boolean> => !toursMarked(await readAttributes(folder))
 
 /** Adds GENERATED_TOURS (src/core/prTour.ts) to the folder's .gitattributes (made when missing); false when shared
  *  tours are marked generated there already. */
 export async function markToursGenerated(folder: string): Promise<boolean> {
-  const file = path.join(folder, '.gitattributes')
-  let text = ''
-  try {
-    text = await fs.readFile(file, 'utf8')
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
-  }
-  const marked = withGeneratedTours(text)
+  const marked = withGeneratedTours(await readAttributes(folder))
   if (marked === undefined) return false
-  await fs.writeFile(file, marked)
+  await fs.writeFile(attributesFile(folder), marked)
   return true
 }
 

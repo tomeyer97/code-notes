@@ -1,10 +1,14 @@
-// A pull request's tour as a file (src/core/prTour.ts): journey format v2 plus `pr`, read and checked with the journey
-// checks and the published schema; where tours are kept; the "behind" wording; who may add one to the pull request.
+// A pull request's tour as a file (src/core/prTour.ts), its byline (tourByline.ts) and credit (tourCredit.ts): journey
+// format v2 plus `pr`, read and checked with the journey checks and the published schema; where tours are kept; the
+// "behind" wording; whose a tour is and who may add one to the pull request.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
-import { agentOf, behindText, canShareTour, tourBy, tourByline, tourCredit, writeEstimate, personalTourPath, readPrRef, readPrTour, sharedByOf, sharedTourPath, withPr } from '../src/core/prTour'
+import { personalTourPath, readPrRef, readPrTour, sharedTourPath, withPr } from '../src/core/prTour'
+import { writeEstimate } from '../src/core/prTourPrompt'
+import { agentOf, behindText, tourByline } from '../src/core/tourByline'
+import { canShareTour, loginOf, sameLogin, sharedByOf, sharerName, tourBy, tourCredit, toursOf } from '../src/core/tourCredit'
 import { checkSchema, type SchemaFiles } from '../src/core/format/schemaCheck'
 import { HEAD, REF, tourOn } from './helpers/prTours'
 
@@ -77,14 +81,31 @@ test('byline: plain words, never a model code name; personal "Written with Claud
   assert.equal(tourByline({ source: 'copy' }), 'Refreshed from the author\'s tour')
 })
 
-test('credit: who shared it, else the author\'s GitHub name, else their login; one line, never an @-mention', () => {
-  assert.equal(tourCredit({ sharedBy: 'Bob Martins', author: 'ann', authorName: 'Ann Lee' }), 'Bob Martins')
-  assert.equal(tourCredit({ author: 'bob', authorName: ' Bob\n Martins ' }), 'Bob Martins')
-  assert.equal(tourCredit({ author: '@bob' }), 'bob')
-  assert.equal(tourCredit({ sharedBy: '  ', author: 'bob' }), 'bob', 'a blank sharedBy is no credit')
-  assert.equal(tourCredit({}), undefined)
+test('credit: who shared it, else the author\'s GitHub name, else their login; one line, never an @-mention', async () => {
+  const asked: string[] = []
+  const names: Record<string, string> = { ann: 'Ann Lee', bob: ' Bob\n Martins ' }
+  const nameOf = async (login: string) => { asked.push(login); return names[login] }
+  assert.equal(await tourCredit({ sharedBy: 'Bob Martins' }, 'ann', nameOf), 'Bob Martins')
+  assert.deepEqual(asked, [], 'who shared it wins: the author\'s name is never asked for')
+  assert.equal(await tourCredit({}, 'bob', nameOf), 'Bob Martins')
+  assert.equal(await tourCredit({}, '@carl', nameOf), 'carl', 'no GitHub name: the login')
+  assert.equal(await tourCredit({ sharedBy: '  ' }, 'carl', nameOf), 'carl', 'a blank sharedBy is no credit')
+  assert.equal(await tourCredit({}, undefined, nameOf), undefined)
   assert.equal(tourBy('Bob Martins'), 'Tour by Bob Martins')
   assert.equal(tourBy(undefined), 'Tour')
+  assert.equal(toursOf('Bob Martins'), 'Bob Martins\'s tour')
+})
+
+test('who shares: the signed-in login (the author\'s first, any case), by its GitHub name; not signed in, the git name', async () => {
+  assert.equal(sameLogin('Octo', 'octo'), true)
+  assert.equal(sameLogin(undefined, undefined), false)
+  assert.equal(loginOf(['someone', 'Octo'], 'octo'), 'Octo')
+  assert.equal(loginOf(['someone'], 'octo'), 'someone')
+  assert.equal(loginOf([], 'octo'), undefined)
+  const git = async () => 'Git Name'
+  assert.equal(await sharerName('octo', async () => 'Octo Cat', git), 'Octo Cat')
+  assert.equal(await sharerName('octo', async () => undefined, git), 'octo')
+  assert.equal(await sharerName(undefined, async () => 'x', git), 'Git Name')
 })
 
 test('the write estimate follows the tour\'s size', () => {
@@ -115,4 +136,5 @@ test('sharedBy: read from the tour\'s pr, kept when the pr is set again', () => 
   for (const bad of [undefined, '', '  ', '@', 42, { name: 'x' }]) assert.equal(sharedByOf({ pr: { sharedBy: bad } }), undefined)
   assert.equal(sharedByOf({ pr: ref }), undefined)
   assert.deepEqual(withPr({ pr: { ...ref, sharedBy: 'ann' } }, { ...ref, head: 'b'.repeat(40) }).pr, { ...ref, head: 'b'.repeat(40), sharedBy: 'ann' })
+  assert.deepEqual(withPr({ pr: { ...ref, sharedBy: 'ann' } }, ref, ' Bob\n Martins ').pr, { ...ref, sharedBy: 'Bob Martins' }, 'who shares it now wins, cleaned')
 })

@@ -126,7 +126,7 @@ export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'mis
  *  tour" goes back to it. */
 export interface PrTourInfo {
   prTour?: {
-    /** Whose it is, written with what, for which commit (core/prTour.ts tourByline): "Tour by Ann · written with
+    /** Whose it is, written with what, for which commit (core/tourByline.ts): "Tour by Ann · written with
      *  Claude · for a1b2c3d". Its actions follow it on the same line. */
     by: string
     /** How far behind the worktree it is ("1 commit behind", "written before a force-push"): amber, after `by`. */

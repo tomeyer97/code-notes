@@ -9,7 +9,9 @@ import { REF, tourOn } from './helpers/prTours'
 import { statusLine } from '../cli/pr-tour/body'
 import { nameOf } from '../cli/pr-tour/tour'
 import type { Github } from '../cli/pr-tour/api'
-import { sharedByOf, tourCredit } from '../src/core/prTour'
+import { sharedByOf, tourCredit } from '../src/core/tourCredit'
+import { replacedTour, shareQuestion } from '../src/prs/share/shareTexts'
+import type { FoundTour } from '../src/core/prTourLookup'
 import { newCommits, standing } from '../src/prs/tour/tourBar'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -114,7 +116,7 @@ test('standing: whose the tour is, without how it stands; "behind" only for comm
   } finally { r.cleanup() }
 })
 
-test('credit: the panel and the PR comment say the same "Tour by …" for the same tour (never who committed the file)', async () => {
+test('credit: the panel, the PR comment and the share confirm name the same person for the same tour (never who committed the file)', async () => {
   const r = prRepos()
   try {
     const tour = { ...tourOn(['feature.js'], null), pr: { ...REF } }
@@ -123,19 +125,25 @@ test('credit: the panel and the PR comment say the same "Tour by …" for the sa
     r.inClone('checkout', '-q', '--detach', sha)
     fs.writeFileSync(path.join(r.clone, '.code-notes/tours/x.json'), `${JSON.stringify(tour)}\n\n`)
     r.inClone('-c', 'user.name=Someone Else', 'commit', '-qam', 'newline')
-    const found = { source: 'shared' as const, file: path.join(r.clone, '.code-notes/tours/x.json'), tour, pr: { ...REF, head: sha } }
+    const found: FoundTour = { source: 'shared', file: path.join(r.clone, '.code-notes/tours/x.json'), tour, pr: { ...REF, head: sha } }
     // The Action reads the same file through GitHub's API; the author's profile names them.
     const gh = { find: async (p: string) => (p === '/users/bob' ? { name: 'Bob Martins' } : undefined) } as unknown as Github
-    const who = { author: 'bob', authorName: await nameOf(gh, 'bob') }
-    const panel = (await standing(r.clone, found, who)).by
-    const comment = statusLine({ steps: 1, by: tourCredit({ sharedBy: found.pr && sharedByOf(tour), ...who }) })
+    // Each side asks for the name its own way (the Action through its token, the extension through VS Code's sign-in).
+    const nameOfGh = (login: string) => nameOf(gh, login)
+    const credit = (t: { sharedBy?: string }) => tourCredit(t, 'bob', nameOfGh)
+    const panel = (await standing(r.clone, found, await credit(found))).by
+    const comment = statusLine({ steps: 1, by: await credit({ sharedBy: sharedByOf(tour) }) })
     assert.match(panel, /^Tour by Bob Martins · /)
     assert.match(comment, /^Tour by Bob Martins · /)
     assert.equal(panel.split(' · ')[0], comment.split(' · ')[0])
+    // The share confirm used to pass the author's login alone: "Replaces bob's tour" under "Tour by Bob Martins".
+    const confirm = shareQuestion(7, { added: 1, collapsed: false, branch: 'feat' }, undefined, replacedTour(await credit(found)))
+    assert.match(confirm.detail, /^Replaces Bob Martins's tour on the pull request\./)
     const shared = { ...found, sharedBy: 'Ann Lee' }
-    assert.match((await standing(r.clone, shared, who)).by, /^Tour by Ann Lee/, 'who shared it wins over the author')
-    assert.equal(statusLine({ steps: 1, by: tourCredit({ sharedBy: 'Ann Lee', ...who }) }), 'Tour by Ann Lee · 1 step')
-    assert.match((await standing(r.clone, { ...found, copy: true }, who)).by, /^Refreshed from Bob Martins's tour/, 'a refreshed copy is the person\'s')
+    assert.match((await standing(r.clone, shared, await credit(shared))).by, /^Tour by Ann Lee/, 'who shared it wins over the author')
+    assert.equal(statusLine({ steps: 1, by: await credit(shared) }), 'Tour by Ann Lee · 1 step')
+    assert.match((await standing(r.clone, { ...found, copy: true }, await credit(found))).by, /^Refreshed from Bob Martins's tour/, 'a refreshed copy is the person\'s')
+    assert.equal(replacedTour(undefined), 'the tour shared before')
     assert.equal(await nameOf({ find: async () => { throw new Error('no network') } } as unknown as Github, 'bob'), undefined)
   } finally { r.cleanup() }
 })

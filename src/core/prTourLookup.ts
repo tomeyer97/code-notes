@@ -10,7 +10,8 @@
 import { readJsonText } from './json/parseError'
 import { checkFileOf, sharedTourOf } from './ownFiles'
 import { isCommitOrShortSha } from './prLink'
-import { readPrTour, sharedByOf, tourProblem, type PrRef, type TourProblem } from './prTour'
+import { readPrTour, tourProblem, type PrRef, type TourProblem } from './prTour'
+import { sharedByOf } from './tourCredit'
 
 /** A file's text, or undefined when it is not there (or can't be read). `file` is relative to the repository. */
 export type ReadText = (file: string) => Promise<string | undefined>

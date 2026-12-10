@@ -33,12 +33,12 @@ import { PromptWatch } from './promptWatch'
 import { TourFileWatch } from './tourFileWatch'
 import { notInTourLine, refreshTour, uncoveredBy, type RefreshDeps, type TourGaps } from './refreshTour'
 import { removeThisWorktree } from '../cleanup/removeCommand'
-import { githubName } from '../github'
+import { githubNameOn } from '../github'
 import { mayShare, shareFlow } from '../share/shareFlow'
 import { newCommits, otherLabel, standing, stepsOnChange, type TourStanding } from './tourBar'
 import { diffHunks, headOf } from './tourGit'
 import { otherTour, passedOverLine, sameTour, tourTitle, type FoundTour, type LookupResult } from './tourLookup'
-import { tourCredit } from '../../core/prTour'
+import { tourCredit } from '../../core/tourCredit'
 
 export type { PrTourPorts } from './prContext'
 
@@ -154,13 +154,10 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     return true
   }
 
-  /** Whose `t` is when the tour doesn't say who shared it: the pull request's author, by their GitHub name when known
-   *  (core/prTour.ts tourCredit, as the PR comment says it). */
-  private async credit(t: FoundTour): Promise<{ author?: string; authorName?: string }> {
+  /** Whose `t` is (core/tourCredit.ts, as the PR comment and the share confirm say it); the person's own: no one's. */
+  private credit(t: FoundTour): Promise<string | undefined> {
     const { author, host } = this.ctx.intent
-    if (isOwn(t) || t.sharedBy || !author) return {}
-    const authorName = await githubName(author, host)
-    return authorName ? { author, authorName } : { author }
+    return isOwn(t) ? Promise.resolve(undefined) : tourCredit(t, author, githubNameOn(host))
   }
 
   /** The tour as the panel's journey, with what its line says before the walk (whose, which commit, how far behind);
@@ -255,12 +252,9 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     return this.tours.all.some((t) => !isOwn(t) && !t.copy && sameTour(t.tour, own.tour))
   }
 
-  /** The tour on the branch that sharing would replace, by whose it is ("Bob Martins's tour"); none: undefined. */
-  private replaces(): string | undefined {
-    const t = this.tours.all.find((x) => x.source === 'shared')
-    if (!t) return undefined
-    const name = tourCredit({ sharedBy: t.sharedBy, author: this.ctx.intent.author })
-    return name ? `${name}'s tour` : 'the tour shared before'
+  /** The tour on the branch that sharing would replace; none: undefined. */
+  private replaced(): FoundTour | undefined {
+    return this.tours.all.find((x) => x.source === 'shared')
   }
 
   // ---------- the panel (journeys/panel/features/pullRequest.ts) and its buttons ----------
@@ -298,7 +292,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     own: () => this.showPage({ asked: true, passedOver: [] }),
     other: () => this.openOther(),
     share: async ({ lj }) => lj && shareFlow(lj, {
-      ctx: this.ctx, bar: this.bar, setShare: (st) => this.setShare(st), replaces: this.replaces(),
+      ctx: this.ctx, bar: this.bar, setShare: (st) => this.setShare(st), replaces: this.replaced(),
       refresh: () => (this.bar.addSteps ? this.addSteps() : this.refresh(lj)),
     }),
     // Both: a tour needs a newer Code Journeys (its page in the Extensions view).

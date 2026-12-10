@@ -1,6 +1,7 @@
 // The command line: `node pr-tour.mjs comment` in a pull request workflow (action/action.yml runs it). Only GitHub API
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
 import { validOptionals } from '../../src/core/prLink'
+import { oneLine } from '../../src/core/text'
 import { ApiError, github, type Github } from './api'
 import { commentBody, OUTDATED, type CommentParts } from './body'
 import { pullChanges } from './changes'
@@ -59,8 +60,6 @@ function refused(e: unknown, print: (line: string) => void): number {
   print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
   return EXIT.failed
 }
-
-const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** The pull request as it is now: its tour, its size, and the base's journeys on its changed lines (a small change
  *  names none: they are not read then). */

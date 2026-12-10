@@ -11,10 +11,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../../cli/understanding/checkFile'
 import type { Check } from '../../../cli/understanding/types'
-import { sharedTourPath, withGeneratedTours, withPr, type PrRef } from '../../core/prTour'
+import { sharedTourPath, toursMarked, withPr, type PrRef } from '../../core/prTour'
 import { gitTry, NETWORK_GIT } from '../../platform/git'
 import { adoptTour } from '../../check/sharedTour'
 import { checkedOut } from '../open/cloneGit'
+import { readAttributes } from '../workflow/workflowFile'
 import { pushRefusal, type PushRefusal } from './pushRefusal'
 
 export const SHARE_COMMIT = 'Add a tour of this change'
@@ -48,8 +49,7 @@ export function shareTarget(wt: string, branch: string, tour: Record<string, unk
       return { kind: 'check', file: checkRel, text, added: addedLines(old, text), write: (abs) => writeCheck(abs, r.check) }
     }
   }
-  const pr = withPr(tour, ref)
-  const text = `${JSON.stringify(sharedBy ? { ...pr, pr: { ...(pr.pr as object), sharedBy } } : pr, null, 2)}\n`
+  const text = `${JSON.stringify(withPr(tour, ref, sharedBy), null, 2)}\n`
   const file = sharedTourPath(slugOf(branch))
   let was = ''
   try { was = fs.readFileSync(path.join(wt, file), 'utf8') } catch { /* no shared tour yet */ }
@@ -69,13 +69,14 @@ export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushR
 /** git commit's words when there was nothing to commit (they go to its output, not its errors). */
 const NOTHING = /nothing to commit|nothing added to commit|no changes added to commit/i
 
+/** The person's answer to the plan: add it; first bring the tour up to date (`refresh`: nothing written); or no. */
+export type ShareAnswer = 'yes' | 'refresh' | undefined
+
 export type ShareResult =
   | { ok: true; target: ShareTarget['kind']; file: string; commit: string; where: 'clone' | 'worktree' }
   | ShareFailure
   | { ok: false; step: 'cancelled' }
-
-/** GitHub collapses a shared tour in "Files changed": the repository's .gitattributes (at `file`) has the line. */
-const collapsedOnGitHub = (file: string) => withGeneratedTours(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '') === undefined
+  | { ok: false; step: 'refresh' }
 
 /** The person's own clone of the worktree `wt` when it has `branch` checked out at `head` (else undefined). */
 export async function ownCheckout(wt: string, branch: string, head: string): Promise<string | undefined> {
@@ -88,19 +89,23 @@ export async function ownCheckout(wt: string, branch: string, head: string): Pro
 
 /**
  * Commits the tour and pushes it to `branch` on `remote`: in the person's own clone when it has the branch at the pull
- * request's head, else on the worktree's HEAD (detached). `confirm` is asked first with what the commit will be; no:
- * nothing is written. `sharedBy`: who shares it (the GitHub login, else the git name), written into a shared tour.
+ * request's head, else on the worktree's HEAD (detached). `confirm` is asked first with what the commit will be;
+ * anything but yes: nothing is written (the result's step says which answer). `sharedBy`: who shares it (the GitHub
+ * login, else the git name), written into a shared tour.
  */
 export async function shareTour(o: {
   wt: string; remote: string; branch: string; tour: Record<string, unknown>; ref: PrRef; now: Date; sharedBy?: string
-  confirm?: (p: SharePlan) => Promise<boolean>
+  confirm?: (p: SharePlan) => Promise<ShareAnswer>
 }): Promise<ShareResult> {
   const head = (await gitTry(o.wt, ['rev-parse', 'HEAD'])).out
   const clone = await ownCheckout(o.wt, o.branch, head)
   const dir = clone ?? o.wt
   const target = shareTarget(dir, o.branch, o.tour, o.ref, o.now, o.sharedBy)
-  const plan = { added: target.added, collapsed: target.kind === 'shared' && collapsedOnGitHub(path.join(dir, '.gitattributes')), branch: o.branch }
-  if (o.confirm && !(await o.confirm(plan))) return { ok: false, step: 'cancelled' }
+  // GitHub collapses a shared tour in "Files changed" when the repository's .gitattributes marks it generated.
+  const collapsed = target.kind === 'shared' && toursMarked(await readAttributes(dir))
+  const answer = o.confirm ? await o.confirm({ added: target.added, collapsed, branch: o.branch }) : 'yes'
+  if (answer === 'refresh') return { ok: false, step: 'refresh' }
+  if (answer !== 'yes') return { ok: false, step: 'cancelled' }
   target.write(path.join(dir, target.file))
   // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it.
   const add = await gitTry(dir, ['add', '-f', '--', target.file])

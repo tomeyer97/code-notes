@@ -1,17 +1,23 @@
 // What "Add this tour to the pull request" says, in words (no vscode: unit-tested): the question with what the
 // commit will be (a tour behind its head says so, with Refresh First), and what happened after: added, or why not.
+import { COLLAPSED } from '../../core/prTour'
 import { plural } from '../../core/text'
+import { toursOf } from '../../core/tourCredit'
 import type { PushRefusal } from './pushRefusal'
 import type { ShareFailure, SharePlan } from './shareTour'
 
 /** "Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again." */
 export const planText = (p: SharePlan) =>
-  `Adds 1 commit (+${plural(p.added, 'line')}${p.collapsed ? ', collapsed on GitHub' : ''}) to ${p.branch}; CI runs again.`
+  `Adds 1 commit (+${plural(p.added, 'line')}${p.collapsed ? `, ${COLLAPSED}` : ''}) to ${p.branch}; CI runs again.`
 
 /** The question's buttons: add it; first bring it up to date (a tour behind new commits: its steps added). */
 export const SHARE_YES = 'Add to Pull Request'
 export const REFRESH_FIRST = 'Refresh First'
 export const ADD_STEPS_FIRST = 'Add Steps First'
+
+/** The tour sharing replaces, by whose it is (`credit`: core/tourCredit.ts, as its line in the panel says it): "Bob
+ *  Martins's tour". */
+export const replacedTour = (credit: string | undefined) => (credit ? toursOf(credit) : 'the tour shared before')
 
 /** The modal question about adding the tour to pull request `n`: which tour it replaces (`replaces`: "Bob Martins's
  *  tour"), what a tour `behind` its head ("2 commits behind") gives reviewers, what the commit does; `refreshFirst`:

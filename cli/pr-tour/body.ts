@@ -7,7 +7,9 @@
 // A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one. A workflow older
 // than this version's (it runs on every push) gets one quiet line more saying so.
 import { prOpenUrl, REPO, type PrLink } from '../../src/core/prLink'
-import { behindText, tourBy } from '../../src/core/prTour'
+import { cut, oneLine } from '../../src/core/text'
+import { behindText } from '../../src/core/tourByline'
+import { tourBy } from '../../src/core/tourCredit'
 import type { PassedOver } from '../../src/core/prTourLookup'
 import type { JourneyPick } from './journeys'
 import { isProblem, type FoundTour } from './tour'
@@ -65,13 +67,14 @@ const journeysLine = (p: CommentParts) =>
 
 /**
  * The tour's line: whose it is, how long, and how far behind the head it was when this ran, in the panel's words
- * (src/core/prTour.ts behindText; no bare commit hash: it means nothing to a reviewer); why its file can't be used; or
+ * (src/core/tourByline.ts behindText; no bare commit hash: it means nothing to a reviewer); why its file can't be used; or
  * what the click does when there is none.
  */
 export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
   if (isProblem(tour)) return problemLine(tour)
-  const parts = [tourBy(tour.by && plain(tour.by, 40)), count(tour.steps, 'step'), behindText(tour.behind)]
+  // The credit comes cleaned (one line, no @, its length cut: src/core/tourCredit.ts): only Markdown is escaped here.
+  const parts = [tourBy(tour.by && escaped(tour.by)), count(tour.steps, 'step'), behindText(tour.behind)]
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -90,9 +93,8 @@ function journeyLink(p: CommentParts, j: JourneyPick): string {
   return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`
 }
 
+/** Markdown, HTML and @mentions escaped. */
+const escaped = (text: string) => text.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`)
+
 /** Text as plain text on one line: Markdown, HTML and @mentions escaped, at most `max` characters. */
-export function plain(title: string, max = 80): string {
-  const one = title.replace(/\s+/g, ' ').trim()
-  const short = one.length > max ? `${one.slice(0, max - 1)}…` : one
-  return short.replace(/[\\`*_{}[\]()<>#+!|~@]/g, (c) => `\\${c}`)
-}
+export const plain = (title: string, max = 80): string => escaped(cut(oneLine(title), max))

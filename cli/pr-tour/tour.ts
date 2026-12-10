@@ -1,12 +1,12 @@
 // The pull request's shared tour, looked up as the extension looks it up (src/core/prTourLookup.ts: the understanding
 // check file's `journey` first, then `.code-notes/tours/<branch-slug>.json`, checked by the same rules), both read at
-// the head commit through the contents API (nothing is checked out). How many steps, whose it is (the `sharedBy` the
-// author's VS Code wrote into its `pr`, else the pull request's author: never whoever last committed the file, a
-// reformat would take the credit), and how far behind the head it was when this ran (commits that change only Code
+// the head commit through the contents API (nothing is checked out). How many steps, whose it is (src/core/tourCredit.ts:
+// the panel's rule), and how far behind the head it was when this ran (commits that change only Code
 // Journeys' own files, such as the one that shared the tour, don't count).
 // A tour file that is there but can't be walked is said so: it is not "no tour". Another pull request's tour is.
 import { isOwnFile } from '../../src/core/ownFiles'
-import { tourCredit, type TourBehind } from '../../src/core/prTour'
+import type { TourBehind } from '../../src/core/tourByline'
+import { tourCredit } from '../../src/core/tourCredit'
 import { branchTours, stepCount, writtenFor, type PassedOver } from '../../src/core/prTourLookup'
 import { contentsPath, type Github } from './api'
 import type { PrContext } from './env'
@@ -30,7 +30,7 @@ export async function sharedTour(gh: Github, ctx: PrContext): Promise<FoundTour 
   const tours = await branchTours(read, ctx.headRef, { repo: ctx.repo, number: ctx.pr })
   const found = tours.all[0]
   if (!found) return tours.passedOver.find((p) => p.kind !== 'other')
-  const by = tourCredit({ sharedBy: found.sharedBy, author: ctx.author, authorName: found.sharedBy ? undefined : await nameOf(gh, ctx.author) })
+  const by = await tourCredit(found, ctx.author, (login) => nameOf(gh, login))
   const behind = await behindBy(gh, ctx, writtenFor(found))
   return { steps: stepCount(found), ...(by ? { by } : {}), ...(behind ? { behind } : {}) }
 }

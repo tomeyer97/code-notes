@@ -2,6 +2,7 @@
 // without GitHub, after writing the workflow and the .gitattributes line; for an existing workflow that is out of date,
 // which of its pin, triggers and permissions Update changes; and after Update, what it changed.
 import * as path from 'path'
+import { COLLAPSED } from '../../core/prTour'
 import { PR_TOUR_WORKFLOW, releaseTag } from '../../core/prTourRecipe'
 import { actionPin, isShaPin, outdatedParts, type ActionPin, type WorkflowPart } from './workflowPin'
 
@@ -40,7 +41,7 @@ function partsText(parts: WorkflowPart[], pin: string): string {
 }
 
 /** The .gitattributes line, as a question names it before writing it. */
-const ADDS_LINE = `adds a ${GITATTRIBUTES} line (shared tours collapsed on GitHub)`
+const ADDS_LINE = `adds a ${GITATTRIBUTES} line (shared tours ${COLLAPSED})`
 
 /** The workflow is not this version's: what Update changes (`unmarked`: and the .gitattributes line it adds). */
 export function outOfDate(parts: WorkflowPart[], pin: ActionPin | undefined, version: string, unmarked = false): string {
@@ -49,7 +50,7 @@ export function outOfDate(parts: WorkflowPart[], pin: ActionPin | undefined, ver
 }
 
 /** The workflow is current but shared tours aren't marked generated: asked before the line is written. */
-export const MARK_QUESTION = `${WORKFLOW} is there already. Add a ${GITATTRIBUTES} line (shared tours collapsed on GitHub)?`
+export const MARK_QUESTION = `${WORKFLOW} is there already. Add a ${GITATTRIBUTES} line (shared tours ${COLLAPSED})?`
 /** MARK_QUESTION's button. */
 export const ADD_LINE = 'Add'
 

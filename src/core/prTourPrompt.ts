@@ -99,6 +99,9 @@ export function copyPrompt(c: PrChange & { output: string; skill: string; cwd?: 
   ].join('\n\n')
 }
 
+/** How long writing a tour of `hi` steps takes, about ("about 3 min"; measured: 3 steps ~1 min, 10 steps ~2.5 min). */
+export const writeEstimate = (hi: number) => `about ${Math.max(1, Math.ceil(0.5 + hi * 0.2))} min`
+
 /** The slug Claude writes the tour under, in the staging folder. */
 export const TOUR_SLUG = 'tour'
 

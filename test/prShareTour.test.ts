@@ -125,7 +125,7 @@ test('confirmed first, with what it does; no: nothing is written or committed', 
   try {
     const head = onBranch(r)
     const plans: unknown[] = []
-    const res = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
+    const res = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return undefined } })
     assert.deepEqual(res, { ok: false, step: 'cancelled' })
     assert.equal(plans.length, 1)
     const p = plans[0] as { added: number; collapsed: boolean; branch: string }
@@ -133,6 +133,9 @@ test('confirmed first, with what it does; no: nothing is written or committed', 
     assert.ok(p.added > 10, 'the tour\'s lines')
     assert.equal(r.inClone('status', '--porcelain'), '', 'nothing written')
     assert.equal(r.inClone('rev-parse', 'HEAD'), head)
+    const first = await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async () => 'refresh' })
+    assert.deepEqual(first, { ok: false, step: 'refresh' }, 'Refresh First: the answer comes back, nothing written')
+    assert.equal(r.inClone('status', '--porcelain'), '')
     assert.equal(planText({ added: 559, collapsed: true, branch: 'feat/x' }), 'Adds 1 commit (+559 lines, collapsed on GitHub) to feat/x; CI runs again.')
   } finally { r.cleanup() }
 })
@@ -163,7 +166,7 @@ test('the plan says "collapsed on GitHub" only when the repository marks shared 
   try {
     const head = onBranch(r, { '.gitattributes': `${GENERATED_TOURS}\n` })
     const plans: { collapsed: boolean }[] = []
-    await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
+    await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return undefined } })
     assert.equal(plans[0]?.collapsed, true)
   } finally { r.cleanup() }
 })

@@ -8,17 +8,17 @@ import { markdownAsText } from './markdown'
 type NoteLike = { data: Pick<NoteData, 'messages' | 'target' | 'range'> }
 
 /** Runs of white space as one space, none at the ends. */
-const oneSpaced = (s: string) => s.replace(/\s+/g, ' ').trim()
+export const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** At most `max` characters: a longer text ends in "…". */
-const cut = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 1)}…` : t)
+export const cut = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 1)}…` : t)
 
 /** One line of a markdown message (its first with text), as plain text. Anything but a string (a note file written
  *  by hand or by an old bug) is no text. */
 export function plain(s: unknown, max = 80): string {
   if (typeof s !== 'string') return ''
   const line = s.split('\n').find((x) => x.trim()) ?? ''
-  return cut(oneSpaced(markdownAsText(line)), max)
+  return cut(oneLine(markdownAsText(line)), max)
 }
 
 /** A note as toasts and pickers name it: its first message, as plain text. */
@@ -51,4 +51,4 @@ const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/
 export const isolate = (t: string) => (RTL.test(t) ? `${FSI}${t}${PDI}` : t)
 
 /** A question on one line, at most `max` characters. */
-export const shortQ = (q: string, max = 60) => cut(oneSpaced(q), max)
+export const shortQ = (q: string, max = 60) => cut(oneLine(q), max)
