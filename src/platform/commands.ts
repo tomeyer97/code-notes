@@ -89,10 +89,11 @@ export const Cmd = {
   sortJourneys: 'codeNotes.sortJourneys', // Sort Journeys
   refreshJourney: 'codeNotes.refreshJourney', // Refresh Journey
   journeysHereAll: 'codeNotes.journeysHereAll', // Show All Journeys in This File
-  removePrWorktrees: 'codeNotes.removePrWorktrees', // Remove Pull Request Worktrees
+  removePrWorktrees: 'codeNotes.removePrWorktrees', // Clean Up Review Worktrees…
+  restoreKeptEdits: 'codeNotes.restoreKeptEdits', // Restore Kept Edits…
   addPrTours: 'codeNotes.addPrTours', // Add PR Tours to This Repo
   showPullRequest: 'codeNotes.showPullRequest', // Show the PR Tour
-  removeThisPrWorktree: 'codeNotes.removeThisPrWorktree', // Remove This Pull Request Worktree
+  removeThisPrWorktree: 'codeNotes.removeThisPrWorktree', // Remove This Review Worktree
   openPullRequest: 'codeNotes.openPullRequest', // Open Pull Request…
   writePrTour: 'codeNotes.writePrTour', // Write a Tour of This PR
   refreshPrTour: 'codeNotes.refreshPrTour', // Refresh the PR Tour

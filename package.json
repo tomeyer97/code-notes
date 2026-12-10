@@ -564,7 +564,12 @@
       },
       {
         "command": "codeNotes.removePrWorktrees",
-        "title": "Remove Pull Request Worktrees",
+        "title": "Clean Up Review Worktrees…",
+        "category": "Code Journeys"
+      },
+      {
+        "command": "codeNotes.restoreKeptEdits",
+        "title": "Restore Kept Edits…",
         "category": "Code Journeys"
       },
       {
@@ -579,7 +584,7 @@
       },
       {
         "command": "codeNotes.removeThisPrWorktree",
-        "title": "Remove This Pull Request Worktree",
+        "title": "Remove This Review Worktree",
         "category": "Code Journeys"
       },
       {
@@ -1543,6 +1548,10 @@
         },
         {
           "command": "codeNotes.removePrWorktrees",
+          "when": "workspaceFolderCount > 0"
+        },
+        {
+          "command": "codeNotes.restoreKeptEdits",
           "when": "workspaceFolderCount > 0"
         },
         {

@@ -11,7 +11,7 @@
 //   tour/      the pull request's tour: where it comes from, its line, Refresh, the change marked
 //   page/      the pull request's page (no tour shown), Write a tour of this PR, the sidebar section
 //   share/     Add this tour to the pull request
-//   cleanup/   Remove Pull Request Worktrees, Remove This Worktree
+//   cleanup/   Clean Up Review Worktrees…, Remove This Review Worktree, Restore Kept Edits…
 //   workflow/  Add PR Tours to This Repo
 // Beside this file: what GitHub says of a pull request (github.ts, prInfo.ts) and the feature's small words
 // (prVocab.ts).
@@ -24,6 +24,7 @@ import { registerCommands } from '../platform/registerCommands'
 import { fireAndForget } from '../platform/run'
 import { STATE } from '../platform/state'
 import { removePrWorktreesCommand, removeThisWorktree } from './cleanup/removeCommand'
+import { restoreKeptCommand } from './cleanup/restoreKept'
 import { prInfo } from './github'
 import { openPrLink } from './open/openPr'
 import { openPrCommand } from './open/openPrCommand'
@@ -74,6 +75,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
   }
   registerCommands(context, {
     [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(store),
+    [Cmd.restoreKeptEdits]: () => restoreKeptCommand(store),
     [Cmd.addPrTours]: () => addPrToursCommand(version),
     [Cmd.showPullRequest]: async (arg?: unknown) => {
       const t = here()

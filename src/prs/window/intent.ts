@@ -23,8 +23,10 @@ export interface PrIntent {
   worktree: string
   /** The pull request comes from a fork. */
   fork?: boolean
-  /** One line to show when the window opens (offline, edits kept in a stash). */
+  /** One line to show when the window opens (offline, commits kept on a branch). */
   notice?: string
+  /** The person's edits were put back with conflicts in `files`; `ref` holds them as they were. */
+  conflicts?: { ref: string; files: string[] }
   /** ISO time. */
   createdAt: string
 }
@@ -43,7 +45,7 @@ export function intentFile(storage: string, worktree: string): string {
 export type PrFields = Pick<PrLink, 'host' | 'repo' | 'pr' | 'branch' | 'base' | 'author'>
 
 /** The intent of the pull request `p` (a link, or a worktree's record) for the worktree at `o.worktree`. */
-export function intentOf(p: PrFields, o: { worktree: string; head: string; now: Date } & Pick<PrIntent, 'fork' | 'notice'>): PrIntent {
+export function intentOf(p: PrFields, o: { worktree: string; head: string; now: Date } & Pick<PrIntent, 'fork' | 'notice' | 'conflicts'>): PrIntent {
   return definedOnly({
     repo: p.repo, pr: p.pr, head: o.head, host: p.host, worktree: path.resolve(o.worktree), createdAt: o.now.toISOString(),
     branch: p.branch || undefined,
@@ -51,11 +53,12 @@ export function intentOf(p: PrFields, o: { worktree: string; head: string; now: 
     author: p.author || undefined,
     fork: o.fork || undefined,
     notice: o.notice || undefined,
+    conflicts: o.conflicts,
   })
 }
 
 /** Leaves the intent for the window that will open `worktree`. */
-export async function writeIntent(storage: string, worktree: string, l: PrLink, head: string, now: Date, extra: Pick<PrIntent, 'fork' | 'notice'> = {}): Promise<PrIntent> {
+export async function writeIntent(storage: string, worktree: string, l: PrLink, head: string, now: Date, extra: Pick<PrIntent, 'fork' | 'notice' | 'conflicts'> = {}): Promise<PrIntent> {
   const intent = intentOf(l, { worktree, head, now, ...extra })
   await writeJsonFile(intentFile(storage, worktree), intent)
   return intent

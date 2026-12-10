@@ -1,5 +1,6 @@
-// A clone's pull request worktrees (as prepareWorktree.ts makes them: <name>-pr-<n>, or pr-<n> before): listed with
-// their number, their edited files and the notes the person left in them (git-ignored, so git calls them clean), and
+// A clone's review worktrees (as prepareWorktree.ts makes them: <name>-pr-<n>, or pr-<n> before): listed with their
+// number, their edited files, the notes the person left in them (git-ignored, so git calls them clean) and the edits
+// kept of them from an update (keptEdits.ts), and
 // removed with `git worktree remove`. Ones with edits or notes are removed only when the person confirmed it;
 // cancelling that question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
@@ -8,9 +9,11 @@ import { plural } from '../../core/text'
 import { gitTry, statusPaths } from '../../platform/git'
 import { prOfWorktreeName } from '../../platform/prWorktreeFolder'
 import { realPath } from '../open/cloneGit'
+import { listKept } from '../open/keptEdits'
 
-/** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it. */
-export interface ListedWorktree { path: string; pr: number; dirty: boolean; edited: string[]; notes: number }
+/** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it; `kept`:
+ *  edits of it kept in the clone from an update (they stay when it is removed: Restore Kept Edits…). */
+export interface ListedWorktree { path: string; pr: number; dirty: boolean; edited: string[]; notes: number; kept?: number }
 
 /** The worktree paths of `git worktree list --porcelain` output. */
 export const worktreePaths = (out: string) =>
@@ -42,13 +45,15 @@ export function editedPaths(out: string, notesFolder: string): string[] {
 export async function listPrWorktrees(clone: string, notesFolder = '.code-notes'): Promise<ListedWorktree[]> {
   const list = await gitTry(clone, ['worktree', 'list', '--porcelain'])
   if (!list.ok) return []
+  const kept = new Map<number, number>()
+  for (const k of await listKept(clone)) kept.set(k.pr, (kept.get(k.pr) ?? 0) + 1)
   const out: ListedWorktree[] = []
   for (const wt of worktreePaths(list.out)) {
     const pr = prOfWorktree(clone, wt)
     if (pr === undefined) continue
     const status = await gitTry(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all'])
     const edited = status.ok ? editedPaths(status.out, notesFolder) : []
-    out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder) })
+    out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder), ...(kept.get(pr) ? { kept: kept.get(pr) } : {}) })
   }
   return out.sort((a, b) => a.pr - b.pr)
 }
@@ -89,10 +94,21 @@ export function lostWork(w: ListedWorktree): string[] {
 export const atRiskLine = (ws: readonly ListedWorktree[]): string =>
   ws.map((w) => `#${w.pr} has ${lostWork(w).join(' and ')}`).join('; ')
 
-/** "Removed 2 pull request worktrees. Kept #7 (open in a window)." */
-export function removalSummary(removed: readonly number[], open: readonly number[]): string {
+/** "#1 and #3": pull requests by number. */
+const numbers = (ns: readonly number[]) => shortList(ns.map((n) => `#${n}`))
+
+/** What removing leaves of `ws`' edits kept from an update (not lost: Restore Kept Edits… brings them back); '' for
+ *  none. */
+export const keptLine = (ws: readonly Pick<ListedWorktree, 'pr' | 'kept'>[]): string => {
+  const prs = ws.filter((w) => w.kept).map((w) => w.pr)
+  return prs.length ? `Edits of ${numbers(prs)} kept from an update stay: Restore Kept Edits….` : ''
+}
+
+/** "Removed 2 review worktrees. Kept #7 (open in a window)." and what stays of kept edits. */
+export function removalSummary(removed: readonly number[], open: readonly number[], kept = ''): string {
   const parts = []
-  if (removed.length) parts.push(`Removed ${plural(removed.length, 'pull request worktree')}.`)
+  if (removed.length) parts.push(`Removed ${plural(removed.length, 'review worktree')}.`)
   if (open.length) parts.push(`Kept ${open.map((n) => `#${n}`).join(', ')} (open in a window).`)
+  if (removed.length && kept) parts.push(kept)
   return parts.join(' ')
 }

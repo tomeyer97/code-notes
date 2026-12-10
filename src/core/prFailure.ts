@@ -6,12 +6,14 @@ export { prLabel }
 
 /** What can go wrong between the link and the open window. */
 export type PrFailureKind =
-  | 'gitMissing' | 'network' | 'prNotFound' | 'repoNotFound' | 'notGitHub' | 'cloneTargetExists' | 'worktreeFolderTaken' | 'git'
+  | 'gitMissing' | 'network' | 'prNotFound' | 'repoNotFound' | 'notGitHub' | 'cloneTargetExists' | 'worktreeFolderTaken'
+  | 'worktreeFolderBad' | 'git'
 
 /** A failure the flow stops on (thrown by its steps, shown once by the caller). `folder`: the folder it is about,
- *  when the message names one (the worktree's folder that is taken). */
+ *  when the message names one (the worktree's folder that is taken, the worktrees' folder that can't be made); `why`:
+ *  why, in words ("permission denied"). */
 export class PrFailure extends Error {
-  constructor(readonly kind: PrFailureKind, readonly detail = '', readonly folder?: string) {
+  constructor(readonly kind: PrFailureKind, readonly detail = '', readonly folder?: string, readonly why?: string) {
     super(detail ? `${kind}: ${detail}` : kind)
   }
 }
@@ -26,8 +28,8 @@ export function failureOfGit(stderr: string, spawnFailed = false): PrFailureKind
   return 'git'
 }
 
-/** The one message shown for a failure (`folder`: the PrFailure's). */
-export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>, folder?: string): string {
+/** The one message shown for a failure (`folder`, `why`: the PrFailure's). */
+export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo' | 'host'>, folder?: string, why?: string): string {
   const what = `Couldn't open pull request ${prLabel(l)}`
   switch (kind) {
     case 'gitMissing': return `${what}: git is not installed or not on the PATH. Install git, then click the link again.`
@@ -38,6 +40,8 @@ export function failureMessage(kind: PrFailureKind, l: Pick<PrLink, 'pr' | 'repo
     case 'notGitHub': return `${what}: the clone's remote is not ${l.repo} on ${l.host}. Pick a clone of that repository.`
     case 'cloneTargetExists': return `${what}: the folder to clone into already exists. Choose "I have it" and locate it, or pick another folder.`
     case 'worktreeFolderTaken': return `${what}: its worktree folder${folder ? ` (${folder})` : ''} holds something else. Move it away, then click the link again.`
+    // Its button opens the Worktree Folder setting (src/prs/open/openPr.ts).
+    case 'worktreeFolderBad': return `Couldn't create the review folder ${folder ?? ''}${why ? ` (${why})` : ''}.`
     case 'git': return `${what}: git failed. The Code Journeys output has the details.`
   }
 }

@@ -20,7 +20,7 @@ import { writeIntent } from '../window/intent'
 import { isOpenHere, openFolders } from '../window/openFolders'
 import { forgetRecent } from '../window/recents'
 import {
-  checkedOutHere, dirtyQuestion, hostQuestion, KEEP_EDITS, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
+  checkedOutHere, dirtyQuestion, hostQuestion, keepButton, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
   ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, switchQuestion,
 } from './openTexts'
 import { recordOf, type ReviewStore } from '../window/prRecords'
@@ -101,7 +101,8 @@ function cloneSources(l: PrLink, store: ReviewStore): CloneSources {
 /** Edits in the worktree and the pull request moved on: update keeping them, or cancel (a modal). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
   const q = dirtyQuestion(worktreeName(l), info)
-  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, KEEP_EDITS)) === KEEP_EDITS ? 'keep' : undefined
+  const keep = keepButton(info)
+  return (await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, keep)) === keep ? 'keep' : undefined
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
@@ -166,12 +167,13 @@ async function openPr(link: PrLink, deps: OpenPrDeps): Promise<boolean> {
   const wt = await prepareWorktree(clone.dir, clone.remote, l, {
     askDirty: (info) => askDirty(l, info), log: (s) => log().info(s), folders: worktreeFolders(clone.dir, deps.store.storage), notesFolder: folderName(),
     recordedFork: async (p) => (await deps.store.read(p))?.fork,
+    recordedHead: async (p) => (await deps.store.read(p))?.head,
   })
   if (!wt) return false
   log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : wt.fork === undefined ? ' (fork or not: unknown offline)' : ''}`)
-  await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date() }))
+  await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date(), head: wt.head }))
   const notice = openedNotice(wt)
-  await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice })
+  await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice, ...(wt.kept ? { conflicts: wt.kept } : {}) })
   await openWindow(l, wt, deps)
   return true
 }
@@ -207,10 +209,15 @@ async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<bool
   return true
 }
 
-/** A pull request that couldn't be opened, said in `message`; `onGitHub`: with Open on GitHub (its page there). */
-export async function showPrFailure(message: string, l: Pick<PrLink, 'host' | 'repo' | 'pr'>, onGitHub: boolean): Promise<void> {
-  const a = await showError(message, ...(onGitHub ? [ON_GITHUB] : []))
+/** The button of a worktree folder that can't be used: the setting. */
+const CHANGE_FOLDER = 'Change Worktree Folder'
+
+/** A pull request that couldn't be opened, said in `message`; `onGitHub`: with Open on GitHub (its page there);
+ *  `setting`: with Change Worktree Folder. */
+export async function showPrFailure(message: string, l: Pick<PrLink, 'host' | 'repo' | 'pr'>, onGitHub: boolean, setting = false): Promise<void> {
+  const a = await showError(message, ...(onGitHub ? [ON_GITHUB] : []), ...(setting ? [CHANGE_FOLDER] : []))
   if (onGitHub && a === ON_GITHUB) await vscode.env.openExternal(vscode.Uri.parse(prWebUrl(l)))
+  if (a === CHANGE_FOLDER) await vscode.commands.executeCommand('workbench.action.openSettings', 'codeNotes.pullRequests.worktreeFolder')
 }
 
 /** The /pr link: opened, with progress; a failure shown once, in words (not waited for: a window taking handed links
@@ -227,6 +234,7 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
     const missing = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound'
-    fireAndForget(showPrFailure(failureMessage(f?.kind ?? 'git', l, f?.folder), l, missing), 'pull request: failure')
+    const message = failureMessage(f?.kind ?? 'git', l, f?.folder, f?.why)
+    fireAndForget(showPrFailure(message, l, missing, f?.kind === 'worktreeFolderBad'), 'pull request: failure')
   }
 }

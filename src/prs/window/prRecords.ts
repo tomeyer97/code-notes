@@ -30,6 +30,10 @@ export interface PrRecord {
   state?: PrState
   /** When the worktree was made or last opened (ISO). */
   seen: string
+  /** The commit the worktree was last put at (commits on top of it are the person's own). */
+  head?: string
+  /** The person closed the tour (Close the PR Tour): it stays closed after a reload, until it is asked for. */
+  closed?: boolean
   /** The tour the person was reading last (theirs, or the author's): it opens again after a reload. */
   tour?: RecordedTour
 }
@@ -38,9 +42,9 @@ export interface PrRecord {
 export const isDone = (r: Pick<PrRecord, 'state'> | undefined) => r?.state === 'merged' || r?.state === 'closed'
 
 /** The record of the pull request `p` (a link, or a window's intent) for its worktree at `worktree`, seen `now`. */
-export function recordOf(p: PrFields, o: { worktree: string; fork?: boolean; now: Date }): PrRecord {
+export function recordOf(p: PrFields, o: { worktree: string; fork?: boolean; now: Date; head?: string }): PrRecord {
   return definedOnly({
-    worktree: o.worktree, host: p.host, repo: p.repo, pr: p.pr, seen: o.now.toISOString(),
+    worktree: o.worktree, host: p.host, repo: p.repo, pr: p.pr, seen: o.now.toISOString(), head: o.head,
     branch: p.branch || undefined,
     base: p.base || undefined,
     author: p.author || undefined,

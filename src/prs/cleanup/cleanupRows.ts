@@ -1,6 +1,6 @@
-// The rows of "Remove Pull Request Worktrees", worked out (no vscode: unit-tested): each worktree by its pull request's
-// title, state and age; what removing it would lose; open in a window (kept). Done pull requests (merged, closed; or,
-// when GitHub can't be asked, untouched for STALE_DAYS) come picked.
+// The rows of "Clean Up Review Worktrees…", worked out (no vscode: unit-tested): each worktree by its pull request's
+// title, state and age; what removing it would lose; open in a window (kept), this window's own (close it first).
+// Done pull requests (merged, closed; or, when GitHub can't be asked, untouched for STALE_DAYS) come picked.
 import { plural } from '../../core/text'
 import { lostWork, type ListedWorktree } from './listWorktrees'
 import { isDone, type PrRecord } from '../window/prRecords'
@@ -19,11 +19,11 @@ export const ageText = (ms: number) => {
 }
 
 /** A worktree's row: "#2 · Fix README typos" (the title, else the branch), "open · today · shop" (the repository only
- *  when the list has several). `seen`: when it was last opened (ms); `open`: a window has it. */
-export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { seen: number; now: number; open: boolean; repo?: string }): CleanupRow {
+ *  when the list has several). `seen`: when it was last opened (ms); `open`: a window has it (`here`: this one). */
+export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { seen: number; now: number; open: boolean; here?: boolean; repo?: string }): CleanupRow {
   const state = rec?.state
   const age = o.now - o.seen
-  const risk = [...lostWork(w), ...(o.open ? ['open in a window: kept'] : [])]
+  const risk = [...lostWork(w), ...(o.here ? ['this window: close it first'] : o.open ? ['open in a window: kept'] : [])]
   return {
     label: prRowLabel(w.pr, rec?.title ?? rec?.branch),
     description: [state, ageText(age), o.repo].filter(Boolean).join(' · '),

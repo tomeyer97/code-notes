@@ -8,11 +8,11 @@ import * as fs from 'fs'
 import * as path from 'path'
 import * as os from 'os'
 import { execFileSync } from 'child_process'
-import { PrFailure } from '../src/core/prFailure'
+import { failureMessage, PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
-import { depsMissing, prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/open/prepareWorktree'
-import { dirtyQuestion, fileList, openedNotice } from '../src/prs/open/openTexts'
-import { applyEdits, dropEdits, keptRef, KEPT_REFS, saveEdits } from '../src/prs/open/keptEdits'
+import { depsMissing, localCommits, prepareWorktree, systemFolder, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/open/prepareWorktree'
+import { conflictQuestion, dirtyQuestion, fileList, keepButton, openedNotice } from '../src/prs/open/openTexts'
+import { applyEdits, dropEdits, keptFiles, keptRef, KEPT_REFS, listKept, saveEdits } from '../src/prs/open/keptEdits'
 import './helpers/realGit'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 
@@ -22,6 +22,7 @@ const at = (r: PrRepos, pr = 1) => worktreePath(worktreesFolder(r.clone), { repo
 /** Deps that answer the dirty question with `answer` and record what was asked and logged. */
 function deps(answer?: DirtyAnswer, folders?: { same: string; fork: string }) {
   const asked: DirtyInfo[] = [], logged: string[] = []
+  // (`folders`, `now`, `recordedHead` given by the test when it needs them.)
   return { asked, logged, askDirty: async (i: DirtyInfo) => { asked.push(i); return answer }, log: (s: string) => { logged.push(s) }, ...(folders ? { folders } : {}) }
 }
 
@@ -148,9 +149,78 @@ test('update keeping edits that conflict with the new commits: the ref stays, an
     const second = r.pushPr(1, { 'feature.js': 'v2\n' })
     fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
     const kept = await prepareWorktree(r.clone, 'origin', link(second), { ...deps('keep'), now: () => new Date('2026-12-10T14:19:22Z') })
-    assert.deepEqual(kept?.kept, { ref: 'refs/code-notes/kept/pr-1-20261210-141922' })
+    assert.deepEqual(kept?.kept, { ref: 'refs/code-notes/kept/pr-1-20261210-141922', files: ['feature.js'] }, 'the files with markers named')
     assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'never on the stash list')
-    assert.equal(openedNotice(kept!), 'Your edits conflict with the new commits (markers in the files). As they were: git stash apply refs/code-notes/kept/pr-1-20261210-141922')
+    assert.equal(openedNotice(kept!), undefined, 'a question of its own (conflictQuestion), not a line that fades')
+    assert.deepEqual(conflictQuestion(['src/feature.js']), {
+      message: 'Your edits conflict with the new commits in feature.js.',
+      detail: 'The files have conflict markers. Your edits as they were: Restore Kept Edits….',
+      open: 'Open feature.js',
+    })
+    assert.equal(conflictQuestion(['a.js', 'b.js']).open, 'Open the Files')
+    const listed = await listKept(r.clone)
+    assert.deepEqual(listed.map((k) => [k.ref, k.pr, k.at?.toISOString()]), [['refs/code-notes/kept/pr-1-20261210-141922', 1, '2026-12-10T14:19:22.000Z']])
+    assert.deepEqual(await keptFiles(r.clone, listed[0].sha), ['feature.js'])
+  } finally { r.cleanup() }
+})
+
+test('commits of the person\'s own in a review worktree: asked about, then kept on a branch before it moves', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(2, { 'README.md': 'v1\n' })
+    const wt = (await prepareWorktree(r.clone, 'origin', link(first, 2), deps()))!.path
+    wtGit(wt, 'config', 'user.email', 'bob@example.com')
+    wtGit(wt, 'config', 'user.name', 'Bob')
+    fs.writeFileSync(path.join(wt, 'README.md'), 'mine\n')
+    wtGit(wt, 'commit', '-qam', 'Bob: local suggestion')
+    const mine = wtGit(wt, 'rev-parse', 'HEAD')
+    const second = r.pushPr(2, { 'other.md': 'x\n' })
+    const now = () => new Date('2026-12-10T18:12:38Z')
+
+    const cancelled = { ...deps(undefined), now, recordedHead: async () => first }
+    assert.equal(await prepareWorktree(r.clone, 'origin', link(second, 2), cancelled), undefined)
+    assert.deepEqual(cancelled.asked[0].commits, [{ sha: mine, subject: 'Bob: local suggestion' }])
+    assert.equal(cancelled.asked[0].branch, 'pr-2-local-20261210-1812')
+    assert.deepEqual(cancelled.asked[0].files, [])
+    assert.equal(wtGit(wt, 'rev-parse', 'HEAD'), mine, 'cancel: left as it was')
+    const q = dirtyQuestion('hello-pr-2', cancelled.asked[0])
+    assert.equal(q.message, 'hello-pr-2 has 1 commit of yours ("Bob: local suggestion").')
+    assert.match(q.detail, /Update moves the worktree to the new head and keeps your commit on branch pr-2-local-20261210-1812\.$/)
+    assert.equal(keepButton(cancelled.asked[0]), 'Update, Keep My Commits')
+
+    const kept = await prepareWorktree(r.clone, 'origin', link(second, 2), { ...deps('keep'), now, recordedHead: async () => first })
+    assert.deepEqual([kept?.state, kept?.head, kept?.branch], ['moved', second, 'pr-2-local-20261210-1812'])
+    assert.equal(r.inClone('rev-parse', 'pr-2-local-20261210-1812'), mine, 'the commit is on a branch, not only in the reflog')
+    assert.equal(openedNotice(kept!), 'Your commits are on branch pr-2-local-20261210-1812.')
+
+    // Not known where it was put (an older record): the person's own commits are told by their git identity.
+    assert.deepEqual(await localCommits(wt, mine, second, undefined), [{ sha: mine, subject: 'Bob: local suggestion' }])
+    assert.deepEqual(await localCommits(wt, second, second, first), [], 'none at the head')
+  } finally { r.cleanup() }
+})
+
+test('a worktree folder that can\'t be used is said, naming it, before anything waits on it: a system folder, no permission', async () => {
+  const r = prRepos()
+  try {
+    const sha = r.pushPr(1, { 'a.js': 'x\n' })
+    assert.equal(systemFolder('/proc/no-such'), process.platform === 'win32' ? undefined : 'a system folder')
+    assert.equal(systemFolder('/home/me/reviews'), undefined)
+    if (process.platform !== 'win32') {
+      const sys = { same: '/proc/no-such-folder', fork: '/proc/no-such-folder' }
+      await assert.rejects(prepareWorktree(r.clone, 'origin', link(sha), deps(undefined, sys)),
+        (e) => e instanceof PrFailure && e.kind === 'worktreeFolderBad' && e.folder === sys.same && e.why === 'a system folder')
+      const locked = path.join(r.root, 'locked')
+      fs.mkdirSync(locked)
+      fs.chmodSync(locked, 0o500)
+      const inside = path.join(locked, 'reviews')
+      try {
+        if (process.getuid?.() !== 0) {
+          await assert.rejects(prepareWorktree(r.clone, 'origin', link(sha), deps(undefined, { same: inside, fork: inside })),
+            (e) => e instanceof PrFailure && e.kind === 'worktreeFolderBad' && e.why === 'permission denied')
+          assert.equal(failureMessage('worktreeFolderBad', link(sha), inside, 'permission denied'), `Couldn't create the review folder ${inside} (permission denied).`)
+        }
+      } finally { fs.chmodSync(locked, 0o700) }
+    }
   } finally { r.cleanup() }
 })
 

@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { PrLink } from '../src/core/prLink'
-import { atRiskLine, editedPaths, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/cleanup/listWorktrees'
+import { atRiskLine, editedPaths, keptLine, listPrWorktrees, prOfWorktree, removalSummary, removePrWorktrees } from '../src/prs/cleanup/listWorktrees'
 import { ageText, cleanupRow, STALE_DAYS } from '../src/prs/cleanup/cleanupRows'
 import { prepareWorktree, worktreePath, worktreesFolder } from '../src/prs/open/prepareWorktree'
 import { prRepos, type PrRepos } from './helpers/prRepo'
@@ -62,10 +62,14 @@ test('removing: when some would lose edits or notes, one question; cancelling it
   } finally { r.cleanup() }
 })
 
-test('the summary says what was removed and what was kept (open in a window)', () => {
-  assert.equal(removalSummary([1], []), 'Removed 1 pull request worktree.')
-  assert.equal(removalSummary([1, 4], [2, 9]), 'Removed 2 pull request worktrees. Kept #2, #9 (open in a window).')
+test('the summary says what was removed and what was kept (open in a window); edits kept from an update stay, said', () => {
+  assert.equal(removalSummary([1], []), 'Removed 1 review worktree.')
+  assert.equal(removalSummary([1, 4], [2, 9]), 'Removed 2 review worktrees. Kept #2, #9 (open in a window).')
   assert.equal(removalSummary([], []), '')
+  const kept = keptLine([{ pr: 1, kept: 1 }, { pr: 3 }, { pr: 4, kept: 2 }])
+  assert.equal(kept, 'Edits of #1 and #4 kept from an update stay: Restore Kept Edits….')
+  assert.equal(removalSummary([1], [], kept), `Removed 1 review worktree. ${kept}`)
+  assert.equal(keptLine([{ pr: 3 }]), '')
 })
 
 test('the picker\'s rows: title, state, age; done ones picked; one open in a window never picked, and said', () => {
@@ -79,6 +83,8 @@ test('the picker\'s rows: title, state, age; done ones picked; one open in a win
   assert.deepEqual(cleanupRow(w, { ...rec, title: undefined, state: undefined, branch: 'feature/refunds' }, { seen: now, now, open: false }).label, '#3 · feature/refunds', 'no title: the branch')
   const open = cleanupRow({ ...w, notes: 2 }, rec, { seen: now, now, open: true })
   assert.deepEqual([open.picked, open.detail], [false, '$(warning) 2 notes of yours · open in a window: kept'])
+  const here = cleanupRow({ ...w, edited: ['a.js', 'b.js'], dirty: true }, rec, { seen: now, now, open: true, here: true })
+  assert.deepEqual([here.picked, here.detail], [false, '$(warning) 2 edited files (a.js and b.js) · this window: close it first'], 'this window\'s own is listed, never picked')
   assert.equal(ageText(0), 'today')
 })
 

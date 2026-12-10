@@ -1,7 +1,7 @@
 // What opening a pull request says, in words (no vscode: unit-tested): its progress title, the questions on the way (a
 // host other than github.com, the person's own checkout of the branch, edits in its worktree, unsaved files before
-// the window switches), each with its buttons, and the one line after it opened (offline, edits that conflicted and
-// are kept).
+// the window switches, a tour being written), each with its buttons, and what is said after it opened (offline, the
+// person's commits kept on a branch, edits that conflicted).
 import { baseName, shortList } from '../../core/changedFiles'
 import { prLabel } from '../../core/prFailure'
 import { shortSha, type PrLink } from '../../core/prLink'
@@ -48,28 +48,56 @@ export const switchQuestion = (pr: number, unsaved: readonly string[]): Question
   detail: `${fileList(unsaved)} ${unsaved.length === 1 ? 'has' : 'have'} unsaved changes.`,
 })
 
+/** A tour of the window's pull request is being written: switching stops it. */
+export const SWITCH_ANYWAY = 'Switch Anyway'
+export const writingQuestion = (writing: number, pr: number): Question => ({
+  message: `A tour of #${writing} is being written.`,
+  detail: `Switching this window to #${pr} stops it.`,
+})
+
 /** The window didn't switch (the person cancelled, or a file stayed unsaved). */
 export const notOpened = (pr: number) => `Pull request #${pr} was not opened.`
 
-/** The answer to the question about edits: update and keep them (the only one but cancel). */
+/** The answer to the question about edits (and the person's own commits): update and keep them (the only one but
+ *  cancel). */
 export const KEEP_EDITS = 'Update, Keep My Edits'
+export const KEEP_COMMITS = 'Update, Keep My Commits'
+export const keepButton = (info: Pick<DirtyInfo, 'files'>) => (info.files.length ? KEEP_EDITS : KEEP_COMMITS)
 
-/** The question about edits: the files, and how far the pull request moved ("a1b2c3d → e4f5a6b"). */
+/** "1 commit of yours ("Fix typo")", "3 commits of yours". */
+const yourCommits = (cs: readonly { subject: string }[]) =>
+  `${plural(cs.length, 'commit')} of yours${cs.length === 1 ? ` ("${cs[0].subject.slice(0, 60)}")` : ''}`
+
+/** The question about edits and the person's own commits: the files, the commits, how far the pull request moved
+ *  ("a1b2c3d → e4f5a6b"), and where each is kept. */
 export function dirtyQuestion(name: string, info: DirtyInfo): { message: string; detail: string } {
   const n = info.files.length
+  const commits = info.commits ?? []
   const shas = `${shortSha(info.from)} → ${shortSha(info.to)}`
   const moved = info.rewritten
     ? `The pull request was force-pushed (${shas}).`
     : `The pull request has ${info.newCommits ? plural(info.newCommits, 'new commit') : 'new commits'} (${shas}).`
+  const has = [n ? `${plural(n, 'edited file')}: ${fileList(info.files)}` : '', commits.length ? yourCommits(commits) : ''].filter(Boolean)
+  const keeps = [commits.length && info.branch ? `keeps your ${commits.length === 1 ? 'commit' : 'commits'} on branch ${info.branch}` : '', n ? 'puts your edits back' : '']
   return {
-    message: `${name} has ${plural(n, 'edited file')}: ${fileList(info.files)}.`,
-    detail: `${moved} Update moves the worktree to the new head and puts your edits back.`,
+    message: `${name} has ${has.join(' and ')}.`,
+    detail: `${moved} Update moves the worktree to the new head and ${keeps.filter(Boolean).join(' and ')}.`,
   }
 }
 
-/** The one line to show once the pull request opened, if any. */
-export function openedNotice(wt: Pick<PrWorktree, 'head' | 'offline' | 'kept'>): string | undefined {
+/** The one line to show once the pull request opened, if any (edits that conflicted are a question of their own:
+ *  conflictQuestion). */
+export function openedNotice(wt: Pick<PrWorktree, 'head' | 'offline' | 'branch'>): string | undefined {
   if (wt.offline) return `Offline: showing ${shortSha(wt.head)}; the pull request may have moved on.`
-  if (wt.kept) return `Your edits conflict with the new commits (markers in the files). As they were: git stash apply ${wt.kept.ref}`
+  if (wt.branch) return `Your commits are on branch ${wt.branch}.`
   return undefined
+}
+
+/** Kept edits that conflict with the new commits: the files named, Open; the edits as they were are a command away. */
+export function conflictQuestion(files: readonly string[]): Question & { open: string } {
+  return {
+    message: files.length ? `Your edits conflict with the new commits in ${fileList(files)}.` : 'Your edits conflict with the new commits.',
+    detail: 'The files have conflict markers. Your edits as they were: Restore Kept Edits….',
+    open: files.length === 1 ? `Open ${fileList(files)}` : 'Open the Files',
+  }
 }
