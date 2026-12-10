@@ -133,8 +133,8 @@ function tourButton(a, post) {
  */
 export function prTourLines(pr, post) {
   if (!pr) return []
-  /** @type {(TourAction & { shown: boolean })[]} */
   const adding = !!pr.addSteps?.adding
+  /** @type {(TourAction & { shown: boolean })[]} */
   const acts = [
     {
       shown: !!pr.addSteps, cls: 'praddsteps', action: 'addSteps', disabled: adding,
