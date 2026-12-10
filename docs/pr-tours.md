@@ -149,11 +149,16 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   `web/open/page.ts` and `src/core/prLink.ts` (`npm run build`, committed, checked up to date), so it checks the
   fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-notes/pr?…` link itself. A bad
   value: "This link can't be opened" and which value, no navigation.
-- **What the reader sees**: "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once.
-  If the page still has the focus 2 s later (nothing took it), or gets it back, it shows **Nothing happened?**:
-  install Code Journeys (Marketplace, Open VSX), **Try again**, and "VS Code may be asking for permission: look at its
-  window" (VS Code's "Allow 'Code Journeys' to open this URI?" can sit behind the browser). One line for people without
-  VS Code links to the README.
+- **What the reader sees**: "‹ Back to pull request #N" (a link to the pull request, built from the checked values),
+  then "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once. A host other than
+  github.com is named ("… from example.com", "‹ Back to pull request #N on example.com"), as VS Code's own question
+  names it. 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
+  pull request #N of owner/name in VS Code · You can close this tab." with a quiet **Didn't open?**; if it still has the
+  focus (nothing took it), or gets it back without having lost it (a background tab), **Nothing happened?**: install
+  Code Journeys or update it to 0.28 or later (older versions ignore the link; Marketplace, Open VSX), **Try again**,
+  and "VS Code may be asking for permission: look at its window" (VS Code's "Allow 'Code Journeys' to open this
+  URI?" can sit behind the browser). A line for a phone or a reader without VS Code links the pull request on GitHub,
+  and the README. GitHub Markdown can't make the badge open a new tab, so the back link is the way back.
 - **The page itself**: static HTML, CSS and one script from the same origin; a CSP meta (`default-src 'none';
   script-src 'self'; style-src 'self'; img-src 'self'`), no inline script, nothing from elsewhere (no fonts, no
   analytics); light and dark; works from 320 px up. `test/open-page/check.mjs` (CI) runs it in Chromium with every
@@ -233,7 +238,7 @@ Ones with edits or with the person's notes (git-ignored, so git calls them clean
 removes none. Personal tours live outside the worktree, so removing it never loses one.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
-offers the install links and **Try again**.
+offers the install links (or an update to 0.28 or later) and **Try again**.
 
 ### 4. Where the tour comes from
 

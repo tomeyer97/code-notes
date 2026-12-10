@@ -1,7 +1,8 @@
 // The open page (docs/open/) in Chromium (Playwright), served over http as GitHub Pages serves it (CSP 'self' needs a
 // real origin): a good fragment opens exactly the vscode:// link the extension's rules build from it (and only that),
-// a bad one shows why and goes nowhere, for every case of test/prLinkCases.ts; the help shows when the page still has
-// the focus 2 s later; Try again opens the link again; no console errors; nothing wider than the window at 375 and
+// a bad one shows why and goes nowhere, for every case of test/prLinkCases.ts; a good one links back to the pull request
+// and names a host other than github.com; the help shows when the page still has the focus 2 s later, "Opened … You can
+// close this tab" when it lost it (VS Code took it); Try again opens the link again; no console errors; nothing wider than the window at 375 and
 // 1440 px, light and dark. `npm run build` first (the cases and the rules come from out/). Screenshots go to the
 // folder given (optional).
 // Usage: node test/open-page/check.mjs [screenshot-dir]   (CHROME=<a Chromium binary>, PLAYWRIGHT=… as test/harness)
@@ -74,6 +75,20 @@ const overflow = (page) => page.evaluate(() => {
 
 const visible = (page, sel) => page.locator(sel).isVisible()
 
+/** The pull request's page, and how the page names it, for a link. */
+const prUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`
+const nameOf = (l) => `${prName(l)}${l.host === 'github.com' ? '' : ` from ${l.host}`}`
+const backText = (l) => `‹ Back to pull request #${l.pr}${l.host === 'github.com' ? '' : ` on ${l.host}`}`
+
+/** The links back to the pull request (top, and the line for a phone or no VS Code): there and right. */
+async function checkBack(page, l, name) {
+  const back = page.locator('#back')
+  if (!(await back.isVisible()) || (await back.getAttribute('href')) !== prUrl(l) || (await back.textContent()) !== backText(l)) {
+    fail(`${name}: back link "${await back.textContent()}" → ${await back.getAttribute('href')}`)
+  }
+  if (!(await visible(page, '#elsewhere')) || (await page.locator('#github').getAttribute('href')) !== prUrl(l)) fail(`${name}: no "Review the pull request on GitHub" for a phone`)
+}
+
 async function goodLink(browser, base, width, scheme) {
   const q = PARITY_CASES[1]
   const want = parsePrLink(q)
@@ -84,13 +99,16 @@ async function goodLink(browser, base, width, scheme) {
     await page.waitForTimeout(300)
     if (JSON.stringify(opened) !== JSON.stringify([prLinkUri(want.link)])) fail(`${name}: opened ${JSON.stringify(opened)}, not exactly the link`)
     const title = await page.locator('h1').textContent()
-    if (title !== `Opening pull request ${prName(want.link)} in VS Code…`) fail(`${name}: heading "${title}"`)
+    if (title !== `Opening pull request ${nameOf(want.link)} in VS Code…`) fail(`${name}: heading "${title}"`)
+    if (!title.includes(' from git.example.com ')) fail(`${name}: the host is not named: "${title}"`)
+    await checkBack(page, want.link, name)
     if (await visible(page, '#help')) fail(`${name}: the help shows before VS Code had its 2 s`)
     if (OUT) await page.screenshot({ path: path.join(OUT, `opening-${name}.png`), fullPage: true })
     await page.waitForTimeout(2000)
     if (!(await page.evaluate(() => document.hasFocus()))) fail(`${name}: the page has no focus in this browser: the help check means nothing`)
     if (!(await visible(page, '#help'))) fail(`${name}: no help 2.5 s later with the focus still here`)
-    for (const text of ['Nothing happened?', 'Marketplace', 'Open VSX', 'Try again', 'VS Code may be asking for permission: look at its window.']) {
+    if (await visible(page, '#done')) fail(`${name}: "You can close this tab" with the focus still here`)
+    for (const text of ['Nothing happened?', 'update it to 0.28 or later', 'Marketplace', 'Open VSX', 'Try again', 'VS Code may be asking for permission: look at its window.']) {
       if (!(await page.locator('#help').getByText(text, { exact: false }).isVisible())) fail(`${name}: the help has no "${text}"`)
     }
     for (const o of await overflow(page)) fail(`${name}: ${o}`)
@@ -110,6 +128,31 @@ async function goodLink(browser, base, width, scheme) {
   } finally { await close() }
 }
 
+/**
+ * VS Code took the focus (the window's blur, as when it opens): "Opened … in VS Code", "You can close this tab", no
+ * help; "Didn't open?" brings the help. A github.com link: no host named.
+ */
+async function opened(browser, base) {
+  const q = PARITY_CASES[0]
+  const l = parsePrLink(q).link
+  const { page, errors, close } = await newPage(browser, 375, 'light')
+  try {
+    await open(page, `${base}#${q}`)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.waitForTimeout(2300)
+    const title = await page.locator('h1').textContent()
+    if (title !== `Opened pull request ${prName(l)} in VS Code`) fail(`opened: heading "${title}"`)
+    await checkBack(page, l, 'opened')
+    if (!(await visible(page, '#done')) || !(await page.locator('#done').textContent()).includes('You can close this tab.')) fail('opened: no "You can close this tab."')
+    if (await visible(page, '#help')) fail('opened: the help shows although VS Code took the focus')
+    for (const o of await overflow(page)) fail(`opened at 375: ${o}`)
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'opened-375-light.png'), fullPage: true })
+    await page.locator('#notopened').dispatchEvent('click')
+    if (!(await visible(page, '#help')) || (await visible(page, '#done'))) fail('opened: "Didn\'t open?" doesn\'t bring the help')
+    if (errors.length) fail(`opened: console: ${errors.join(' | ')}`)
+  } finally { await close() }
+}
+
 /** Every case: the extension's answer, and the page's (opened exactly that link, or shown why and opened nothing). */
 async function parity(browser, base) {
   const { page, opened, errors, close } = await newPage(browser, 375, 'light')
@@ -126,6 +169,7 @@ async function parity(browser, base) {
         const why = await page.locator('#why').textContent()
         if (!(await visible(page, '#why')) || why !== `Its "${want.error.param}" value is ${want.error.reason}. Use the link in the pull request again.`) fail(`"${q}": why "${why}"`)
         if ((await page.locator('h1').textContent()) !== 'This link can\'t be opened') fail(`"${q}": heading`)
+        if ((await visible(page, '#back')) || (await visible(page, '#elsewhere'))) fail(`"${q}": a bad link links back`)
       }
     }
     // A bad link never shows the help (nothing was tried), and stays put.
@@ -149,6 +193,7 @@ const base = `http://127.0.0.1:${server.address().port}/code-notes/open/`
 const browser = await launchChromium()
 try {
   for (const width of [375, 1440]) for (const scheme of ['light', 'dark']) await goodLink(browser, base, width, scheme)
+  await opened(browser, base)
   await parity(browser, base)
 } finally {
   await browser.close()
