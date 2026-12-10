@@ -72,7 +72,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
       await (isOtherTour(arg) ? t.openOther() : t.show())
       win.view.refresh()
     },
-    [Cmd.removeThisPrWorktree]: () => (win.current ? removeThisWorktree(win.current.ctx.worktree, store) : undefined),
+    [Cmd.removeThisPrWorktree]: () => (win.current ? removeThisWorktree(win.current.worktree, store) : undefined),
     [Cmd.openPullRequest]: () => openPrCommand(prInfo, (query) => openPrLink(query, win.deps)),
     [Cmd.writePrTour]: () => here()?.writeOwn(),
     [Cmd.refreshPrTour]: () => here()?.refreshShown(),

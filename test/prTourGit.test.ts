@@ -6,7 +6,7 @@ import { addedBy, branchIsHere, commitsBehind, countedCommits, diffHunks, headOf
 import { checkedOut } from '../src/prs/cloneGit'
 import { prRepos } from './helpers/prRepo'
 import { REF } from './helpers/prTours'
-import { sinceWritten, standing } from '../src/prs/tourBar'
+import { newCommits, standing } from '../src/prs/tourBar'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -151,11 +151,10 @@ test('checkedOut: the branch the folder has, and at which commit when asked', as
   } finally { r.cleanup() }
 })
 
-test('sinceWritten: from the commit the tour was written for to the head, only when the head moved on', () => {
-  const pr = { ...REF, head: 'a'.repeat(40) }
-  assert.deepEqual(sinceWritten({ pr }, 'b'.repeat(40)), { from: 'a'.repeat(40), to: 'b'.repeat(40) })
-  assert.equal(sinceWritten({ pr }, 'a'.repeat(40)), undefined)
-  assert.equal(sinceWritten({ pr }, undefined), undefined)
-  assert.equal(sinceWritten({}, 'b'.repeat(40)), undefined)
-  assert.equal(sinceWritten(undefined, 'b'.repeat(40)), undefined)
+test('newCommits: from the commit the tour was written for to the head, only when the head moved on', () => {
+  const a = 'a'.repeat(40), b = 'b'.repeat(40)
+  assert.deepEqual(newCommits(a, b), { from: a, to: b })
+  assert.equal(newCommits(a, a), undefined)
+  assert.equal(newCommits(a, undefined), undefined)
+  assert.equal(newCommits(undefined, b), undefined)
 })

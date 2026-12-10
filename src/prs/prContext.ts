@@ -1,6 +1,8 @@
 // The pull request a window's tour is about, as its controller (tourController.ts) and its page (prPage.ts) both see
 // it: the intent the window was opened with, the worktree's folder, the change against the base branch (read once,
-// and marked in the editor), the person's own tour file and the lookup of the pull request's tours.
+// and marked in the editor; its files with their diffs), the person's own tour file and the lookup of the pull
+// request's tours.
+import * as path from 'path'
 import * as vscode from 'vscode'
 import type { PrRef } from '../core/prTour'
 import type { Journeys } from '../journeys/journeys'
@@ -9,6 +11,7 @@ import type { TourApi } from '../tour/api'
 import { log } from '../platform/host'
 import { fireAndForget } from '../platform/run'
 import { ChangeMarks } from './changeMarks'
+import { diffArgs } from './diffView'
 import type { PrIntent } from './intent'
 import { openFolderAt } from './openFolders'
 import { isOwn } from './ownTour'
@@ -31,6 +34,9 @@ export interface PrTourPorts {
   extensionId: string
 }
 
+/** A changed file of the pull request: its path (relative, and in the worktree) and its diff's arguments. */
+export interface ChangedFileDiff { rel: string; abs: string; diff: [vscode.Uri, vscode.Uri, string] }
+
 export class PrContext implements vscode.Disposable {
   private diffRead: Promise<PrDiff | undefined> | undefined
   private readonly marks: ChangeMarks
@@ -40,6 +46,9 @@ export class PrContext implements vscode.Disposable {
   }
 
   get prNumber(): number { return this.intent.pr }
+
+  /** The id of the pull request's tour as a journey ("pr-7"; also its branch when the link names none). */
+  get journeyId(): string { return `pr-${this.prNumber}` }
 
   /** The worktree's workspace folder (the window was opened on it). */
   get folder(): vscode.WorkspaceFolder | undefined {
@@ -84,6 +93,14 @@ export class PrContext implements vscode.Disposable {
       return diff
     })()
     return this.diffRead
+  }
+
+  /** The changed files: each with its path in the worktree and the `vscode.diff` arguments of its change. */
+  async changedFiles(): Promise<ChangedFileDiff[]> {
+    const d = await this.change()
+    if (!d) return []
+    const wt = this.worktree
+    return Promise.all(d.files.map(async (rel) => ({ rel, abs: path.join(wt, rel), diff: await diffArgs(wt, d.from, rel, this.prNumber) })))
   }
 
   /** A line in the log about this pull request. */

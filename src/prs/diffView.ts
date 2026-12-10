@@ -27,8 +27,13 @@ export function registerDiffView(): vscode.Disposable {
 /** Opens the diff of `rel` from `base` (a commit) to the worktree's head commit: the pull request's change only (the
  *  reader's own edits in the worktree are not part of it). */
 export async function openDiff(wt: string, base: string, rel: string, pr: number): Promise<void> {
-  const title = `${path.basename(rel)} (#${pr}, changes)`
-  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, base, rel), await atHead(wt, rel), title, { preview: true })
+  await vscode.commands.executeCommand('vscode.diff', ...(await diffArgs(wt, base, rel, pr)), { preview: true })
+}
+
+/** The `vscode.diff` command's arguments for the change of `rel` from `base` to the worktree's head commit: both sides
+ *  and the title ("refund.js (#7, changes)"). */
+export async function diffArgs(wt: string, base: string, rel: string, pr: number): Promise<[vscode.Uri, vscode.Uri, string]> {
+  return [atCommit(wt, base, rel), await atHead(wt, rel), `${path.basename(rel)} (#${pr}, changes)`]
 }
 
 /** The file `rel` as the worktree's head commit has it. */

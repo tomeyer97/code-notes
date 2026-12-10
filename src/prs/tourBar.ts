@@ -11,11 +11,10 @@ import { isOwn } from './ownTour'
 import { addedBy, commitsBehind, diffHunks, headOf } from './tourGit'
 import { otherTour, tourTitle, type FoundTour } from './tourLookup'
 
-/** The new commits since the tour was written: from the commit it was written for to the worktree's `head`;
+/** The new commits from `from` (the commit a tour was written for) to the worktree's `head`: the tour is behind;
  *  undefined when it is at the head (or either is unknown). */
-export function sinceWritten(found: Pick<FoundTour, 'pr'> | undefined, head: string | undefined): { from: string; to: string } | undefined {
-  const written = found?.pr?.head
-  return written && head && written !== head ? { from: written, to: head } : undefined
+export function newCommits(from: string | undefined, head: string | undefined): { from: string; to: string } | undefined {
+  return from && head && from !== head ? { from, to: head } : undefined
 }
 
 /** What the bar knows of a tour before it is shown: whose it is (`by`, without how it stands), how it stands. */
@@ -26,7 +25,7 @@ export interface TourStanding { by: string; behind?: TourBehind; behindText: str
 export async function standing(wt: string, found: FoundTour, author?: string): Promise<TourStanding> {
   const head = await headOf(wt)
   const written = found.pr?.head
-  const since = sinceWritten(found, head)
+  const since = newCommits(written, head)
   const behind = since ? await commitsBehind(wt, since.from, since.to) : undefined
   const sharer = isOwn(found) ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author
   const by = tourByline(definedOnly({ source: found.source, by: sharer || undefined, model: found.tour.model, head: written || undefined }))

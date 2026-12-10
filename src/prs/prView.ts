@@ -4,7 +4,6 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
 import { Cmd } from '../platform/commands'
-import { atCommit, atHead } from './diffView'
 import type { PrTourController } from './tourController'
 import { stepCount, tourName } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
@@ -39,7 +38,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   }
 
   private head(t: PrTourController, rec: PrRecord | undefined): Row {
-    const { intent } = t.ctx
+    const { intent } = t
     const item = new vscode.TreeItem(prRowLabel(intent.pr, rec?.title ?? intent.branch))
     item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
     item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
@@ -74,17 +73,13 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     item.iconPath = new vscode.ThemeIcon('diff')
     return {
       item,
-      kids: async () => {
-        const d = await t.ctx.change()
-        const wt = t.ctx.worktree
-        return Promise.all((d?.files ?? []).map(async (f) => {
-          const file = new vscode.TreeItem(path.basename(f))
-          file.description = path.dirname(f) === '.' ? '' : path.dirname(f)
-          file.resourceUri = vscode.Uri.file(path.join(wt, f))
-          file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: [atCommit(wt, d!.from, f), await atHead(wt, f), `${path.basename(f)} (#${t.ctx.prNumber}, changes)`] }
-          return { item: file }
-        }))
-      },
+      kids: async () => (await t.changedFiles()).map((f) => {
+        const file = new vscode.TreeItem(path.basename(f.rel))
+        file.description = path.dirname(f.rel) === '.' ? '' : path.dirname(f.rel)
+        file.resourceUri = vscode.Uri.file(f.abs)
+        file.command = { command: 'vscode.diff', title: 'Open the Diff', arguments: f.diff }
+        return { item: file }
+      }),
     }
   }
 

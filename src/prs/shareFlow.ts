@@ -11,9 +11,9 @@ import type { LoadedJourney } from '../journeys/steps'
 import type { PrTourInfo } from '../protocol/map'
 import { gitOut } from '../platform/git'
 import { log } from '../platform/host'
-import { readJsonFile } from '../platform/jsonFile'
 import { fireAndForget, showError } from '../platform/run'
 import { githubLogins } from './github'
+import { readPersonalTour } from './personalTour'
 import type { PrContext } from './prContext'
 import { REFRESH_FIRST, SHARE_YES, shareFailureText, sharedText, shareQuestion } from './shareTexts'
 import { shareTour, type SharePlan } from './shareTour'
@@ -43,9 +43,9 @@ export interface ShareDeps { ctx: PrContext; bar: Bar; setShare(s: Bar['share'])
 async function shareInputs(ctx: PrContext, lj: LoadedJourney): Promise<{ ref: PrRef; branch: string; remote: string; tour: Record<string, unknown> } | undefined> {
   const ref = lj.pr?.ref, branch = ctx.intent.branch
   const remote = await ctx.remote()
-  const tour = await readJsonFile(lj.uri.fsPath)
-  if (!ref || !branch || !remote || !tour || typeof tour !== 'object') return undefined
-  return { ref, branch, remote, tour: tour as Record<string, unknown> }
+  const tour = await readPersonalTour(lj.uri.fsPath)
+  if (!ref || !branch || !remote || !tour) return undefined
+  return { ref, branch, remote, tour }
 }
 
 /** Add this tour to the pull request: confirmed, committed on its branch with who shared it, and pushed. */

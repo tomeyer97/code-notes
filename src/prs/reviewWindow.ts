@@ -43,7 +43,7 @@ export class ReviewWindow implements vscode.Disposable {
   private polling = false
 
   constructor(private readonly store: ReviewStore, private readonly session: string, private readonly ports: PrTourPorts, hosts: OpenPrDeps['hosts']) {
-    this.view = new PrView(() => this.current, async () => (this.current ? store.read(this.current.ctx.intent.worktree) : undefined))
+    this.view = new PrView(() => this.current, async () => (this.current ? store.read(this.current.intent.worktree) : undefined))
     this.deps = { store, session, hosts, takeHere: (wt) => this.takeHere(wt) }
   }
 
