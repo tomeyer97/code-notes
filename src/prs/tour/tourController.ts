@@ -25,6 +25,7 @@ import { hasOwn, isOwn, isRecorded, recordedTour } from './ownTour'
 import { PrContext, type ChangedFileDiff, type PrTourPorts } from './prContext'
 import { PrPage } from '../page/prPage'
 import { PromptWatch } from './promptWatch'
+import { TourFileWatch } from './tourFileWatch'
 import { notInTourLine, refreshTour, uncoveredBy, type RefreshDeps, type TourGaps } from './refreshTour'
 import { removeThisWorktree } from '../cleanup/removeCommand'
 import { githubName } from '../github'
@@ -57,6 +58,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private readonly page: PrPage
   /** After Copy the prompt: the watch for the file the agent writes. */
   private readonly prompt: PromptWatch
+  /** The person's own tour files, watched (one that turns unreadable is said at once). */
+  private readonly files: TourFileWatch
   private readonly refreshDeps: RefreshDeps
   /** The tours, the one shown or its line changed (the sidebar's section follows). */
   private readonly changes = new vscode.EventEmitter<void>()
@@ -66,6 +69,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     this.ctx = new PrContext(intent, ports)
     this.page = new PrPage(this.ctx, (t) => this.open(t))
     this.prompt = new PromptWatch(this.ctx, (t) => this.open(t))
+    this.files = new TourFileWatch(this.ctx, () => this.changes.fire(), () => this.prompt.watching)
     this.refreshDeps = this.forRefresh()
   }
 
@@ -113,6 +117,8 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     const folder = this.ctx.folder
     if (!folder) return false
     this.tours = await this.ctx.lookup()
+    // Its file can't be read now: never the stale tour from memory (the page says what is wrong).
+    if (this.tours.passedOver.some((p) => p.file === found.file)) return false
     const now = this.tours.all.find((t) => t.file === found.file) ?? found
     const st = await standing(this.worktree, now, await this.credit(now))
     const lj = await this.load(folder, now, st)
@@ -401,6 +407,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   }
 
   dispose(): void {
+    this.files.dispose()
     this.prompt.dispose()
     this.changes.dispose()
     this.ctx.dispose()
