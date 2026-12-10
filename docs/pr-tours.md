@@ -220,10 +220,18 @@ opened twice is as clean as git made it. A question note, or a tour being writte
 which then ignores everything in it, itself too (`*` in its own `.gitignore`, unless the branch has one): git never
 shows them as edits, and the cleanup counts a note once, as a note.
 
-**The window**: a **Pull Request** section in the Code Journeys sidebar (the pull request and its state; its tours, the
-shown one and the other; its changed files, each opening its diff; Remove This Worktree once it is merged or closed),
-and **Code Journeys: Show Pull Request**, so the tour or the page comes back after the panel was closed. The author-side
-understanding check's status item is not shown in a review window.
+**The window**: a **Pull Request** section first in the Code Journeys sidebar (the pull request, its title or else its
+branch, and its state; its tours, the shown one and the other, as soon as one is written or opened; its changed files,
+each opening its diff; Remove This Worktree once it is merged or closed). The palette finds the tour's verbs by
+"tour": **Show the PR Tour** (the tour or the page comes back after the panel was closed), **Write a Tour of This PR**,
+**Refresh the PR Tour**, **Close the PR Tour**. The author-side understanding check (its sidebar section and status
+item) and the Listen section are not shown in a review window.
+
+**Code Journeys: Open Pull Request…** (any window) takes a number of the open folder's repository (`42`, `#42`) or a
+pull request's link, and opens it as its badge link would: for a repository without the workflow, a pull request
+opened before it, or when the browser hand-off fails. Head, branch, base and author come from GitHub's API; without it
+(a private repository and no sign-in) the head from `git ls-remote` and no branch (then only a tour of your own is
+looked for).
 
 All of it runs under one progress notification ("Opening pull request #N of o/r…"); a failure is one error in words
 (no network, no such pull request, git missing, a remote that is not the repo, …), git's output goes to the Code Journeys
@@ -282,7 +290,7 @@ these lines". **Refresh** rewrites the steps out of date (Refresh Journey's run)
 the steps: changes no step covers are listed ("Not in the tour: new changes in a.js · Show", the diff), and the tour
 is not called current; else it records the new head. In a review window the header never says "‹ Journeys": over the
 tour it says "‹ PR #n" (the pull request's page, which leads back with "‹ Your tour (7 steps)"; the walk ends there,
-its place kept), over a journey of the repository a See-also step led to "‹ PR #n tour". Show Pull Request, the
+its place kept), over a journey of the repository a See-also step led to "‹ PR #n tour". Show the PR Tour, the
 sidebar and the status item bring the tour back from anywhere, the Journeys list too.
 
 **The page** (no tour, or Write my own) shows the pull request's title and state (from GitHub's API, without a token

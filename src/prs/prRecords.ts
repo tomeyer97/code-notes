@@ -11,6 +11,7 @@ import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
 import { fireAndForget } from '../platform/run'
 import type { PrFields } from './intent'
 import type { PrInfo } from './pageModel'
+import { recordedInfo } from './prInfo'
 import { pathKey } from './prVocab'
 import { openWindows, reviewDir, sayClosed, sayOpen, sendRequest, takeRequest, taken, type OpenWindow } from './reviewWindows'
 
@@ -78,7 +79,7 @@ export class ReviewStore {
    *  (written in the background). */
   async learn(worktree: string, ref: Pick<PrRef, 'host' | 'repo' | 'number'>): Promise<PrInfo | undefined> {
     const info = await this.ask(ref)
-    if (info) fireAndForget(this.keep({ worktree, ...info }), 'pull request: record')
+    if (info) fireAndForget(this.keep({ worktree, ...recordedInfo(info) }), 'pull request: record')
     return info
   }
 
@@ -87,7 +88,7 @@ export class ReviewStore {
     const rec = await this.read(worktree)
     if (!rec || isDone(rec)) return rec
     const info = await this.ask({ host: rec.host, repo: rec.repo, number: rec.pr })
-    return info ? (await this.keep({ worktree, ...info })) ?? rec : rec
+    return info ? (await this.keep({ worktree, ...recordedInfo(info) })) ?? rec : rec
   }
 
   // ---------- windows and handed links (reviewWindows.ts) ----------

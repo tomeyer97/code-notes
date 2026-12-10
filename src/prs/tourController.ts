@@ -217,10 +217,30 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
     if (other) await this.open(other)
   }
 
-  /** Shows the tour again, or the page when there is none (the sidebar, Show Pull Request, the status item). */
+  /** Shows the tour again, or the page when there is none (the sidebar, Show the PR Tour, the status item). */
   async show(): Promise<void> {
     if (this.shown && (await this.open(this.shown))) return
     await this.start()
+  }
+
+  // ---------- the palette's PR tour commands ----------
+
+  /** Write a Tour of This PR: the page, asked for (the offer even for a small change), writing at once. */
+  async writeOwn(): Promise<void> {
+    await this.showPage({ asked: true, passedOver: this.tours.passedOver })
+    await this.pageAction('write')
+  }
+
+  /** Refresh the PR Tour: the tour shown refreshed (a shared one copied first); none shown: it is shown. */
+  async refreshShown(): Promise<void> {
+    if (this.loaded && this.shown) await this.refresh(this.loaded)
+    else await this.show()
+  }
+
+  /** Close the PR Tour: its walk ends (its place kept) and the panel closes. */
+  async close(): Promise<void> {
+    if (this.ports.tour.touring()) await this.ports.tour.endJourney()
+    this.ports.mapPanel.close()
   }
 
   // ---------- the page ----------

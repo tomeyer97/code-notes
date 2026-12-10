@@ -13,7 +13,7 @@ export const PR_VIEW = 'codeNotes.pullRequest'
 
 type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]> }
 
-/** Show Pull Request's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
+/** Show the PR Tour's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
 export interface ShowPrArg { which: 'other' }
 export const OTHER_TOUR: ShowPrArg = { which: 'other' }
 type ShowPrArgs = [] | [ShowPrArg]
@@ -45,7 +45,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
     item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')
-    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request' }
+    item.command = { command: Cmd.showPullRequest, title: 'Show the PR Tour' }
     return { item }
   }
 
@@ -64,7 +64,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     const item = new vscode.TreeItem(label)
     if (description) item.description = description
     item.iconPath = new vscode.ThemeIcon('map')
-    item.command = { command: Cmd.showPullRequest, title: 'Show Pull Request', arguments: args }
+    item.command = { command: Cmd.showPullRequest, title: 'Show the PR Tour', arguments: args }
     return { item }
   }
 

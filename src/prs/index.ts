@@ -19,6 +19,7 @@ import { registerDiffView } from './diffView'
 import { prInfo } from './github'
 import { openFolders } from './openFolders'
 import { openPrLink } from './openPr'
+import { openPrCommand } from './openPrCommand'
 import { ReviewStore } from './prRecords'
 import { isOtherTour, PR_VIEW } from './prView'
 import { removePrWorktreesCommand, removeThisWorktree } from './removeCommand'
@@ -57,16 +58,25 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
     vscode.window.registerTreeDataProvider(PR_VIEW, win.view),
   )
   const version = String(context.extension.packageJSON.version)
+  /** This window's pull request's tour; none: said, undefined. */
+  const here = () => {
+    if (!win.current) fireAndForget(vscode.window.showInformationMessage('This window is not on a pull request\'s worktree.'), 'prs: tell')
+    return win.current
+  }
   registerCommands(context, {
     [Cmd.removePrWorktrees]: () => removePrWorktreesCommand(store),
     [Cmd.addPrTours]: () => addPrToursCommand(version),
     [Cmd.showPullRequest]: async (arg?: unknown) => {
-      const t = win.current
-      if (!t) { fireAndForget(vscode.window.showInformationMessage('This window is not on a pull request\'s worktree.'), 'prs: tell'); return }
+      const t = here()
+      if (!t) return
       await (isOtherTour(arg) ? t.openOther() : t.show())
       win.view.refresh()
     },
     [Cmd.removeThisPrWorktree]: () => (win.current ? removeThisWorktree(win.current.ctx.worktree, store) : undefined),
+    [Cmd.openPullRequest]: () => openPrCommand(prInfo, (query) => openPrLink(query, win.deps)),
+    [Cmd.writePrTour]: () => here()?.writeOwn(),
+    [Cmd.refreshPrTour]: () => here()?.refreshShown(),
+    [Cmd.closePrTour]: () => here()?.close(),
   })
   return {
     openLink: (query) => openPrLink(query, win.deps),
