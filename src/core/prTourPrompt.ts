@@ -22,17 +22,22 @@ const SKILL = 'code-journey'
 /** The diff the tour is about, as a command. */
 export const diffRange = (c: PrChange) => `git diff ${c.from}...${c.ref.head}`
 
+/** Where a tour's steps go, by the change's kind. */
+const FOCUS: Record<PrChange['kind'], string> = {
+  docs: 'on the edited text and on the EXISTING code it describes (does the text still say what the code does?)',
+  removal: 'on where the code was removed and on code that is still there: where the removed code used to be called '
+    + '(or that nothing calls it), and why removing it is safe',
+  code: 'through the changed code AND the unchanged code it depends on (the caller, the table, the retry loop), in the '
+    + 'order a request or the data flows',
+}
+
 /** The tour's rules, one per line. */
 function rules(c: PrChange): string {
   const [lo, hi] = c.steps
-  const what = c.kind === 'docs'
-    ? 'on the edited text and on the EXISTING code it describes (does the text still say what the code does?)'
-    : c.kind === 'removal'
-      ? 'on where the code was removed and on code that is still there: where the removed code used to be called (or that nothing calls it), and why removing it is safe'
-      : 'through the changed code AND the unchanged code it depends on (the caller, the table, the retry loop), in the order a request or the data flows'
   return [
-    `- ${lo}-${hi} steps ${what}. No step that only says something stayed the same.`,
-    '- Every changed file is in a step, and every changed hunk is on (or inside) a step\'s lines: the tour never skips part of the change. Group nearby hunks into one step.',
+    `- ${lo}-${hi} steps ${FOCUS[c.kind]}. No step that only says something stayed the same.`,
+    '- Every changed file is in a step, and every changed hunk is on (or inside) a step\'s lines: the tour never skips '
+      + 'part of the change. Group nearby hunks into one step.',
     '- Its title names what the change does, not the area; its question is the one a reviewer would ask.',
     '- Each step title is one fact on the exact lines; 1-3 links per step; no values, no animations.',
     `- \`journey.py check\` passes, except its step count (6-14 is for a journey of the repository; this tour has ${lo}-${hi}).`,
