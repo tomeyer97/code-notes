@@ -36,3 +36,10 @@ test('changesOf: the size by src/core/prSize\'s rule, from the files API\'s addi
   assert.equal(changesOf([f('a.js', 10, 10)]).size.small, false, '20 code lines')
   assert.equal(changesOf([]).size.small, true)
 })
+
+test('changesOf: Code Journeys\' own files (a shared tour, the check file) count neither for the total nor the size', () => {
+  const f = (filename: string, additions: number, deletions = 0) => ({ filename, status: 'modified', additions, deletions })
+  const c = changesOf([f('a.js', 10, 2), { ...f('b.js', 30), status: 'added' }, f('.code-notes/tours/x.json', 600), f('understanding/x.json', 80)])
+  assert.equal(c.total, 42, 'new files count; own files don\'t')
+  assert.equal(changesOf([f('a.js', 5), f('.code-notes/tours/x.json', 600)]).size.small, true, 'a shared tour doesn\'t make a small change big')
+})

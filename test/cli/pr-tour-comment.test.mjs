@@ -162,11 +162,11 @@ test('no tour: what the click does, never that it writes one; a check file witho
   })
 })
 
-test('the journeys: the base branch\'s, on changed lines, ranked, at most 3, read at the base commit, each a link', async () => {
+test('the journeys: the base branch\'s, on a clear share of the changed lines, ranked, read at the base commit, each a link', async () => {
   await withApi({ trees: { [BASE]: JOURNEYS, [HEAD]: { 'journeys/new.json': JOURNEYS['journeys/far.json'] } }, prFiles: PR_FILES }, async (api) => {
     await runComment(cli, prEnv(api.url))
     const blob = `https://github.com/o/shop/blob/${BASE}`
-    assert.equal(commentLine(api, 2), `Journeys that walk this code: [Order and payment](${blob}/api/orders.js#L14-L17) step 4 · [Refunds](${blob}/api/orders.js#L14-L17) step 2 · [Stock \\*levels\\*](${blob}/api/store.js#L19-L24) step 1`)
+    assert.equal(commentLine(api, 2), `Journeys that walk this code: [Order and payment](${blob}/api/orders.js#L14-L17) step 4 · [Refunds](${blob}/api/orders.js#L14-L17) step 2`, 'Stock covers 1 of 20 changed lines: not named')
     const refs = api.calls.filter((c) => c.path.includes('/contents/journeys')).map((c) => new URLSearchParams(c.query).get('ref'))
     assert.deepEqual([...new Set(refs)], [BASE])
   })

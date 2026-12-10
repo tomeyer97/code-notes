@@ -117,11 +117,12 @@ Journeys that walk this code: [Placing an order](https://github.com/o/r/blob/<ba
 3. **Journeys that walk this code**, only when there are any: up to 3 journeys of the base branch, each a link to its
    step's lines at the base commit, then the step's number. Every changed line counts (removed lines, and added ones
    on the base line above them); the journeys whose steps cover the most changed lines come first, at the step
-   covering the most. A journey covering under 10% of the changed lines (and under 50) is not named: a few incidental
-   lines (a config value beside a new feature) would point away from what the change is about.
+   covering the most. A journey is named only when it covers at least 20% of ALL the pull request's changed lines
+   (new files included; Code Journeys' own files left out), or 50 of them: a route inserted beside the one a journey
+   walks, or a config value next to a new feature, would point away from what the change is about.
 
-**Small changes** (`src/core/prSize.ts`, from the files API's additions and deletions: docs only, or under 20 changed
-code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
+**Small changes** (`src/core/prSize.ts`, from the files API's additions and deletions, Code Journeys' own files left
+out: docs only, or under 20 changed code lines) get one line instead: `[Open in VS Code](…)`, then the tour's status only when there is a tour (no offer,
 no journeys).
 
 **No check run**: a check run belongs to one commit, and the workflow doesn't run on every

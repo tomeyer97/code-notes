@@ -24,12 +24,13 @@ export const JOURNEYS = {
 
 /**
  * The pull request's files: api/orders.js changes lines 15 and 36 (2 lines each), api/store.js adds one after line 19;
- * a new file of 30 lines (enough code for a tour: not a small change); a binary one.
+ * a new file of 15 lines (enough code for a tour: not a small change; it counts in the whole the journeys are measured
+ * against, so Stock's one line is under the bar); a binary one.
  */
 export const PR_FILES = [
   { filename: 'api/orders.js', status: 'modified', additions: 2, deletions: 2, patch: '@@ -13,5 +13,5 @@ x\n a\n b\n-c\n+C\n d\n e\n@@ -34,5 +34,5 @@ y\n a\n b\n-c\n+C\n d\n e' },
   { filename: 'api/stock.js', previous_filename: 'api/store.js', status: 'renamed', additions: 1, deletions: 0, patch: '@@ -18,4 +18,5 @@\n a\n b\n+new\n c\n d' },
-  { filename: 'api/refunds.js', status: 'added', additions: 30, deletions: 0, patch: '@@ -0,0 +1,3 @@\n+a\n+b\n+c' },
+  { filename: 'api/refunds.js', status: 'added', additions: 15, deletions: 0, patch: '@@ -0,0 +1,3 @@\n+a\n+b\n+c' },
   { filename: 'web/logo.png', status: 'modified' },
 ]
 

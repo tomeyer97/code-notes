@@ -318,7 +318,8 @@ function changeSize(files) {
 async function pullChanges(gh, ctx) {
   return changesOf(await gh.all(`/repos/${ctx.repo}/pulls/${ctx.pr}/files`));
 }
-function changesOf(pull) {
+function changesOf(all) {
+  const pull = all.filter((f) => !own(f.filename));
   const files = [];
   for (const f of pull) {
     if (f.status === "added" || typeof f.patch !== "string") continue;
@@ -328,7 +329,8 @@ function changesOf(pull) {
   }
   const sizes = pull.map((f) => ({ path: f.filename, added: Number(f.additions) || 0, removed: Number(f.deletions) || 0 }));
   const size = changeSize(sizes);
-  return { files, size };
+  const total = sizes.reduce((n, f) => n + f.added + f.removed, 0);
+  return { files, total, size };
 }
 function changedWeights(patch) {
   const weights = /* @__PURE__ */ new Map();
@@ -717,11 +719,11 @@ var journeySteps = (j) => ({
   title: j.title,
   steps: j.steps.map((s) => ({ file: s.file, start: s.range.start, end: s.range.end }))
 });
-var MIN_SHARE = 0.1;
+var MIN_SHARE = 0.2;
 var MIN_LINES = 50;
 var sum = (xs) => [...xs].reduce((a, b) => a + b, 0);
-function rankJourneys(journeys, changes, max = MAX_PICKS) {
-  const total = sum(changes.map((change) => sum(change.weights.values())));
+var baseTotal = (changes) => sum(changes.map((change) => sum(change.weights.values())));
+function rankJourneys(journeys, changes, total = baseTotal(changes), max = MAX_PICKS) {
   const enough = Math.min(MIN_LINES, total * MIN_SHARE);
   return journeys.map((journey, order) => ({ journey, order, ...coverage(journey, changes) })).filter((c) => c.lines > 0 && c.lines >= enough).sort((a, b) => b.lines - a.lines || a.order - b.order).slice(0, max).map(({ journey, step }) => {
     const { file, start, end } = journey.steps[step];
@@ -826,7 +828,7 @@ async function partsFor(gh, ctx) {
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
+    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files, changes.total),
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha

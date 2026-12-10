@@ -1,5 +1,5 @@
 // The repository's journeys that walk the changed code: the base branch's journeys folder (read through the contents
-// API), the ones whose steps cover enough of the changed lines, ranked by how many they cover.
+// API), the ones whose steps cover a clear share of the pull request's changed lines, ranked by how many they cover.
 import { parseJourney, type Journey } from '../../src/core/format/journeyModel'
 import type { LineRange, StepPlace } from '../../src/core/prDiffMap'
 import { contentsPath, type Github } from './api'
@@ -42,23 +42,25 @@ export const journeySteps = (j: Journey): JourneySteps => ({
 })
 
 /**
- * A journey is named only when its steps cover at least this share of the pull request's changed lines (or MIN_LINES
- * of them): a journey that touches a few incidental lines of a bigger change (a config value next to a new feature)
- * would point the reviewer away from what the change is about.
+ * A journey is named only when its steps cover at least this share of ALL the pull request's changed lines (new files
+ * included), or MIN_LINES of them: a journey that touches a few incidental lines of a bigger change (a route inserted
+ * beside the one it walks, a config value next to a new feature) would point the reviewer away from what the change is
+ * about.
  */
-export const MIN_SHARE = 0.1
+export const MIN_SHARE = 0.2
 export const MIN_LINES = 50
 
 const sum = (xs: Iterable<number>) => [...xs].reduce((a, b) => a + b, 0)
+/** The changed lines of the base files. */
+const baseTotal = (changes: FileChange[]) => sum(changes.map((change) => sum(change.weights.values())))
 
 /**
  * Up to `max` journeys with steps on the changed lines, weighted by lines (every changed line counts, added ones on the
  * base line above them): the journeys whose steps cover the most changed lines first (a tie: the one named first), each
- * at its step covering the most of them; a journey covering fewer than MIN_SHARE of all changed lines (and fewer than
- * MIN_LINES) is not named.
+ * at its step covering the most of them; a journey covering fewer than MIN_SHARE of `total` (all the changed lines,
+ * added files' too; default: the base files' alone) and fewer than MIN_LINES is not named.
  */
-export function rankJourneys(journeys: JourneySteps[], changes: FileChange[], max = MAX_PICKS): JourneyPick[] {
-  const total = sum(changes.map((change) => sum(change.weights.values())))
+export function rankJourneys(journeys: JourneySteps[], changes: FileChange[], total = baseTotal(changes), max = MAX_PICKS): JourneyPick[] {
   const enough = Math.min(MIN_LINES, total * MIN_SHARE)
   return journeys
     .map((journey, order) => ({ journey, order, ...coverage(journey, changes) }))

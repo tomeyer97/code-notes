@@ -108,7 +108,7 @@ async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
     ref: ctx.actionRef,
     openPage: ctx.openPage,
     tour,
-    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files),
+    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files, changes.total),
     small: changes.size.small,
     web: ctx.web,
     baseSha: ctx.baseSha,
