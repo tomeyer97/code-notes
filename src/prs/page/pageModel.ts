@@ -40,6 +40,8 @@ export interface PageInput {
   signIn?: boolean
   /** The worktree's dependencies aren't installed: errors about missing packages are not the pull request's. */
   noDeps?: boolean
+  /** The person has a tour of their own: Write rewrites it. */
+  own?: boolean
 }
 
 export const NO_DEPS = 'Dependencies aren\'t installed in this worktree: errors about missing packages aren\'t the PR\'s.'
@@ -62,7 +64,9 @@ function tourNotes(i: PageInput): PrOfferNote[] {
   const broken = i.passedOver.find((p) => p.kind === 'broken')
   if (broken) {
     const at = broken.line ? ` (line ${broken.line})` : ''
-    notes.push({ text: `The tour in ${i.rel(broken.file)}${at} can't be read.`, action: { label: 'Open the file', id: 'openFile' }, warn: true })
+    // Your own tour is named as yours: its file is in the extension's storage, a path that means nothing here.
+    const which = broken.source === 'personal' ? 'Your tour' : `The tour in ${i.rel(broken.file)}`
+    notes.push({ text: `${which}${at} can't be read.`, action: { label: 'Open the file', id: 'openFile' }, warn: true })
   }
   return notes
 }
@@ -104,6 +108,7 @@ export function pageOf(i: PageInput): PrOffer {
     notes: notes.length ? notes : undefined,
     write,
     estimate: write !== 'none' ? writeEstimate(i.steps[1]) : undefined,
+    rewrite: write !== 'none' && i.own ? true : undefined,
     copy: offer,
     why: offer && !i.cli ? NO_CLI : undefined,
   })

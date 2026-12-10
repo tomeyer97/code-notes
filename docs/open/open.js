@@ -69,6 +69,7 @@
 
   // web/open/page.ts
   var HELP_AFTER_MS = 2e3;
+  var MIN_VERSION = (true ? "0.27.0" : "").split(".").slice(0, 2).join(".");
   var el = (id) => document.getElementById(id);
   function broken(e) {
     const why = brokenLinkReason(e);
@@ -77,36 +78,63 @@
     el("why").textContent = `${why[0].toUpperCase()}${why.slice(1)}. Use the link in the pull request again.`;
     el("why").hidden = false;
   }
+  function setBreakable(node, text) {
+    node.textContent = "";
+    text.split("/").forEach((part, i) => {
+      if (i) node.append("/", document.createElement("wbr"));
+      node.append(part);
+    });
+  }
   function linkBack(l) {
     const back = el("back");
     back.href = prWebUrl(l);
-    back.textContent = `‹ Back to pull request #${l.pr}${namesHost(l) ? ` on ${l.host}` : ""}`;
+    back.textContent = `‹ Back to PR #${l.pr}${namesHost(l) ? ` on ${l.host}` : ""}`;
     back.hidden = false;
     el("github").href = prWebUrl(l);
     el("elsewhere").hidden = false;
   }
   function opening(l) {
-    el("title").textContent = `Opening pull request ${prLabel(l)} in VS Code…`;
+    setBreakable(el("title"), `Opening pull request ${prLabel(l)} in VS Code…`);
+    el("wait").hidden = false;
   }
   function done(l) {
-    el("title").textContent = `Opened pull request ${prLabel(l)} in VS Code`;
+    setBreakable(el("title"), `Opened pull request ${prLabel(l)} in VS Code`);
+    el("wait").hidden = true;
     el("done").hidden = false;
   }
+  function allow() {
+    el("wait").hidden = true;
+    el("allow").hidden = false;
+  }
   function help() {
-    el("done").hidden = true;
+    for (const id of ["wait", "done", "allow"]) el(id).hidden = true;
     el("help").hidden = false;
   }
+  function noVsCode(l) {
+    setBreakable(el("title"), `Pull request ${prLabel(l)} opens in VS Code on a computer`);
+    el("back").classList.add("lead");
+    el("elsewhere").hidden = true;
+  }
+  var mobile = () => navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   function watchFocus(decide) {
-    let left = false;
+    let left = false, back = false;
     window.addEventListener("blur", () => {
       left = true;
+      back = false;
+    });
+    window.addEventListener("focus", () => {
+      if (left) back = true;
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) left = true;
+      if (document.hidden) {
+        left = true;
+        back = false;
+      }
     });
+    const now = () => !left ? "here" : back ? "back" : "away";
     setTimeout(() => {
-      if (left || document.hasFocus()) return decide(left);
-      window.addEventListener("focus", () => decide(left), { once: true });
+      if (left || document.hasFocus()) return decide(now());
+      window.addEventListener("focus", () => decide("here"), { once: true });
     }, HELP_AFTER_MS);
   }
   function open() {
@@ -116,12 +144,14 @@
     const go = () => {
       location.href = prLinkUri(l);
     };
-    opening(l);
     linkBack(l);
+    if (mobile()) return noVsCode(l);
+    if (MIN_VERSION) el("version").textContent = MIN_VERSION;
+    opening(l);
     el("again").addEventListener("click", go);
-    el("notopened").addEventListener("click", help);
+    for (const id of ["notopened", "notallowed"]) el(id).addEventListener("click", help);
     go();
-    watchFocus((left) => left ? done(l) : help());
+    watchFocus((f) => f === "away" ? done(l) : f === "back" ? allow() : help());
   }
   open();
   window.addEventListener("hashchange", () => location.reload());

@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '../..')
 
 test('the journeys folder defaults to codeNotes.journeys.folder\'s default', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  assert.equal(DEFAULT_JOURNEYS_FOLDER, pkg.contributes.configuration.properties['codeNotes.journeys.folder'].default)
+  assert.equal(DEFAULT_JOURNEYS_FOLDER, Object.assign({}, ...pkg.contributes.configuration.map((c: { properties: object }) => c.properties))['codeNotes.journeys.folder'].default)
 })
 
 test('actionRef: the ref the action runs from (a tag, a branch or a commit); this release\'s tag otherwise', () => {

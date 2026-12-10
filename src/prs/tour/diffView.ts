@@ -52,3 +52,11 @@ export async function openChanges(wt: string, from: string, to: string, pr: numb
   const rows = files.map((f) => [vscode.Uri.file(path.join(wt, ...f.split('/'))), atCommit(wt, from, f), atCommit(wt, to, f)])
   await vscode.commands.executeCommand('vscode.changes', title, rows)
 }
+
+/** The change of `gap`'s file from `from` to `to`, its diff opened at the gap's line (what the tour leaves out). */
+export async function openDiffAt(wt: string, from: string, to: string, gap: { file: string; line: number }, pr: number): Promise<void> {
+  const line = Math.max(0, gap.line - 1)
+  const title = `${path.basename(gap.file)} (#${pr}: not in the tour)`
+  await vscode.commands.executeCommand('vscode.diff', atCommit(wt, from, gap.file), atCommit(wt, to, gap.file), title,
+    { preview: true, selection: new vscode.Range(line, 0, line, 0) })
+}

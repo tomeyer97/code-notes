@@ -452,11 +452,15 @@ function behindText(b) {
   if (b.unknown) return "written for an earlier commit";
   return b.count ? `${b.count} commit${b.count === 1 ? "" : "s"} behind` : "";
 }
+function tourCredit(o) {
+  const name = [o.sharedBy, o.authorName, o.author].map((n) => n ? oneName(n) : "").find(Boolean);
+  return name || void 0;
+}
+var oneName = (n) => n.replace(/@/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
+var tourBy = (name) => name ? `Tour by ${name}` : "Tour";
 function sharedByOf(tour) {
   const by = tour?.pr?.sharedBy;
-  if (typeof by !== "string") return void 0;
-  const name = by.replace(/@/g, "").replace(/\s+/g, " ").trim().slice(0, 100);
-  return name || void 0;
+  return typeof by === "string" ? oneName(by) || void 0 : void 0;
 }
 
 // src/core/json/spans.ts
@@ -549,9 +553,18 @@ async function sharedTour(gh, ctx) {
   const tours = await branchTours(read, ctx.headRef, { repo: ctx.repo, number: ctx.pr });
   const found = tours.all[0];
   if (!found) return tours.passedOver.find((p) => p.kind !== "other");
-  const by = found.sharedBy ?? (ctx.author || void 0);
+  const by = tourCredit({ sharedBy: found.sharedBy, author: ctx.author, authorName: found.sharedBy ? void 0 : await nameOf(gh, ctx.author) });
   const behind = await behindBy(gh, ctx, writtenFor(found));
   return { steps: stepCount(found), ...by ? { by } : {}, ...behind ? { behind } : {} };
+}
+async function nameOf(gh, login) {
+  if (!login) return void 0;
+  try {
+    const name = (await gh.find(`/users/${encodeURIComponent(login)}`))?.name;
+    return typeof name === "string" && name.trim() ? name : void 0;
+  } catch {
+    return void 0;
+  }
 }
 var MAX_COMMITS_READ = 20;
 var commitsBehind = (count2) => ({ count: count2, rewritten: false });
@@ -577,10 +590,11 @@ async function behindBy(gh, ctx, commit) {
 var MARKER = "<!-- code-notes-pr-tour -->";
 var BADGE_TEXT = "Tour this PR in VS Code";
 var OPEN_TEXT = "Open in VS Code";
+var OUTDATED = "Workflow out of date (runs on every push): in VS Code, run Add PR Tours to This Repo, then Update.";
 var NO_TOUR = "Opens this PR in VS Code · no tour yet";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
-  const lines = p.small ? smallLines(p) : tourLines(p);
+  const lines = [...p.small ? smallLines(p) : tourLines(p), ...p.outdated ? [`<sub>${OUTDATED}</sub>`] : []];
   return `${lines.join("\n")}
 
 ${MARKER}
@@ -598,7 +612,7 @@ var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) =>
 function statusLine(tour) {
   if (!tour) return NO_TOUR;
   if (isProblem(tour)) return problemLine(tour);
-  const parts = [`Tour${tour.by ? ` by ${plain(tour.by, 40)}` : ""}`, count(tour.steps, "step"), behindText(tour.behind)];
+  const parts = [tourBy(tour.by && plain(tour.by, 40)), count(tour.steps, "step"), behindText(tour.behind)];
   return parts.filter(Boolean).join(" · ");
 }
 function problemLine(t) {
@@ -752,7 +766,8 @@ function readContext(env, version) {
     actionRef: actionRef(env, version),
     openPage
   };
-  return "branch" in ev ? { kind: "push", branch: ev.branch, base } : contextFromPull(base, ev.pull);
+  if ("branch" in ev) return { kind: "push", branch: ev.branch, base };
+  return contextFromPull(ev.action === "synchronize" ? { ...base, outdatedWorkflow: true } : base, ev.pull);
 }
 function contextFromPull(base, pull) {
   const part = pullPart(pull);
@@ -770,7 +785,7 @@ function readEvent(file) {
   } catch (e) {
     return `can't read the event file: ${e.message}`;
   }
-  if (ev?.pull_request) return { pull: ev.pull_request };
+  if (ev?.pull_request) return { pull: ev.pull_request, ...typeof ev.action === "string" ? { action: ev.action } : {} };
   const ref = typeof ev?.ref === "string" ? ev.ref : "";
   if (ref.startsWith("refs/heads/") && ref.length > "refs/heads/".length) return { branch: ref.slice("refs/heads/".length) };
   return "not a pull request event or a push to a branch: run it on pull_request_target (or pull_request) and push";
@@ -896,6 +911,7 @@ async function comment(env, print) {
   }
   const gh = github(r.ctx.api, r.ctx.token);
   const body = commentBody(await partsFor(gh, r.ctx));
+  if (r.ctx.outdatedWorkflow) print(`::warning title=PR tour::${OUTDATED}`);
   print(`PR tour comment ${await upsertComment(gh, r.ctx, body)} on #${r.ctx.pr}.`);
   return EXIT.ok;
 }
@@ -923,7 +939,8 @@ async function partsFor(gh, ctx) {
     journeys,
     small: changes.size.small,
     web: ctx.web,
-    baseSha: ctx.baseSha
+    baseSha: ctx.baseSha,
+    ...ctx.outdatedWorkflow ? { outdated: true } : {}
   };
 }
 

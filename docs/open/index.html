@@ -13,16 +13,19 @@
 </head>
 <body>
 <main>
-  <a id="back" class="back" hidden>‹ Back to pull request</a>
+  <a id="back" class="back" hidden>‹ Back to PR</a>
   <h1 id="title">Opening in VS Code…</h1>
   <p id="why" hidden></p>
   <noscript><p>This page needs JavaScript to open VS Code.</p></noscript>
+  <p id="wait" aria-live="polite" hidden>If VS Code asks, allow it to open the link.</p>
   <p id="done" aria-live="polite" hidden>You can close this tab.
     <button type="button" class="link" id="notopened">Didn't open?</button></p>
+  <p id="allow" aria-live="polite" hidden>Allow VS Code to open it: its question may be behind this window. Then close this tab.
+    <button type="button" class="link" id="notallowed">Didn't open?</button></p>
   <section id="help" aria-live="polite" hidden>
     <h2>Nothing happened?</h2>
     <ul>
-      <li>Install Code Journeys, or update it to 0.28 or later:
+      <li>Install Code Journeys, or update it to <span id="version">the latest version</span> or later:
         <a href="https://marketplace.visualstudio.com/items?itemName=tomeyer97.code-notes">Marketplace</a> ·
         <a href="https://open-vsx.org/extension/tomeyer97/code-notes">Open VSX</a></li>
       <li><button type="button" id="again">Try again</button></li>

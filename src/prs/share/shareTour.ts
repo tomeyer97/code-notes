@@ -50,8 +50,12 @@ export function shareTarget(wt: string, branch: string, tour: Record<string, unk
   }
   const pr = withPr(tour, ref)
   const text = `${JSON.stringify(sharedBy ? { ...pr, pr: { ...(pr.pr as object), sharedBy } } : pr, null, 2)}\n`
+  const file = sharedTourPath(slugOf(branch))
+  let was = ''
+  try { was = fs.readFileSync(path.join(wt, file), 'utf8') } catch { /* no shared tour yet */ }
   return {
-    kind: 'shared', file: sharedTourPath(slugOf(branch)), text, added: text.split('\n').length - 1,
+    // A shared tour there already (replaced): the lines this one changes, as the diff will count them.
+    kind: 'shared', file, text, added: addedLines(was, text),
     write: (abs) => { fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, text) },
   }
 }
@@ -59,8 +63,11 @@ export function shareTarget(wt: string, branch: string, tour: Record<string, unk
 /** What the commit will be, for the person to confirm: its lines, whether GitHub collapses it. */
 export interface SharePlan { added: number; collapsed: boolean; branch: string }
 
-/** A commit or push that failed. */
-export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string }
+/** A commit or push that failed; `nothing`: the commit had nothing to commit (the branch has this tour already). */
+export type ShareFailure = { ok: false; step: 'commit' | 'push'; refusal?: PushRefusal; detail: string; nothing?: true }
+
+/** git commit's words when there was nothing to commit (they go to its output, not its errors). */
+const NOTHING = /nothing to commit|nothing added to commit|no changes added to commit/i
 
 export type ShareResult =
   | { ok: true; target: ShareTarget['kind']; file: string; commit: string; where: 'clone' | 'worktree' }
@@ -98,7 +105,10 @@ export async function shareTour(o: {
   // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it.
   const add = await gitTry(dir, ['add', '-f', '--', target.file])
   const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', target.file]) : add
-  if (!commit.ok) return { ok: false, step: 'commit', detail: commit.err }
+  if (!commit.ok) {
+    const detail = [commit.err, commit.out].filter(Boolean).join('\n')
+    return { ok: false, step: 'commit', detail, ...(NOTHING.test(detail) ? { nothing: true as const } : {}) }
+  }
   const sha = (await gitTry(dir, ['rev-parse', 'HEAD'])).out
   const push = await gitTry(dir, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], NETWORK_GIT)
   if (!push.ok) return { ok: false, step: 'push', refusal: pushRefusal(push.err), detail: push.err }

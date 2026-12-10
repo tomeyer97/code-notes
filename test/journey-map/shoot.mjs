@@ -714,14 +714,14 @@ function overflowsSideways(p, sel) {
     || [...document.querySelectorAll(q)].some((e) => e.scrollWidth > e.clientWidth + 1), sel)
 }
 
-/** A pull request's tour (src/prs/): one line under the header ("Shared by Ann · written with Claude · for a1b2c3d ·
+/** A pull request's tour (src/prs/): one line under the header ("Tour by Ann · written with Claude · for a1b2c3d ·
  *  1 commit behind · Refresh · Write my own · Your tour (3 steps)"), muted, only "1 commit behind" amber (a link to the
  *  diff the tour misses); what a Refresh found missing (Show); Add this tour to the pull request; each link posts its
  *  message; while it is added the link waits; the storyline tags only context steps; in a PR window the crumb is
  *  "‹ PR #n" over the tour and "‹ PR #n tour" over another journey, never "‹ Journeys"; another journey has none of
  *  the line. */
 async function prBar(p) {
-  const by = 'Shared by Ann · written with Claude · for a1b2c3d'
+  const by = 'Tour by Ann · written with Claude · for a1b2c3d'
   const pr = { by, behind: '1 commit behind', missed: true, refresh: true, own: true, other: 'Your tour (3 steps)', notCovered: 'Not in the tour: new changes in a.js', share: 'offer', changed: [1] }
   await p.open(journey, { prov: { ...PROV, text: '' }, prTour: pr, prBack: '‹ PR #4' })
   const bar = await p.page.evaluate(() => ({

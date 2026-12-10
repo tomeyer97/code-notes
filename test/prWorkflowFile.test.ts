@@ -9,7 +9,7 @@ import * as os from 'os'
 import * as path from 'path'
 import { prTourWorkflow } from '../src/core/prTourRecipe'
 import { GENERATED_TOURS } from '../src/core/prTour'
-import { hasGithubRemote, markToursGenerated, writePrTourWorkflow } from '../src/prs/workflow/workflowFile'
+import { hasGithubRemote, markToursGenerated, toursUnmarked, writePrTourWorkflow } from '../src/prs/workflow/workflowFile'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pr-workflow-'))
 
@@ -40,7 +40,10 @@ test('.gitattributes: the generated-tours line is added (the file made when miss
   assert.equal(GENERATED_TOURS, '.code-notes/tours/** linguist-generated=true')
   const d = tmp()
   const file = path.join(d, '.gitattributes')
+  assert.equal(await toursUnmarked(d), true)
+  assert.equal(fs.existsSync(file), false, 'asking writes nothing')
   assert.equal(await markToursGenerated(d), true)
+  assert.equal(await toursUnmarked(d), false)
   assert.equal(fs.readFileSync(file, 'utf8'), `${GENERATED_TOURS}\n`)
   assert.equal(await markToursGenerated(d), false)
   assert.equal(fs.readFileSync(file, 'utf8'), `${GENERATED_TOURS}\n`)

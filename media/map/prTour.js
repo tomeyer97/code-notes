@@ -84,7 +84,7 @@ function actions(offer, post) {
   const writing = offer.state?.kind === 'writing'
   if (offer.write !== 'none') {
     const estimate = offer.estimate ? ` · ${offer.estimate}` : ''
-    const label = writing ? 'Writing the tour…' : `Write a tour of this PR${estimate}`
+    const label = writing ? 'Writing the tour…' : `${offer.rewrite ? 'Rewrite my tour' : 'Write a tour of this PR'}${estimate}`
     const write = button(kindClass(offer.write === 'main', 'prwrite'), label, offerAct(post, 'write'))
     write.disabled = writing
     row.append(write)
@@ -125,16 +125,22 @@ function tourButton(a, post) {
 }
 
 /**
- * The tour's line under the header: "Shared by Ann · written with Claude · for a1b2c3d" (muted), then how it stands,
- * amber ("1 commit behind": a link to what the tour misses), then Refresh · Write my own · Your tour (3 steps); what a
- * Refresh found missing (Show: its diff); Add this tour to the pull request (its author only). None for other journeys.
+ * The tour's line under the header: "Tour by Ann · written with Claude · for a1b2c3d" (muted), then how it stands,
+ * amber ("1 commit behind": a link to what the tour misses), then Add steps for the new changes · Refresh · Write my
+ * own · Your tour (3 steps); the changes no step covers (Show: the first one's diff); Add this tour to the pull request (its author only). None for other journeys.
  * @param {PrTourInfo['prTour']} pr
  * @param {Post} post
  */
 export function prTourLines(pr, post) {
   if (!pr) return []
+  const adding = !!pr.addSteps?.adding
   /** @type {(TourAction & { shown: boolean })[]} */
   const acts = [
+    {
+      shown: !!pr.addSteps, cls: 'praddsteps', action: 'addSteps', disabled: adding,
+      label: adding ? 'Adding steps…' : `Add steps for the new changes · ${pr.addSteps?.estimate ?? ''}`,
+      title: 'Your agent adds steps for the commits the tour doesn\'t cover yet',
+    },
     { shown: !!pr.refresh, cls: 'prrefresh', label: 'Refresh', action: 'refresh' },
     { shown: !!pr.own, cls: 'prown', label: 'Write my own', action: 'own' },
     { shown: !!pr.other, cls: 'prother', label: pr.other ?? '', action: 'other' },
@@ -148,10 +154,15 @@ export function prTourLines(pr, post) {
     newer.append(' · ', tourButton({ cls: 'prupdate', label: 'Update', action: 'update' }, post))
     out.push(newer)
   }
+  if (pr.broken) {
+    const broken = el('p', 'prline prnewer', 'Author\'s tour can\'t be read')
+    broken.append(' · ', tourButton({ cls: 'propenfile', label: 'Open the file', action: 'openFile' }, post))
+    out.push(broken)
+  }
   if (pr.notCovered) {
     const missing = el('p', 'prline prmissing')
     missing.append(el('span', 'prbehind', pr.notCovered))
-    missing.append(' · ', tourButton({ cls: 'prshow', label: 'Show', action: 'uncovered', title: 'Their diff' }, post))
+    missing.append(' · ', tourButton({ cls: 'prshow', label: 'Show', action: 'uncovered', title: 'The first one, in its diff' }, post))
     out.push(missing)
   }
   if (pr.share) {
