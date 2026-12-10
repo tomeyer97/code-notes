@@ -8,6 +8,7 @@
 import * as vscode from 'vscode'
 import { definedOnly } from '../../core/objects'
 import { mapRange } from '../../core/prDiffMap'
+import { writtenFor } from '../../core/prTourLookup'
 import { plural } from '../../core/text'
 import type { PrTourPanel } from '../../journeys/panel/features/pullRequest'
 import { fileOf, type LoadedJourney } from '../../journeys/steps'
@@ -156,7 +157,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   /** Steps whose lines new commits rewrote go where git says those lines went (not blank: "can't find these lines"). */
   private async reanchor(lj: LoadedJourney, found: FoundTour, head?: string): Promise<void> {
-    const since = newCommits(found.pr?.head, head)
+    const since = newCommits(writtenFor(found), head)
     const lost = lj.at.flatMap((a, i) => (a.stale ? [i + 1] : []))
     if (!since || !lost.length) return
     const hunks = await diffHunks(this.worktree, since.from, since.to)
@@ -212,7 +213,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private readonly actions: Record<PrAction, (a: ActionArgs) => Promise<unknown>> = {
     // The tour's line. Back: over the tour, its page; over another journey, the tour.
     back: ({ lj }) => (lj?.key === this.loaded?.key ? this.showPage({ passedOver: this.tours.passedOver }) : this.show()),
-    missed: () => this.showChanges(this.shown?.pr?.head),
+    missed: () => this.showChanges(this.shown && writtenFor(this.shown)),
     uncovered: () => this.showChanges(this.gaps?.from, this.gaps?.files),
     refresh: async ({ lj }) => lj && this.refresh(lj),
     own: () => this.showPage({ asked: true, passedOver: [] }),

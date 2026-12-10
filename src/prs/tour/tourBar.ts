@@ -5,6 +5,7 @@ import * as path from 'path'
 import { definedOnly } from '../../core/objects'
 import { changedRanges, changedSteps, type LineRange } from '../../core/prDiffMap'
 import { behindText, tourByline, type TourBehind } from '../../core/prTour'
+import { writtenFor } from '../../core/prTourLookup'
 import type { LoadedJourney } from '../../journeys/steps'
 import { fileOf } from '../../journeys/steps'
 import { isOwn } from './ownTour'
@@ -20,11 +21,12 @@ export function newCommits(from: string | undefined, head: string | undefined): 
 /** What the bar knows of a tour before it is shown: whose it is (`by`, without how it stands), how it stands. */
 export interface TourStanding { by: string; behind?: TourBehind; behindText: string; head?: string }
 
-/** Who shared it (as the tour says, else who added its file), for which commit, how it stands. `author`: the pull
+/** Who shared it (as the tour says, else who added its file), for which commit (writtenFor: a check file's tour too,
+ *  as the PR comment counts it), how it stands. `author`: the pull
  *  request's author (when neither says). */
 export async function standing(wt: string, found: FoundTour, author?: string): Promise<TourStanding> {
   const head = await headOf(wt)
-  const written = found.pr?.head
+  const written = writtenFor(found)
   const since = newCommits(written, head)
   const behind = since ? await commitsBehind(wt, since.from, since.to) : undefined
   const sharer = isOwn(found) ? undefined : found.sharedBy ?? (await addedBy(wt, path.relative(wt, found.file))) ?? author

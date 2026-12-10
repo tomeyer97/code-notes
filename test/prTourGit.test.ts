@@ -158,3 +158,15 @@ test('newCommits: from the commit the tour was written for to the head, only whe
   assert.equal(newCommits(a, undefined), undefined)
   assert.equal(newCommits(undefined, b), undefined)
 })
+
+test('standing: a check file\'s tour is behind from the check\'s head too (writtenFor), as the PR comment counts it', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(3, { 'feature.js': 'one\n' })
+    const later = r.pushPr(3, { 'feature.js': 'two\n' })
+    r.inClone('fetch', '-q', 'origin', 'refs/pull/3/head')
+    r.inClone('checkout', '-q', '--detach', later)
+    const check = { source: 'check' as const, file: '/understanding/x.json', tour: {}, commit: first }
+    assert.equal((await standing(r.clone, check)).behindText, '1 commit behind')
+  } finally { r.cleanup() }
+})
