@@ -6,18 +6,22 @@
 // the commit it was put at, the person is asked once: update and keep them (the commits on a branch of their own; the
 // edits saved under the extension's own ref, moved, applied again: keptEdits.ts), or cancel. Offline: the worktree as
 // it is, or one made from the link's commit when the clone has it. The worktree folder is checked before it is made (a
-// system folder, one that can't be made: said, naming it). No vscode here (unit-tested on temporary repositories).
+// system folder, one that can't be made: said, naming it: platform/folderCheck.ts). Fork or not: forkCheck.ts. No
+// vscode here (unit-tested on temporary repositories).
 import * as fs from 'fs'
 import * as path from 'path'
+import { definedOnly } from '../../core/objects'
 import { PrFailure } from '../../core/prFailure'
 import { shortSha, type PrLink } from '../../core/prLink'
-import { gitTry, NETWORK_GIT } from '../../platform/git'
+import { makeFolder } from '../../platform/folderCheck'
+import { gitTry, hasCommit, NETWORK_GIT } from '../../platform/git'
 import { oldWorktreeName, worktreeName } from '../../platform/prWorktreeFolder'
 import { realPath } from './cloneGit'
-import { applyEdits, dropEdits, keptBranch, keptRef, saveEdits } from './keptEdits'
-import { git } from './openGit'
+import { forkOf } from './forkCheck'
+import { keepCommits, keptBranch, keptRef, putBack, saveEdits } from './keptEdits'
+import { checkoutDetached, git } from './openGit'
 import { editedPaths } from '../cleanup/listWorktrees'
-import { branchAt, branchIsHere, commitsBehind } from '../tour/tourGit'
+import { commitsBehind } from '../tour/tourGit'
 
 /** Edits in an existing worktree and the pull request moved on: update it and keep them (the only answer but cancel). */
 export type DirtyAnswer = 'keep'
@@ -79,30 +83,6 @@ export interface PrWorktree {
   branch?: string
 }
 
-/** A project's manifest and the folder its dependencies install into: the worktree has the one, not the other. */
-const DEPS: [manifest: string, installed: string][] = [
-  ['package.json', 'node_modules'], ['Pipfile', '.venv'], ['pyproject.toml', '.venv'], ['Gemfile', 'vendor/bundle'], ['composer.json', 'vendor'],
-]
-
-/** How deep below the worktree a project's manifest is looked for (a monorepo's services/api/package.json). */
-const DEPS_DEPTH = 2
-
-/** The folders a manifest is looked for in: the worktree and its folders up to DEPS_DEPTH deep (hidden ones and
- *  install folders left out). */
-function projectFolders(dir: string, depth = DEPS_DEPTH): string[] {
-  if (depth === 0) return [dir]
-  let entries: fs.Dirent[] = []
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { /* unreadable: only the folder itself */ }
-  const skip = new Set(DEPS.map(([, d]) => d.split('/')[0]))
-  const subs = entries.filter((e) => e.isDirectory() && !e.name.startsWith('.') && !skip.has(e.name))
-  return [dir, ...subs.flatMap((e) => projectFolders(path.join(dir, e.name), depth - 1))]
-}
-
-/** The worktree's dependencies aren't installed (a new worktree has none: git doesn't carry them): a project's
- *  manifest, at its root or up to 2 folders down, without its install folder. */
-export const depsMissing = (wt: string) =>
-  projectFolders(wt).some((dir) => DEPS.some(([m, d]) => fs.existsSync(path.join(dir, m)) && !fs.existsSync(path.join(dir, d))))
-
 /** The default folder of a clone's pull request worktrees. */
 export const worktreesFolder = (clone: string) => `${path.resolve(clone)}.worktrees`
 /** Where pull request `l`'s worktree goes in `folder`. */
@@ -134,7 +114,7 @@ async function fetchHead(clone: string, remote: string, l: PrLink, deps: Worktre
 
 /** `a` is `b` or one of its ancestors (both known here). */
 const isAncestor = async (clone: string, a: string, b: string): Promise<boolean> =>
-  (await gitTry(clone, ['cat-file', '-e', `${a}^{commit}`])).ok && (await gitTry(clone, ['merge-base', '--is-ancestor', a, b])).ok
+  (await hasCommit(clone, a)) && (await gitTry(clone, ['merge-base', '--is-ancestor', a, b])).ok
 
 /** The clone's registered worktrees (real paths). */
 async function worktreesOf(clone: string): Promise<string[]> {
@@ -153,39 +133,6 @@ async function existingWorktree(clone: string, l: PrLink, folders: WorktreeFolde
   return registered.find((w) => want.includes(w)) ?? registered.find((w) => path.basename(w).toLowerCase() === name || w === old)
 }
 
-/** Without a branch in the link (Open Pull Request… without GitHub): online, not a fork when a branch of the remote
- *  is at the head; else an existing worktree is what its folder says, and a new one is unknown (no fork's warning, the
- *  forks' folder: the safe side). Unknown is never called a fork. */
-async function forkWithoutBranch(clone: string, remote: string, folders: WorktreeFolders, wt: string | undefined, head: string | undefined): Promise<boolean | undefined> {
-  if (head && (await branchAt(clone, remote, head))) return false
-  return wt ? realPath(path.dirname(wt)) === realPath(folders.fork) : undefined
-}
-
-/** Online: a fork's unless the remote has the head branch at the pull request's head (asked again each time: an
- *  offline guess never sticks). */
-const forkOnline = async (clone: string, remote: string, branch: string, head: string): Promise<boolean> =>
-  !(await branchIsHere(clone, remote, branch, [head]))
-
-/** Offline: not a fork when the clone last saw the branch at the link's head; else what the worktree's record says;
- *  else unknown (undefined). */
-async function forkOffline(clone: string, remote: string, l: PrLink & { branch: string }, wt: string | undefined, deps: WorktreeDeps): Promise<boolean | undefined> {
-  const seen = await gitTry(clone, ['rev-parse', '-q', '--verify', `refs/remotes/${remote}/${l.branch}^{commit}`])
-  if (seen.ok && seen.out === l.head) return false
-  return wt ? deps.recordedFork?.(wt) : undefined
-}
-
-/** Whether the pull request is a fork's (undefined: unknown): one folder for both is no difference to make; else
- *  GitHub's word, without a branch by the remote's branches, online (`head` fetched) or offline. */
-async function isFork(
-  clone: string, remote: string, l: PrLink, folders: WorktreeFolders, wt: string | undefined, head: string | undefined, deps: WorktreeDeps,
-): Promise<boolean | undefined> {
-  if (folders.fork === folders.same) return false
-  // Online, GitHub's word (the head repository's) wins over what git can tell.
-  if (head && deps.github?.fork !== undefined) return deps.github.fork
-  if (!l.branch) return forkWithoutBranch(clone, remote, folders, wt, head)
-  return head ? forkOnline(clone, remote, l.branch, head) : forkOffline(clone, remote, { ...l, branch: l.branch }, wt, deps)
-}
-
 /** The edited files of a worktree (git status's paths; the person's notes are not edits). */
 async function editedFiles(wt: string, notesFolder = '.code-notes'): Promise<string[]> {
   return editedPaths(await git(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all']), notesFolder)
@@ -197,12 +144,9 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, deps: Worktree
   const ref = keptRef(l.pr, deps.now?.() ?? new Date())
   const sha = await saveEdits(wt, ref, `code-notes: pull request #${l.pr} edits`)
   deps.log(`${wt}: edits kept as ${shortSha(sha)} (${ref})`)
-  await git(wt, ['checkout', '-q', '--detach', head], NETWORK_GIT)
-  const applied = await applyEdits(wt, sha)
-  if (applied === true) {
-    await dropEdits(wt, ref)
-    return undefined
-  }
+  await checkoutDetached(wt, head)
+  const applied = await putBack(wt, sha, ref)
+  if (applied === true) return undefined
   deps.log(`${wt}: the edits conflict with the new commits in ${applied.join(', ')}; kept in ${ref} too`)
   return { ref, files: applied }
 }
@@ -218,78 +162,50 @@ async function lastCheckout(wt: string): Promise<string | undefined> {
  *  record's; else its last checkout's), never one the pull request has (`head`). Neither known: none (never a guess:
  *  a question about commits that are the pull request's own would be noise). */
 export async function localCommits(wt: string, at: string, head: string, base: string | undefined): Promise<LocalCommit[]> {
-  const known = async (c: string | undefined) => !!c && (await gitTry(wt, ['cat-file', '-e', `${c}^{commit}`])).ok
-  const from = (await known(base)) ? base : await lastCheckout(wt)
-  if (!from || !(await known(from))) return []
+  const from = (await hasCommit(wt, base)) ? base : await lastCheckout(wt)
+  if (!from || !(await hasCommit(wt, from))) return []
   const log = await gitTry(wt, ['log', '--format=%H%x09%s', at, '--not', from, head])
   if (!log.ok || !log.out) return []
   return log.out.split('\n').map((line) => line.split('\t')).map(([sha, ...subject]) => ({ sha, subject: subject.join('\t') }))
 }
 
 /** Moves an existing worktree to `head`, or leaves it as it is when it is there already. The person's edits and own
- *  commits are asked about first, then kept. */
+ *  commits are asked about first, then kept (keptEdits.ts: the commits on a branch, the edits under a ref). */
 async function update(wt: string, head: string, l: PrLink, deps: WorktreeDeps, fork: boolean | undefined): Promise<PrWorktree | undefined> {
   const at = await git(wt, ['rev-parse', 'HEAD'])
   if (at === head) return { path: wt, head, state: 'current', fork }
   const files = await editedFiles(wt, deps.notesFolder)
   const commits = await localCommits(wt, at, head, await deps.recordedHead?.(wt))
+  const moved: PrWorktree = { path: wt, head, state: 'moved', fork }
   if (!files.length && !commits.length) {
-    await git(wt, ['checkout', '--detach', head], NETWORK_GIT)
-    return { path: wt, head, state: 'moved', fork }
+    await checkoutDetached(wt, head)
+    return moved
   }
-  const now = deps.now?.() ?? new Date()
-  const branch = commits.length ? keptBranch(l.pr, now) : undefined
-  const behind = await commitsBehind(wt, at, head)
-  const info: DirtyInfo = { files, ...(branch ? { commits, branch } : {}), newCommits: behind?.count, rewritten: !!behind?.rewritten, from: at, to: head }
-  const answer = await deps.askDirty(info)
-  if (answer !== 'keep') return undefined
+  const branch = commits.length ? keptBranch(l.pr, deps.now?.() ?? new Date()) : undefined
+  if ((await deps.askDirty(await dirtyInfo(wt, { files, commits, branch, at, head }))) !== 'keep') return undefined
   if (branch) {
-    await git(wt, ['branch', branch, at])
+    await keepCommits(wt, branch, at)
     deps.log(`${wt}: ${commits.length} commit(s) of the person's kept on branch ${branch}`)
   }
-  const kept = files.length ? await moveWithEdits(wt, head, l, deps) : (await git(wt, ['checkout', '-q', '--detach', head], NETWORK_GIT), undefined)
-  return { path: wt, head, state: 'moved', fork, ...(kept ? { kept } : {}), ...(branch ? { branch } : {}) }
+  const kept = files.length ? await moveWithEdits(wt, head, l, deps) : undefined
+  if (!files.length) await checkoutDetached(wt, head)
+  return definedOnly({ ...moved, kept, branch })
 }
 
-/** Folders no worktree can go in (making a folder under /proc never returns). */
-const SYSTEM_FOLDERS = ['/proc', '/sys', '/dev']
-/** How long making the worktree folder may take. */
-const MKDIR_MS = 5000
-
-/** Why `folder` can't hold worktrees, before anything is made there; undefined: it may. */
-export function systemFolder(folder: string): string | undefined {
-  if (process.platform === 'win32') return undefined
-  const p = path.resolve(folder)
-  return SYSTEM_FOLDERS.some((s) => p === s || p.startsWith(`${s}/`)) ? 'a system folder' : undefined
-}
-
-/** A mkdir error in words. */
-function mkdirWhy(e: unknown): string {
-  const code = (e as NodeJS.ErrnoException)?.code
-  if (code === 'EACCES' || code === 'EPERM') return 'permission denied'
-  if (code === 'EROFS') return 'read-only'
-  if (code === 'ENOTDIR' || code === 'EEXIST') return 'a file is in the way'
-  if (code === 'ENOSPC') return 'the disk is full'
-  return code ?? (e instanceof Error ? e.message : String(e))
-}
-
-/** Makes the worktrees' `folder` (asynchronously, with a time limit: a stuck file system never freezes the window). */
-async function makeFolder(folder: string): Promise<void> {
-  const bad = systemFolder(folder)
-  if (bad) throw new PrFailure('worktreeFolderBad', `${folder}: ${bad}`, folder, bad)
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('timed out'), { code: 'it did not answer' })), MKDIR_MS) })
-  try {
-    await Promise.race([fs.promises.mkdir(folder, { recursive: true }), late])
-  } catch (e) {
-    throw new PrFailure('worktreeFolderBad', `${folder}: ${e instanceof Error ? e.message : String(e)}`, folder, mkdirWhy(e))
-  } finally { clearTimeout(timer) }
+/** What the question about edits shows (DirtyInfo): how far the pull request moved from `at` to `head` too. */
+async function dirtyInfo(
+  wt: string, o: { files: string[]; commits: LocalCommit[]; branch?: string; at: string; head: string },
+): Promise<DirtyInfo> {
+  const behind = await commitsBehind(wt, o.at, o.head)
+  const kept = o.branch ? { commits: o.commits, branch: o.branch } : {}
+  return { files: o.files, ...kept, newCommits: behind?.count, rewritten: !!behind?.rewritten, from: o.at, to: o.head }
 }
 
 /** A new worktree for `l` at `head` in `folder`. */
 async function create(clone: string, l: PrLink, folder: string, head: string, fork: boolean | undefined): Promise<PrWorktree> {
   const wt = worktreePath(folder, l)
-  await makeFolder(folder)
+  const bad = await makeFolder(folder)
+  if (bad) throw new PrFailure('worktreeFolderBad', `${folder}: ${bad.detail}`, folder, bad.why)
   if (fs.existsSync(wt)) throw new PrFailure('worktreeFolderTaken', `${wt} exists and is not a worktree of ${clone}`, wt)
   await git(clone, ['worktree', 'add', '--detach', wt, head], NETWORK_GIT)
   return { path: wt, head, state: 'created', fork }
@@ -308,8 +224,7 @@ async function offline(
     if (at === l.head) return { path: wt, head: at, state: 'current', fork }
     return { path: wt, head: at, state: 'asIs', fork, offline: true }
   }
-  const has = await gitTry(clone, ['cat-file', '-e', `${l.head}^{commit}`])
-  if (!has.ok) throw failure
+  if (!(await hasCommit(clone, l.head))) throw failure
   return create(clone, l, o.folder, l.head, fork)
 }
 
@@ -326,7 +241,7 @@ export async function prepareWorktree(clone: string, remote: string, l: PrLink, 
   // A worktree whose folder was deleted is still registered until pruned: then it can be added again.
   await git(clone, ['worktree', 'prune'])
   const wt = await existingWorktree(clone, l, folders)
-  const fork = await isFork(clone, remote, l, folders, wt, head, deps)
+  const fork = await forkOf({ clone, remote, l, folders, wt, head, github: deps.github, recordedFork: deps.recordedFork })
   // Unknown: the forks' folder (outside the person's trusted folders), the safe side.
   const folder = fork === false ? folders.same : folders.fork
   if (!head) return offline(clone, l, { wt, fork, folder }, failure!, deps)

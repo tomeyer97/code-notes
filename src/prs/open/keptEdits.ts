@@ -15,12 +15,33 @@ import { git } from './openGit'
 /** Where the edits of a pull request are kept (one ref per save, never on the stash list). */
 export const KEPT_REFS = 'refs/code-notes/kept'
 
+/** A kept name's time (UTC): "20261210-141922", or to the minute "20261210-1419". */
+export const stamp = (now: Date, to: 'second' | 'minute' = 'second') =>
+  now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, to === 'second' ? 15 : 13)
+
+/** stamp's form, to the second: date and time parts. */
+const STAMP = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/
+
+/** The time of a stamp (to the second); undefined when `s` is none. */
+export function parseStamp(s: string): Date | undefined {
+  const m = STAMP.exec(s)
+  if (!m) return undefined
+  const [y, mo, d, h, mi, se] = m.slice(1).map(Number)
+  const at = new Date(Date.UTC(y, mo - 1, d, h, mi, se))
+  return Number.isNaN(at.getTime()) ? undefined : at
+}
+
 /** The ref of pull request `pr`'s edits saved at `now`: refs/code-notes/kept/pr-3-20261210-141922. */
-export const keptRef = (pr: number, now: Date) => `${KEPT_REFS}/pr-${pr}-${now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)}`
+export const keptRef = (pr: number, now: Date) => `${KEPT_REFS}/pr-${pr}-${stamp(now)}`
 
 /** The branch the person's own commits in pull request `pr`'s worktree are kept on before it moves:
  *  pr-3-local-20261210-1419. */
-export const keptBranch = (pr: number, now: Date) => `pr-${pr}-local-${now.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 13)}`
+export const keptBranch = (pr: number, now: Date) => `pr-${pr}-local-${stamp(now, 'minute')}`
+
+/** Keeps the person's own commits (those up to `at`, the worktree's commit) on `branch` before the worktree moves. */
+export async function keepCommits(wt: string, branch: string, at: string): Promise<void> {
+  await git(wt, ['branch', branch, at])
+}
 
 /** The untracked files' commit (the stash's third parent), built in a temporary index; undefined when there are none. */
 async function untrackedCommit(wt: string, files: string[]): Promise<string | undefined> {
@@ -60,10 +81,19 @@ export async function applyEdits(wt: string, sha: string): Promise<true | string
   return u.ok ? u.out.split('\n').filter(Boolean) : []
 }
 
+/** Puts saved edits `sha` back on the worktree's head; once they applied cleanly their `ref` is deleted (true), else
+ *  it stays and the files they conflict in are returned (applyEdits). */
+export async function putBack(wt: string, sha: string, ref: string): Promise<true | string[]> {
+  const applied = await applyEdits(wt, sha)
+  if (applied === true) await dropEdits(wt, ref)
+  return applied
+}
+
 /** A kept ref: its pull request, when it was kept, its commit. */
 export interface KeptEdits { ref: string; pr: number; at?: Date; sha: string }
 
-const KEPT_NAME = /^pr-([1-9][0-9]*)-(\d{8})-(\d{6})$/
+/** A kept ref's name below KEPT_REFS: its pull request and its stamp. */
+const KEPT_NAME = /^pr-([1-9][0-9]*)-(\d{8}-\d{6})$/
 
 /** The edits kept in `clone` (every pull request's, the latest first). */
 export async function listKept(clone: string): Promise<KeptEdits[]> {
@@ -73,9 +103,8 @@ export async function listKept(clone: string): Promise<KeptEdits[]> {
     const [ref, sha] = line.split(' ')
     const m = KEPT_NAME.exec(ref.slice(KEPT_REFS.length + 1))
     if (!m) return []
-    const [d, t] = [m[2], m[3]]
-    const at = new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4)}Z`)
-    return [{ ref, pr: Number(m[1]), sha, ...(Number.isNaN(at.getTime()) ? {} : { at }) }]
+    const at = parseStamp(m[2])
+    return [{ ref, pr: Number(m[1]), sha, ...(at ? { at } : {}) }]
   })
 }
 

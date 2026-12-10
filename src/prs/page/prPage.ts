@@ -19,7 +19,7 @@ import { headOf } from '../tour/tourGit'
 import { stepCount, type FoundTour, type PassedOver } from '../tour/tourLookup'
 import { plural } from '../../core/text'
 import { tourShape, UNKNOWN_CHANGE_STEPS } from '../tour/tourShape'
-import { depsMissing } from '../open/prepareWorktree'
+import { depsMissing } from '../open/depsCheck'
 import { writePrTour } from './writePrTour'
 
 export class PrPage {
