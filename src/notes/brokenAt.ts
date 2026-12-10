@@ -2,6 +2,7 @@
 // refused, which may change): the first field that is not what a note file has. Pure.
 
 import { parseJson } from '../core/format/result'
+import { jsonErrorPlace } from '../core/json/parseError'
 import { VERSIONS } from '../core/format/versions'
 
 const isInt = (x: unknown): x is number => Number.isInteger(x)
@@ -21,8 +22,8 @@ const FIELDS: [string, (v: Record<string, any>) => boolean][] = [
 function stopsAt(text: string): number | undefined {
   try { JSON.parse(text); return undefined } catch (e) {
     const m = (e as Error).message
-    const at = /\bposition (\d+)/.exec(m)
-    if (at) return Math.min(Number(at[1]), text.length)
+    const at = jsonErrorPlace(m).offset
+    if (at !== undefined) return Math.min(at, text.length)
     return /end of JSON input/.test(m) ? text.length : undefined
   }
 }

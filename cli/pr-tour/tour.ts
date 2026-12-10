@@ -6,6 +6,7 @@
 // the one that shared the tour, don't count).
 // A tour file that is there but can't be read, or is in a newer format, is said so: it is not "no tour".
 import { VERSIONS } from '../../src/core/format/versions'
+import { jsonErrorLine } from '../../src/core/json/parseError'
 import { own } from '../understanding/changeFiles'
 import { isCommitOrShortSha } from '../../src/core/prLink'
 import { fileFor, slugOf } from '../understanding/checkFile'
@@ -113,11 +114,7 @@ export function readJson(text: string | undefined): Json {
   try {
     return { ok: true, value: JSON.parse(text) }
   } catch (e) {
-    // Node 22 names the line; older ones the position.
-    const msg = (e as Error).message
-    const named = /line (\d+)/.exec(msg)
-    const pos = /position (\d+)/.exec(msg)
-    const line = named ? Number(named[1]) : pos ? text.slice(0, Number(pos[1])).split('\n').length : undefined
+    const line = jsonErrorLine(text, e)
     return { ok: false, missing: false, ...(line ? { line } : {}) }
   }
 }

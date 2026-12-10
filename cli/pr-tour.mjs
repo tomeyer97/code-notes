@@ -148,6 +148,36 @@ var VERSIONS = {
   check: 1
 };
 
+// src/core/json/spans.ts
+function lineCol(raw, offset) {
+  let line2 = 0, last = -1;
+  for (let k = 0; k < offset && k < raw.length; k++) if (raw[k] === "\n") {
+    line2++;
+    last = k;
+  }
+  return { line: line2, col: offset - last - 1 };
+}
+
+// src/core/json/parseError.ts
+var POSITION = /\bposition (\d+)/;
+var LINE_COL = /\bline (\d+) column (\d+)/;
+function jsonErrorPlace(message) {
+  const pos = POSITION.exec(message);
+  const lc = LINE_COL.exec(message);
+  return {
+    ...pos ? { offset: Number(pos[1]) } : {},
+    ...lc ? { line: Number(lc[1]), col: Number(lc[2]) } : {}
+  };
+}
+function jsonErrorLineCol(message, text) {
+  const at = jsonErrorPlace(message);
+  if (at.line !== void 0 && at.col !== void 0) return { line: at.line, col: at.col };
+  if (at.offset === void 0 || typeof text !== "string") return void 0;
+  const { line: line2, col } = lineCol(text, Math.min(at.offset, text.length));
+  return { line: line2 + 1, col: col + 1 };
+}
+var jsonErrorLine = (text, e) => jsonErrorLineCol(e instanceof Error ? e.message : "", text)?.line;
+
 // cli/understanding/constants.ts
 var DIR = "understanding";
 var REPO_URL = "https://github.com/tomeyer97/code-notes";
@@ -225,10 +255,7 @@ function readJson(text) {
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch (e) {
-    const msg = e.message;
-    const named = /line (\d+)/.exec(msg);
-    const pos = /position (\d+)/.exec(msg);
-    const line2 = named ? Number(named[1]) : pos ? text.slice(0, Number(pos[1])).split("\n").length : void 0;
+    const line2 = jsonErrorLine(text, e);
     return { ok: false, missing: false, ...line2 ? { line: line2 } : {} };
   }
 }

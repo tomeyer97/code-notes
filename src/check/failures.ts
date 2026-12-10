@@ -1,12 +1,10 @@
 // What went wrong, in the Check view's plain words: writing the questions, grading an answer (by cause), a check file
 // that isn't JSON (where). No vscode API here (unit-tested in test/checkModel.test.ts and test/checkFailures.test.ts).
+import { jsonErrorLineCol } from '../core/json/parseError'
 import type { AskErrorKind } from '../platform/agent/claude'
 
 // ---------- a check file that isn't JSON ----------
 
-/** Where the engine's JSON error is, when it says so: "… (line 3 column 5)" (newer V8) or "… at position 42". */
-const JSON_LINE_COL = /line (\d+) column (\d+)/
-const JSON_POSITION = /position (\d+)/
 /** The source text an engine quotes after a comma: "Unexpected token '}', "{"a":}" is not valid JSON". */
 const JSON_QUOTED = /, ".*$/s
 /** Where it is, as the engine words it: " in JSON at position 6 (line 2 column 5)", " at position 6", " (line 2 …)". */
@@ -14,30 +12,16 @@ const JSON_PLACE = / (?:in JSON|at position|\().*$/s
 
 /** A JSON.parse error of `text` as a line for the Check view ("Line 3: expected double-quoted property name."). */
 export function jsonErrorAt(message: string, text: string | undefined): { line: number; col: number; text: string } | undefined {
-  const at = placeOf(message, text)
+  const at = jsonErrorLineCol(message, text)
   if (!at) return undefined
-  const [line, col] = at
+  const { line, col } = at
   return { line, col, text: `Line ${line}: ${jsonWhat(message)}.` }
-}
-
-/** The line and column the message names, or the ones of the offset it names in `text`. */
-function placeOf(message: string, text: string | undefined): [number, number] | undefined {
-  const lc = JSON_LINE_COL.exec(message)
-  if (lc) return [Number(lc[1]), Number(lc[2])]
-  const pos = JSON_POSITION.exec(message)?.[1]
-  return pos !== undefined && typeof text === 'string' ? lineColAt(text, Number(pos)) : undefined
 }
 
 /** The engine's words without the quoted text and the place, lower-cased: "expected ':' after property name". */
 function jsonWhat(message: string): string {
   const what = message.replace(JSON_QUOTED, '').replace(JSON_PLACE, '').trim().replace(/\.$/, '')
   return what ? `${what[0].toLowerCase()}${what.slice(1)}` : 'not valid JSON'
-}
-
-/** 1-based line and column of offset `pos` in `text`. */
-function lineColAt(text: string, pos: number): [number, number] {
-  const before = text.slice(0, pos).split('\n')
-  return [before.length, (before.at(-1) ?? '').length + 1]
 }
 
 // ---------- a failed call to Claude ----------
