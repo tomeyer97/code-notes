@@ -156,15 +156,19 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   `web/open/page.ts` and `src/core/prLink.ts` (`npm run build`, committed, checked up to date), so it checks the
   fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-notes/pr?…` link itself. A bad
   value: "This link can't be opened" and which value, no navigation.
-- **What the reader sees**: "‹ Back to pull request #N" (a link to the pull request, built from the checked values),
-  then "Opening pull request #N of owner/name in VS Code…", and the page opens the link at once. A host other than
-  github.com is named ("… #N of example.com/owner/name …", "‹ Back to pull request #N on example.com"), as the
-  extension's own messages name it (`src/core/prLink.ts` `namesHost`). 2 s later: if the page lost the focus (the window's blur, or the tab hidden: VS Code took it), "Opened
-  pull request #N of owner/name in VS Code · You can close this tab." with a quiet **Didn't open?**; if it still has the
-  focus (nothing took it), or gets it back without having lost it (a background tab), **Nothing happened?**: install
-  Code Journeys or update it to 0.28 or later (older versions ignore the link; Marketplace, Open VSX), **Try again**,
-  and "VS Code may be asking for permission: look at its window" (VS Code's "Allow 'Code Journeys' to open this
-  URI?" can sit behind the browser). A line for a phone or a reader without VS Code links the pull request on GitHub,
+- **What the reader sees**: "‹ Back to PR #N" (a link to the pull request, built from the checked values), then
+  "Opening pull request #N of owner/name in VS Code…" with "If VS Code asks, allow it to open the link.", and the
+  page opens the link at once. A host other than github.com is named ("… #N of example.com/owner/name …", "‹ Back to
+  PR #N on example.com"), as the extension's own messages name it (`src/core/prLink.ts` `namesHost`); the name breaks
+  after its "/", never mid-word. 2 s later: the page lost the focus and didn't get it back (the window's blur, or the
+  tab hidden: VS Code took it): "Opened pull request #N of owner/name in VS Code · You can close this tab." with a quiet
+  **Didn't open?**; it lost it and got it back (a prompt of the browser's own, "Open this link?", took it): "Allow VS
+  Code to open it: its question may be behind this window. Then close this tab." (never "You can close this tab"
+  before); it never lost it (nothing took it), or gets it back without having lost it (a background tab): **Nothing
+  happened?**: install Code Journeys or update it to <this version> or later (the version is package.json's, written
+  in by the build; older versions ignore the link; Marketplace, Open VSX), **Try again**, and "VS Code may be asking
+  for permission: look at its window". On a phone or tablet nothing is opened: "Pull request #N of owner/name opens in
+  VS Code on a computer", led by the way back. A line for a reader without VS Code links the pull request on GitHub,
   and the README. GitHub Markdown can't make the badge open a new tab, so the back link is the way back.
 - **The page itself**: static HTML, CSS and one script from the same origin; a CSP meta (`default-src 'none';
   script-src 'self'; style-src 'self'; img-src 'self'`), no inline script, nothing from elsewhere (no fonts, no
@@ -275,7 +279,7 @@ it opens (`_workbench.removeFromRecentlyOpened`; a VS Code without it keeps them
 person's own projects off Recent.
 
 Not installed / old version: VS Code offers to install the extension, then the link does nothing. The open page
-offers the install links (or an update to 0.28 or later) and **Try again**.
+offers the install links (or an update to this version or later) and **Try again**.
 
 ### 4. Where the tour comes from
 

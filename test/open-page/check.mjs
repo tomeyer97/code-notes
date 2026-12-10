@@ -2,7 +2,8 @@
 // real origin): a good fragment opens exactly the vscode:// link the extension's rules build from it (and only that),
 // a bad one shows why and goes nowhere, for every case of test/prLinkCases.ts; a good one links back to the pull request
 // and names a host other than github.com; the help shows when the page still has the focus 2 s later, "Opened … You can
-// close this tab" when it lost it (VS Code took it); Try again opens the link again; no console errors; nothing wider than the window at 375 and
+// close this tab" only when it lost it and didn't get it back (VS Code took it), "Allow VS Code to open it" when it got
+// it back (a prompt of the browser's own); a phone opens nothing and leads with the way back; Try again opens the link again; no console errors; nothing wider than the window at 375 and
 // 1440 px, light and dark. `npm run build` first (the cases and the rules come from out/). Screenshots go to the
 // folder given (optional).
 // Usage: node test/open-page/check.mjs [screenshot-dir]   (CHROME=<a Chromium binary>, PLAYWRIGHT=… as test/harness)
@@ -77,7 +78,9 @@ const visible = (page, sel) => page.locator(sel).isVisible()
 
 /** The pull request's page, and how the page names it, for a link. */
 const prUrl = (l) => `https://${l.host}/${l.repo}/pull/${l.pr}`
-const backText = (l) => `‹ Back to pull request #${l.pr}${l.host === 'github.com' ? '' : ` on ${l.host}`}`
+const backText = (l) => `‹ Back to PR #${l.pr}${l.host === 'github.com' ? '' : ` on ${l.host}`}`
+/** The version the help asks to update to: package.json's, as people say it. */
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.split('.').slice(0, 2).join('.')
 
 /** The links back to the pull request (top, and the line for a phone or no VS Code): there and right. */
 async function checkBack(page, l, name) {
@@ -102,12 +105,13 @@ async function goodLink(browser, base, width, scheme) {
     if (!title.includes(' of git.example.com/')) fail(`${name}: the host is not named: "${title}"`)
     await checkBack(page, want.link, name)
     if (await visible(page, '#help')) fail(`${name}: the help shows before VS Code had its 2 s`)
+    if (!(await visible(page, '#wait')) || (await visible(page, '#done'))) fail(`${name}: while opening, no "If VS Code asks, allow it", or "You can close this tab" already`)
     if (OUT) await page.screenshot({ path: path.join(OUT, `opening-${name}.png`), fullPage: true })
     await page.waitForTimeout(2000)
     if (!(await page.evaluate(() => document.hasFocus()))) fail(`${name}: the page has no focus in this browser: the help check means nothing`)
     if (!(await visible(page, '#help'))) fail(`${name}: no help 2.5 s later with the focus still here`)
     if (await visible(page, '#done')) fail(`${name}: "You can close this tab" with the focus still here`)
-    for (const text of ['Nothing happened?', 'update it to 0.28 or later', 'Marketplace', 'Open VSX', 'Try again', 'VS Code may be asking for permission: look at its window.']) {
+    for (const text of ['Nothing happened?', `update it to ${VERSION} or later`, 'Marketplace', 'Open VSX', 'Try again', 'VS Code may be asking for permission: look at its window.']) {
       if (!(await page.locator('#help').getByText(text, { exact: false }).isVisible())) fail(`${name}: the help has no "${text}"`)
     }
     for (const o of await overflow(page)) fail(`${name}: ${o}`)
@@ -152,6 +156,62 @@ async function opened(browser, base) {
   } finally { await close() }
 }
 
+/** The focus went and came back (the browser's own "Open this link?" prompt): no "You can close this tab"; "Allow VS
+ *  Code to open it" instead, its question may be behind. */
+async function cameBack(browser, base) {
+  const q = PARITY_CASES[0]
+  const { page, errors, close } = await newPage(browser, 375, 'light')
+  try {
+    await open(page, `${base}#${q}`)
+    await page.evaluate(() => { window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus')) })
+    await page.waitForTimeout(2300)
+    if (await visible(page, '#done')) fail('came back: "You can close this tab" although the focus came back')
+    if (!(await visible(page, '#allow')) || !(await page.locator('#allow').textContent()).startsWith('Allow VS Code to open it')) fail('came back: no "Allow VS Code to open it"')
+    if (await visible(page, '#help')) fail('came back: the help shows at once')
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'allow-375-light.png'), fullPage: true })
+    if (errors.length) fail(`came back: console: ${errors.join(' | ')}`)
+  } finally { await close() }
+}
+
+/** A phone: nothing opened (no VS Code there); the way back to the pull request leads; the repository's name breaks at
+ *  its "/" only. */
+async function phone(browser, base) {
+  const q = PARITY_CASES[1]
+  const l = parsePrLink(q).link
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148', isMobile: true, hasTouch: true })
+  const page = await ctx.newPage()
+  const opened = []
+  page.on('request', (r) => { if (!r.url().startsWith('http:') && !r.url().startsWith('about:')) opened.push(r.url()) })
+  try {
+    await page.goto(`${base}#${q}`)
+    await page.waitForTimeout(300)
+    if (opened.length) fail(`phone: opened ${JSON.stringify(opened)}`)
+    const first = await page.evaluate(() => [...document.querySelectorAll('main > *')].find((e) => e.getClientRects().length)?.id)
+    if (first !== 'back') fail(`phone: the page leads with #${first}, not the way back`)
+    if ((await page.locator('#back').textContent()) !== backText(l)) fail(`phone: back "${await page.locator('#back').textContent()}"`)
+    for (const id of ['#help', '#wait', '#done']) if (await visible(page, id)) fail(`phone: ${id} shows`)
+    const words = await page.evaluate(() => {
+      const r = document.createRange()
+      const h = document.querySelector('h1')
+      const lines = new Map()
+      const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT)
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        for (let i = 0; i < t.textContent.length; i++) {
+          r.setStart(t, i); r.setEnd(t, i + 1)
+          const top = Math.round(r.getBoundingClientRect().top)
+          lines.set(top, (lines.get(top) ?? '') + t.textContent[i])
+        }
+      }
+      return [...lines.values()]
+    })
+    for (let i = 0; i + 1 < words.length; i++) {
+      if (/[A-Za-z0-9]$/.test(words[i]) && /^[A-Za-z0-9]/.test(words[i + 1])) fail(`phone: the heading breaks mid-word: "${words[i]}|${words[i + 1]}"`)
+    }
+    for (const o of await overflow(page)) fail(`phone at 320: ${o}`)
+    if (OUT) await page.screenshot({ path: path.join(OUT, 'phone-320.png'), fullPage: true })
+  } finally { await ctx.close() }
+}
+
 /** Every case: the extension's answer, and the page's (opened exactly that link, or shown why and opened nothing). */
 async function parity(browser, base) {
   const { page, opened, errors, close } = await newPage(browser, 375, 'light')
@@ -193,6 +253,8 @@ const browser = await launchChromium()
 try {
   for (const width of [375, 1440]) for (const scheme of ['light', 'dark']) await goodLink(browser, base, width, scheme)
   await opened(browser, base)
+  await cameBack(browser, base)
+  await phone(browser, base)
   await parity(browser, base)
 } finally {
   await browser.close()
