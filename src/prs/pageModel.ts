@@ -10,6 +10,7 @@ import { changeSize, type ChangedFile } from '../core/prSize'
 import { writeEstimate } from '../core/prTour'
 import { plural } from '../core/text'
 import type { PrOffer, PrOfferNote } from '../protocol/map'
+import { prRowLabel } from './prVocab'
 import type { PassedOver } from './tourLookup'
 
 /** What GitHub said of the pull request (any of it may be unknown). */
@@ -100,7 +101,8 @@ export function pageOf(i: PageInput): PrOffer {
   const repo = i.host === DEFAULT_HOST ? i.repo : `${i.host}/${i.repo}`
   return definedOnly({
     back: i.back,
-    title: i.info?.title ? `#${i.n} · ${i.info.title}` : `Pull request #${i.n}`,
+    // The title only (not the branch, said on the line below): without one, "Pull request #7".
+    title: i.info?.title ? prRowLabel(i.n, i.info.title) : `Pull request #${i.n}`,
     sub: [repo, i.branch && i.base ? `${i.branch} → ${i.base}` : i.branch].filter(Boolean).join(' · '),
     closed,
     remove: closed ? true : undefined,

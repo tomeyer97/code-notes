@@ -21,7 +21,7 @@ import { writeIntent } from './intent'
 import { isOpenHere, openFolders } from './openFolders'
 import { dirtyQuestion, fileList, openedNotice } from './openTexts'
 import { recordOf, type ReviewStore } from './prRecords'
-import { expandHome, pathKey } from './prVocab'
+import { expandHome, pathKey, prWebUrl } from './prVocab'
 import { repoKeyOf, targetWindow, type WindowMode } from './reviewWindows'
 import { prepareWorktree, worktreesFolder, type DirtyAnswer, type DirtyInfo, type PrWorktree, type WorktreeFolders } from './worktree'
 
@@ -186,6 +186,13 @@ async function handOff(l: PrLink, query: string, deps: OpenPrDeps): Promise<bool
   return true
 }
 
+/** A pull request that couldn't be opened, said in `message`; `onGitHub`: with Open on GitHub (its page there). */
+export async function showPrFailure(message: string, l: Pick<PrLink, 'host' | 'repo' | 'pr'>, onGitHub: boolean): Promise<void> {
+  const button = 'Open on GitHub'
+  const a = await showError(message, ...(onGitHub ? [button] : []))
+  if (onGitHub && a === button) await vscode.env.openExternal(vscode.Uri.parse(prWebUrl(l)))
+}
+
 /** The /pr link: opened, with progress; a failure shown once, in words. `handed`: another window handed it here. */
 export async function openPrLink(query: string, deps: OpenPrDeps, handed = false): Promise<void> {
   const parsed = parsePrLink(query)
@@ -199,8 +206,7 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   } catch (e) {
     const f = e instanceof PrFailure ? e : undefined
     log().error(`pull request ${prLabel(l)}: ${e instanceof Error ? e.message : String(e)}`)
-    const onGitHub = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound' ? 'Open on GitHub' : undefined
-    const a = await showError(failureMessage(f?.kind ?? 'git', l, f?.folder), ...(onGitHub ? [onGitHub] : []))
-    if (a && a === onGitHub) await vscode.env.openExternal(vscode.Uri.parse(`https://${l.host}/${l.repo}/pull/${l.pr}`))
+    const missing = f?.kind === 'prNotFound' || f?.kind === 'repoNotFound'
+    await showPrFailure(failureMessage(f?.kind ?? 'git', l, f?.folder), l, missing)
   }
 }

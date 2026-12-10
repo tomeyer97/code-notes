@@ -9,9 +9,9 @@ import { remoteRepo, type RemoteRepo } from '../core/gitRemote'
 import { failureMessage } from '../core/prFailure'
 import { DEFAULT_HOST, isCommitSha, prLinkQuery } from '../core/prLink'
 import { gitTry, NETWORK_GIT } from '../platform/git'
-import { showError } from '../platform/run'
 import { inspectClone } from './cloneGit'
 import { openFolders } from './openFolders'
+import { showPrFailure } from './openPr'
 import { readPrInput, type PrAsked } from './openPrInput'
 import type { AskGitHub } from './prRecords'
 
@@ -56,12 +56,7 @@ export async function openPrCommand(ask: AskGitHub, open: (query: string) => Pro
     const head = info?.head ?? (await headFromGit(p, here))
     return head ? { info, head } : undefined
   })
-  if (!found) {
-    const onGitHub = 'Open on GitHub'
-    const a = await showError(failureMessage('prNotFound', p), onGitHub)
-    if (a === onGitHub) await vscode.env.openExternal(vscode.Uri.parse(`https://${p.host}/${p.repo}/pull/${p.pr}`))
-    return
-  }
+  if (!found) return showPrFailure(failureMessage('prNotFound', p), p, true)
   const { info, head } = found
   await open(prLinkQuery({
     repo: p.repo, pr: p.pr, head, host: p.host || DEFAULT_HOST,

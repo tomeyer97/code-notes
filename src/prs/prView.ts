@@ -8,6 +8,7 @@ import { atCommit, atHead } from './diffView'
 import type { PrTourController } from './tourController'
 import { stepCount, tourName } from './tourLookup'
 import { isDone, type PrRecord } from './prRecords'
+import { prRowLabel } from './prVocab'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
@@ -39,9 +40,7 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
 
   private head(t: PrTourController, rec: PrRecord | undefined): Row {
     const { intent } = t.ctx
-    // The title, else the branch: a pull request is told apart by more than its number.
-    const name = rec?.title ?? intent.branch
-    const item = new vscode.TreeItem(`#${intent.pr}${name ? ` · ${name}` : ''}`)
+    const item = new vscode.TreeItem(prRowLabel(intent.pr, rec?.title ?? intent.branch))
     item.description = [rec?.state, intent.fork ? 'fork' : ''].filter(Boolean).join(' · ')
     item.tooltip = `${intent.repo}${intent.branch ? ` · ${intent.branch}` : ''}`
     item.iconPath = new vscode.ThemeIcon(rec?.state === 'merged' ? 'git-merge' : 'git-pull-request')

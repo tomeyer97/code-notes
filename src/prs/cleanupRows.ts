@@ -4,6 +4,7 @@
 import { plural } from '../core/text'
 import { lostWork, type ListedWorktree } from './prWorktrees'
 import { isDone, type PrRecord } from './prRecords'
+import { prRowLabel } from './prVocab'
 
 /** Untouched this long, a worktree is offered for removal when its state is unknown. */
 export const STALE_DAYS = 14
@@ -23,9 +24,8 @@ export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { se
   const state = rec?.state
   const age = o.now - o.seen
   const risk = [...lostWork(w), ...(o.open ? ['open in a window: kept'] : [])]
-  const name = rec?.title ?? rec?.branch
   return {
-    label: `#${w.pr}${name ? ` · ${name}` : ''}`,
+    label: prRowLabel(w.pr, rec?.title ?? rec?.branch),
     description: [state, ageText(age), o.repo].filter(Boolean).join(' · '),
     ...(risk.length ? { detail: `$(warning) ${risk.join(' · ')}` } : {}),
     picked: !o.open && (isDone(rec) || (!state && age > STALE_DAYS * DAY)),
