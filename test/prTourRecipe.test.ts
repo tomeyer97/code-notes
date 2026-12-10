@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
+import { execFileSync } from 'child_process'
 import { PR_TOUR_WORKFLOW, prTourWorkflow } from '../src/core/prTourRecipe'
 
 const ROOT = path.join(__dirname, '../..')
@@ -33,10 +34,10 @@ test('every use of the action names this version\'s tag', () => {
   }
 })
 
-test('the recipe: pull_request_target on opened, synchronize and reopened; write pull requests, read contents; one step', () => {
+test('the recipe: pull_request_target on opened, synchronize and reopened; write pull requests and checks, read contents; one step', () => {
   const r = prTourWorkflow(version)
   assert.match(r, /^on:\n {2}pull_request_target:\n {4}types: \[opened, synchronize, reopened\]$/m)
-  assert.match(r, /^permissions:\n {2}pull-requests: write\n {2}contents: read$/m)
+  assert.match(r, /^permissions:\n {2}pull-requests: write\n {2}checks: write\n {2}contents: read$/m)
   assert.equal([...r.matchAll(/^ {6}- /gm)].length, 1)
   assert.match(r, new RegExp(`^ {6}- uses: tomeyer97/code-notes/action@v${version.replace(/\./g, '\\.')}$`, 'm'))
   assert.doesNotMatch(r, /actions\/checkout/, 'never checks out the pull request')
@@ -50,6 +51,7 @@ test('action.yml: a composite action running the committed CLI, with the token a
   assert.match(action, /^ {2}journeys-folder:\n/m)
   assert.match(action, /^ {8}GITHUB_TOKEN: \$\{\{ inputs\.token \}\}$/m)
   assert.match(action, /^ {8}PR_TOUR_JOURNEYS_FOLDER: \$\{\{ inputs\.journeys-folder \}\}$/m)
+  assert.match(action, /^ {8}PR_TOUR_ACTION_REF: \$\{\{ github\.action_ref \}\}$/m, 'the badge comes from the ref the action runs from')
   // A small structural check (no YAML parser among the dependencies): two-space indents, no tabs.
   for (const l of action.split('\n')) {
     assert.doesNotMatch(l, /\t/, l)
@@ -70,4 +72,17 @@ test('the badge the comment shows is committed', () => {
   const svg = read('action/tour-badge.svg')
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
   assert.match(svg, /aria-label="Tour this PR in VS Code"/)
+})
+
+// The release check: the setup command pins `action@v<version>`, so the tag v<version> must hold the action, the CLI it
+// runs and the badge the comment shows. CI runs this on the tag itself (release.yml → ci.yml), so a tag without them
+// fails its release.
+test('the files `action@v<version>` needs are committed at this version: action.yml, the CLI it runs, the badge', () => {
+  const tracked = (f: string) => execFileSync('git', ['ls-files', '--error-unmatch', f], { cwd: ROOT, stdio: 'pipe' }).toString().trim()
+  for (const f of ['action/action.yml', 'cli/pr-tour.mjs', 'action/tour-badge.svg']) {
+    assert.ok(fs.existsSync(path.join(ROOT, f)), f)
+    assert.doesNotThrow(() => tracked(f), `${f} is not committed: the tag v${version} would not have it`)
+  }
+  assert.match(prTourWorkflow(version), new RegExp(`action@v${version.replace(/\./g, '\\.')}\n`))
+  assert.ok(read('CONTRIBUTING.md').includes('action/action.yml'), 'CONTRIBUTING.md says what a release tag must hold')
 })

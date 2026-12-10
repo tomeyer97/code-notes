@@ -1,15 +1,14 @@
 // The repository's journeys that walk the changed code: the base branch's journeys folder (read through the contents
-// API), the ones with a step on a changed line, ranked by the "See also" rule (src/core/list/seeAlso.ts).
+// API), the ones whose steps cover enough of the changed lines, ranked by how many they cover.
 import { parseJourney, type Journey } from '../../src/core/format/journeyModel'
 import type { ListItem } from '../../src/core/list/journeyList'
-import { overlaps } from '../../src/core/list/place'
-import { seeAlso } from '../../src/core/list/seeAlso'
+import type { Span } from '../../src/core/list/place'
 import { contentsPath, type Github } from './api'
 import type { FileChange } from './changes'
 import type { PrContext } from './env'
 
-/** A journey to name in the comment: its title and the step to start at (1-based). */
-export interface JourneyPick { title: string; step: number }
+/** A journey to name in the comment: its title, the step to start at (1-based) and that step's file and lines. */
+export interface JourneyPick { title: string; step: number; file: string; range: Span }
 
 /** At most this many journey files are read (one API call each). */
 export const MAX_JOURNEYS = 50
@@ -38,38 +37,47 @@ export function journeyItem(key: string, j: Journey): ListItem {
 }
 
 /**
- * Up to `max` journeys with a step on a changed line. Each round, every changed span asks seeAlso which journey shows
- * it best; the journey best for the most spans is next (a tie: the one named first, in diff order), at the step seeAlso
- * chose for its first span. Then it leaves the race and the rest are asked again.
+ * A journey is named only when its steps cover at least this share of the pull request's changed lines (or MIN_LINES
+ * of them): a journey that touches a few incidental lines of a bigger change (a config value next to a new feature)
+ * would point the reviewer away from what the change is about.
+ */
+export const MIN_SHARE = 0.1
+export const MIN_LINES = 50
+
+/**
+ * Up to `max` journeys with steps on the changed lines, weighted by lines (every changed line counts, added ones on the
+ * base line above them): the journeys whose steps cover the most changed lines first (a tie: the one named first), each
+ * at its step covering the most of them; a journey covering fewer than MIN_SHARE of all changed lines (and fewer than
+ * MIN_LINES) is not named.
  */
 export function rankJourneys(items: ListItem[], changes: FileChange[], max = MAX_PICKS): JourneyPick[] {
-  let left = items.filter((it) => onChanges(it, changes))
-  const picks: JourneyPick[] = []
-  while (picks.length < max && left.length) {
-    const votes = new Map<string, { n: number; step: number }>()
-    for (const c of changes) {
-      for (const span of c.spans) {
-        const best = seeAlso(left, [c.file], span)
-        const it = best && left.find((x) => x.key === best.key)
-        if (!best || !it?.ranges || !overlaps(it.ranges[best.step - 1], span)) continue
-        const v = votes.get(best.key)
-        if (v) v.n++
-        else votes.set(best.key, { n: 1, step: best.step })
-      }
-    }
-    // Never empty (a journey left has a step on some span, and seeAlso puts a step on the lines first): a guard.
-    if (!votes.size) break
-    const [key, top] = [...votes].reduce((a, b) => (b[1].n > a[1].n ? b : a))
-    picks.push({ title: left.find((x) => x.key === key)!.title, step: top.step })
-    left = left.filter((x) => x.key !== key)
-  }
-  return picks
+  const total = changes.reduce((n, c) => n + [...c.weights.values()].reduce((a, b) => a + b, 0), 0)
+  const enough = Math.min(MIN_LINES, total * MIN_SHARE)
+  return items
+    .map((it, i) => ({ it, i, ...coverage(it, changes) }))
+    .filter((c) => c.n > 0 && c.n >= enough)
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, max)
+    .map(({ it, step }) => ({ title: it.title, step: step + 1, file: it.files[step], range: it.ranges![step] }))
 }
 
-/** A step of the journey sits on a changed line. */
-function onChanges(it: ListItem, changes: FileChange[]): boolean {
-  return it.files.some((f, i) => {
+/** How many changed lines a journey's steps cover (each line once), and its step covering the most (0-based). */
+export function coverage(it: ListItem, changes: FileChange[]): { n: number; step: number } {
+  const lines = new Map<string, number>()
+  let step = 0, stepBest = 0
+  it.files.forEach((f, i) => {
     const r = it.ranges?.[i]
-    return !!r && changes.some((c) => c.file === f && c.spans.some((s) => overlaps(r, s)))
+    if (!r) return
+    let here = 0
+    for (const c of changes) {
+      if (c.file !== f) continue
+      for (const [line, w] of c.weights) {
+        if (line < r.start || line > r.end) continue
+        here += w
+        lines.set(`${f}:${line}`, w)
+      }
+    }
+    if (here > stepBest) [step, stepBest] = [i, here]
   })
+  return { n: [...lines.values()].reduce((a, b) => a + b, 0), step }
 }

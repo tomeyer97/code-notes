@@ -1,5 +1,5 @@
 // What the comment is about, read from the workflow's environment: the pull_request event file GitHub writes, the
-// repository, the token, the API and web addresses (GitHub Enterprise sets its own) and the action's inputs.
+// repository, the token, the API and web addresses (GitHub Enterprise sets its own), the action's own ref and inputs.
 import fs from 'node:fs'
 import { validRepo } from '../../src/core/prLink'
 
@@ -20,6 +20,10 @@ export interface PrContext {
   host: string
   /** The REST API's base URL. */
   api: string
+  /** The web address's origin (`https://github.com`), for links to files. */
+  web: string
+  /** The ref the action runs from (a tag, a branch or a commit): the badge is read from there. */
+  actionRef: string
   token: string
   /** The repository's journeys folder (codeNotes.journeys.folder). */
   journeysFolder: string
@@ -31,13 +35,17 @@ export type ContextResult = { ok: true; ctx: PrContext } | { ok: false; why: str
 export const DEFAULT_JOURNEYS_FOLDER = 'journeys'
 /** The variable the action sets from its `journeys-folder` input. */
 export const JOURNEYS_VAR = 'PR_TOUR_JOURNEYS_FOLDER'
+/** The variable the action sets to its own ref (`github.action_ref`); GITHUB_ACTION_REF is read when it is empty. */
+export const ACTION_REF_VAR = 'PR_TOUR_ACTION_REF'
 
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+/** A git ref as a URL path: a tag, a branch (with slashes) or a commit; nothing that leaves the path. */
+const REF = /^(?!.*\.\.)(?!\/)[\w./-]{1,255}$/
 /** A folder inside the repository: plain path segments, none of them `.` or `..`. */
 const FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[\w.-]+(?:\/[\w.-]+)*$/
 
 /** The context from `env`, or why there is none (one line). */
-export function readContext(env: NodeJS.ProcessEnv): ContextResult {
+export function readContext(env: NodeJS.ProcessEnv, version: string): ContextResult {
   const token = env.GITHUB_TOKEN
   if (!token) return fail('GITHUB_TOKEN is not set (the action passes its token input)')
   const repo = env.GITHUB_REPOSITORY ?? ''
@@ -46,12 +54,24 @@ export function readContext(env: NodeJS.ProcessEnv): ContextResult {
   if (typeof pr === 'string') return fail(pr)
   const folder = (env[JOURNEYS_VAR] || DEFAULT_JOURNEYS_FOLDER).replace(/\/+$/, '')
   if (!FOLDER.test(folder)) return fail(`journeys-folder "${folder}" is not a folder inside the repository`)
-  const host = hostOf(env.GITHUB_SERVER_URL)
-  if (!host) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`)
+  const web = webOf(env.GITHUB_SERVER_URL)
+  if (!web) return fail(`GITHUB_SERVER_URL "${env.GITHUB_SERVER_URL}" is not a URL`)
   return {
     ok: true,
-    ctx: { repo, ...pr, host, api: (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''), token, journeysFolder: folder },
+    ctx: {
+      repo, ...pr, host: web.host, web: web.origin, api: (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/, ''), token,
+      journeysFolder: folder, actionRef: actionRef(env, version),
+    },
   }
+}
+
+/**
+ * The ref the action runs from (`uses: …/action@<ref>`), so the badge comes from the same tag, branch or commit as the
+ * code; `v<version>` (this build's release tag) when the runner doesn't say or says something unusable.
+ */
+export function actionRef(env: NodeJS.ProcessEnv, version: string): string {
+  const ref = (env[ACTION_REF_VAR] || env.GITHUB_ACTION_REF || '').replace(/^refs\/(?:heads|tags)\//, '')
+  return REF.test(ref) ? ref : `v${version}`
 }
 
 type EventPart = Pick<PrContext, 'pr' | 'head' | 'headRef' | 'baseRef' | 'baseSha' | 'author'>
@@ -76,10 +96,11 @@ function readEvent(file: string | undefined): EventPart | string {
   return part
 }
 
-/** The host (and port) of the web address; github.com when unset. */
-function hostOf(server: string | undefined): string | undefined {
+/** The web address's host (and port) and origin; github.com when unset. */
+function webOf(server: string | undefined): { host: string; origin: string } | undefined {
   try {
-    return new URL(server || 'https://github.com').host.toLowerCase()
+    const u = new URL(server || 'https://github.com')
+    return { host: u.host.toLowerCase(), origin: u.origin }
   } catch {
     // Not a URL: the caller says so.
     return undefined

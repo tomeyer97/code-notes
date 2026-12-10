@@ -6,15 +6,16 @@ export const PR_TOUR_WORKFLOW = '.github/workflows/pr-tour.yml'
 
 /** The workflow's text, using the action of release `version`. */
 export function prTourWorkflow(version: string): string {
-  return `# Code Notes PR tours: a "Tour this PR in VS Code" comment on every pull request (docs/pr-tours.md).
-# pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API, it never checks
-# out or runs the pull request's code.
+  return `# Code Notes PR tours: a "Tour this PR in VS Code" comment and check run on every pull request
+# (docs/pr-tours.md). pull_request_target, so that fork pull requests get it too: the action only calls GitHub's API,
+# it never checks out or runs the pull request's code. GitHub runs this file as the base branch has it.
 name: PR tour
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 permissions:
   pull-requests: write
+  checks: write
   contents: read
 jobs:
   comment:

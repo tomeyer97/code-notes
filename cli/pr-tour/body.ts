@@ -1,41 +1,83 @@
-// The comment's text: three short lines and the marker that finds it again. Pure: the golden tests pin it.
+// The comment's text and the check run's: a few short lines and the marker that finds the comment again. Pure: the
+// golden tests pin it.
 //   [badge](https redirect to the vscode:// link)
-//   Tour by @ada · 7 steps · for a1b2c3d (2 commits behind)      or      No tour yet. Click to write one in VS Code.
-//   Journeys that walk this code: Placing an order step 3 · Refunds step 1      (only when there are any)
-import { prRedirectUrl, type PrLink } from '../../src/core/prLink'
+//   Tour by `ada` · 7 steps · for a1b2c3d (2 commits behind)      or      Opens this PR in VS Code · no tour yet
+//   (or why the tour file there can't be used: unreadable, or a newer format)
+//   Journeys that walk this code: [Placing an order](…#L12-L30) step 3 · …      (only when there are any)
+// A small change (src/core/prSize.ts) gets one line: [Open in VS Code](…), and its tour when it has one.
+import { prRedirectUrl, validLinkValue, type PrLink } from '../../src/core/prLink'
 import type { JourneyPick } from './journeys'
-import type { SharedTour } from './tour'
+import { isProblem, type FoundTour, type TourProblem } from './tour'
 
 /** Finds the comment again on the next run (an HTML comment: not shown). */
 export const MARKER = '<!-- code-notes-pr-tour -->'
 export const BADGE_TEXT = 'Tour this PR in VS Code'
-export const NO_TOUR = 'No tour yet. Click to write one in VS Code.'
+export const OPEN_TEXT = 'Open in VS Code'
+/** No tour yet: what the click does, and that nothing is written by it. */
+export const NO_TOUR = 'Opens this PR in VS Code · no tour yet'
+/** The check run's name (the merge box and the Checks tab). */
+export const CHECK_NAME = 'PR tour'
 
-/** The badge image of release `version`: the SVG committed in action/, by its tag's raw URL. */
-export const badgeUrl = (version: string): string =>
-  `https://raw.githubusercontent.com/tomeyer97/code-notes/v${version}/action/tour-badge.svg?sanitize=true`
+/** The badge image at `ref` of the action (the tag, branch or commit it runs from): the SVG committed in action/. */
+export const badgeUrl = (ref: string): string =>
+  `https://raw.githubusercontent.com/tomeyer97/code-notes/${ref}/action/tour-badge.svg?sanitize=true`
 
 export interface CommentParts {
   link: PrLink
-  version: string
-  tour?: SharedTour
-  /** The tour's author (the pull request's: only the author commits a tour to the branch). */
-  login: string
+  /** The ref the action runs from: the badge is read there. */
+  ref: string
+  tour?: FoundTour
   journeys: JourneyPick[]
+  /** A small change: one line, no tour offered. */
+  small: boolean
+  /** Where the journeys' steps link to: the web origin and the base commit. */
+  web: string
+  baseSha: string
 }
 
 export function commentBody(p: CommentParts): string {
-  const lines = [`[![${BADGE_TEXT}](${badgeUrl(p.version)})](${prRedirectUrl(p.link)})`, statusLine(p.tour, p.login)]
-  if (p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => `${plain(j.title)} step ${j.step}`).join(' · ')}`)
+  const url = prRedirectUrl(p.link)
+  const lines = p.small
+    ? [[`[${OPEN_TEXT}](${url})`, ...(p.tour ? [statusLine(p.tour)] : [])].join(' · ')]
+    : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)]
+  if (!p.small && p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`)
   return `${lines.join('\n')}\n\n${MARKER}\n`
 }
 
-/** The tour's line: who, how long, for which commit and how far behind; or the invitation to write one. */
-export function statusLine(tour: SharedTour | undefined, login: string): string {
+/** The check run: always a passing conclusion (it never blocks merging); the link as its details and in its summary. */
+export interface CheckRunText { title: string; summary: string; conclusion: 'success' | 'neutral'; detailsUrl: string }
+
+export function checkRunText(p: CommentParts): CheckRunText {
+  const detailsUrl = prRedirectUrl(p.link)
+  const t = p.tour
+  const title = isProblem(t) ? (t.problem === 'newer' ? 'Tour needs a newer Code Notes' : 'Tour can\'t be read')
+    : t ? `Tour ready · ${count(t.steps, 'step')}` : p.small ? 'Small change' : 'No tour yet'
+  const status = t ? statusLine(t) : p.small ? '' : NO_TOUR
+  const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...(status ? [status] : [])].join('\n\n')
+  return { title, summary, conclusion: t && !isProblem(t) ? 'success' : 'neutral', detailsUrl }
+}
+
+/**
+ * The tour's line: who committed it, how long, for which commit and how far behind; why its file can't be used; or
+ * what the click does when there is none.
+ */
+export function statusLine(tour: FoundTour | undefined): string {
   if (!tour) return NO_TOUR
-  const parts = [login ? `Tour by @${login}` : 'Tour', count(tour.steps, 'step')]
+  if (isProblem(tour)) return problemLine(tour)
+  const parts = [`Tour${byWhom(tour.by)}`, count(tour.steps, 'step')]
   if (tour.commit) parts.push(`for ${tour.commit.slice(0, 7)}${behindText(tour.behind)}`)
   return parts.join(' · ')
+}
+
+function problemLine(t: TourProblem): string {
+  if (t.problem === 'newer') return `The tour in \`${t.file}\` is format v${t.version}: it needs a newer Code Notes`
+  return `The tour in \`${t.file}\`${t.line ? ` (line ${t.line})` : ''} can't be read: fix or delete it`
+}
+
+/** Whoever committed the tour, named without a mention (a code span never notifies anyone). */
+function byWhom(login: string | undefined): string {
+  if (!login) return ''
+  return validLinkValue('author', login) ? ` by \`${login}\`` : ' by the author'
 }
 
 function behindText(behind: number | null | undefined): string {
@@ -44,6 +86,13 @@ function behindText(behind: number | null | undefined): string {
 }
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** A journey as a link to its step's lines on the base commit, then the step's number. */
+function journeyLink(p: CommentParts, j: JourneyPick): string {
+  const file = j.file.split('/').map(encodeURIComponent).join('/')
+  const lines = j.range.end > j.range.start ? `L${j.range.start}-L${j.range.end}` : `L${j.range.start}`
+  return `[${plain(j.title)}](${p.web}/${p.link.repo}/blob/${p.baseSha}/${file}#${lines}) step ${j.step}`
+}
 
 /** A journey title as plain text on one line: Markdown, HTML and @mentions escaped, at most 80 characters. */
 export function plain(title: string): string {

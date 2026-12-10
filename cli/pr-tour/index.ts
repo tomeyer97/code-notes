@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url'
 import { main } from './main'
 
 export { main, EXIT } from './main'
-export { readContext, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR } from './env'
-export { commentBody, statusLine, badgeUrl, plain, MARKER, NO_TOUR, BADGE_TEXT } from './body'
-export { changedLines } from './changes'
-export { rankJourneys, journeyItem, MAX_PICKS } from './journeys'
-export { tourFileFor } from './tour'
+export { readContext, actionRef, DEFAULT_JOURNEYS_FOLDER, JOURNEYS_VAR, ACTION_REF_VAR } from './env'
+export { commentBody, checkRunText, statusLine, badgeUrl, plain, MARKER, NO_TOUR, BADGE_TEXT, OPEN_TEXT, CHECK_NAME } from './body'
+export { changedLines, changedWeights, changesOf } from './changes'
+export { rankJourneys, journeyItem, MAX_PICKS, MIN_SHARE, MIN_LINES } from './journeys'
+export { tourFileFor, readJson, MAX_COMMITS_READ } from './tour'
 export { VERSION } from './version'
 
 /** This file is the command being run (by real path: a symlink to it counts), not a module someone imported. */

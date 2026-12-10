@@ -2,8 +2,9 @@
 // calls: it never checks out, builds or runs the pull request's code, so it is safe under pull_request_target.
 import { validLinkValue } from '../../src/core/prLink'
 import { ApiError, github, type Github } from './api'
-import { commentBody } from './body'
+import { checkRunText, commentBody, type CommentParts } from './body'
 import { pullChanges } from './changes'
+import { upsertCheckRun } from './checkRun'
 import { upsertComment } from './comment'
 import { readContext, type PrContext } from './env'
 import { baseJourneys, rankJourneys } from './journeys'
@@ -13,12 +14,15 @@ import { VERSION } from './version'
 /** 0: the comment is up to date; 2: it couldn't be (the reason is the one line printed). */
 export const EXIT = { ok: 0, failed: 2 } as const
 
-const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment on a pull request (Code Notes, docs/pr-tours.md)
+const HELP = `pr-tour.mjs ${VERSION}: keeps a "Tour this PR in VS Code" comment and check run on a pull request (Code Notes,
+docs/pr-tours.md)
 
-  comment    create or update the comment (in a GitHub workflow on pull_request_target or pull_request)
+  comment    create or update the comment and the "PR tour" check run (in a GitHub workflow on pull_request_target
+             or pull_request)
 
 Reads GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_API_URL and GITHUB_SERVER_URL (GitHub Enterprise),
-and PR_TOUR_JOURNEYS_FOLDER (default: journeys). Exit 0: done; 2: it couldn't (one line says why).`
+PR_TOUR_JOURNEYS_FOLDER (default: journeys) and PR_TOUR_ACTION_REF (the badge's ref; default: v${VERSION}).
+Exit 0: done (a refused check run is a warning); 2: the comment couldn't be updated (one line says why).`
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
   const [cmd] = argv
@@ -28,30 +32,43 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, print: (line:
 }
 
 async function comment(env: NodeJS.ProcessEnv, print: (line: string) => void): Promise<number> {
-  const r = readContext(env)
+  const r = readContext(env, VERSION)
   if (!r.ok) {
     print(`✗ PR tour: ${r.why}`)
     return EXIT.failed
   }
+  const gh = github(r.ctx.api, r.ctx.token)
+  let parts: CommentParts
   try {
-    const gh = github(r.ctx.api, r.ctx.token)
-    const done = await upsertComment(gh, r.ctx, await bodyFor(gh, r.ctx))
+    parts = await partsFor(gh, r.ctx)
+    const done = await upsertComment(gh, r.ctx, commentBody(parts))
     print(`PR tour comment ${done} on #${r.ctx.pr}.`)
-    return EXIT.ok
   } catch (e) {
     if (!(e instanceof ApiError)) throw e
-    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${e.message.replace(/\s+/g, ' ').trim()}`)
+    print(`✗ PR tour: GitHub refused a call, the comment is unchanged: ${oneLine(e.message)}`)
     return EXIT.failed
   }
+  try {
+    print(`PR tour check run ${await upsertCheckRun(gh, r.ctx, checkRunText(parts))}.`)
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e
+    // The comment is there: a missing check run is a warning (an older workflow without `checks: write`), not a failure.
+    const why = e.status === 403 ? 'the workflow needs `checks: write` in its permissions' : oneLine(e.message)
+    print(`::warning::PR tour: no check run (${why}); the comment is up to date.`)
+  }
+  return EXIT.ok
 }
 
-/** The comment for the pull request as it is now: its tour, and the base's journeys on its changed lines. */
-async function bodyFor(gh: Github, ctx: PrContext): Promise<string> {
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/** The pull request as it is now: its tour, its size, and the base's journeys on its changed lines. */
+async function partsFor(gh: Github, ctx: PrContext): Promise<CommentParts> {
   const [tour, changes, journeys] = await Promise.all([sharedTour(gh, ctx), pullChanges(gh, ctx), baseJourneys(gh, ctx)])
-  return commentBody({
+  return {
     link: { repo: ctx.repo, pr: ctx.pr, head: ctx.head, host: ctx.host, ...optionalLinkParts(ctx) },
-    version: VERSION, tour, login: ctx.author, journeys: rankJourneys(journeys, changes),
-  })
+    ref: ctx.actionRef, tour, small: changes.size.small,
+    journeys: changes.size.small ? [] : rankJourneys(journeys, changes.files), web: ctx.web, baseSha: ctx.baseSha,
+  }
 }
 
 /** The link's optional values that the extension accepts (one it would refuse would spoil the whole link). */
