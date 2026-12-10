@@ -204,21 +204,33 @@ var NO_TOUR = "Opens this PR in VS Code · no tour yet";
 var CHECK_NAME = "PR tour";
 var badgeUrl = (ref) => `https://raw.githubusercontent.com/${REPO}/${ref}/action/tour-badge.svg?sanitize=true`;
 function commentBody(p) {
-  const url = prOpenUrl(p.link, p.openPage);
-  const lines = p.small ? [[`[${OPEN_TEXT}](${url})`, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")] : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)];
-  if (!p.small && p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`);
+  const lines = p.small ? smallLines(p) : tourLines(p);
   return `${lines.join("\n")}
 
 ${MARKER}
 `;
 }
+function smallLines(p) {
+  const open = `[${OPEN_TEXT}](${prOpenUrl(p.link, p.openPage)})`;
+  return [[open, ...p.tour ? [statusLine(p.tour)] : []].join(" · ")];
+}
+function tourLines(p) {
+  const badge = `[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${prOpenUrl(p.link, p.openPage)})`;
+  return [badge, statusLine(p.tour), ...p.journeys.length ? [journeysLine(p)] : []];
+}
+var journeysLine = (p) => `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(" · ")}`;
 function checkRunText(p) {
   const detailsUrl = prOpenUrl(p.link, p.openPage);
-  const t = p.tour;
-  const title = isProblem(t) ? t.problem === "newer" ? "Tour needs a newer Code Notes" : "Tour can't be read" : t ? `Tour ready · ${count(t.steps, "step")}` : p.small ? "Small change" : "No tour yet";
-  const status = t ? statusLine(t) : p.small ? "" : NO_TOUR;
+  const status = p.tour ? statusLine(p.tour) : p.small ? "" : NO_TOUR;
   const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...status ? [status] : []].join("\n\n");
-  return { title, summary, conclusion: t && !isProblem(t) ? "success" : "neutral", detailsUrl };
+  const ready = !!p.tour && !isProblem(p.tour);
+  return { title: titleOf(p), summary, conclusion: ready ? "success" : "neutral", detailsUrl };
+}
+function titleOf(p) {
+  const t = p.tour;
+  if (isProblem(t)) return t.problem === "newer" ? "Tour needs a newer Code Notes" : "Tour can't be read";
+  if (t) return `Tour ready · ${count(t.steps, "step")}`;
+  return p.small ? "Small change" : "No tour yet";
 }
 function statusLine(tour) {
   if (!tour) return NO_TOUR;

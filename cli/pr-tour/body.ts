@@ -38,25 +38,42 @@ export interface CommentParts {
 }
 
 export function commentBody(p: CommentParts): string {
-  const url = prOpenUrl(p.link, p.openPage)
-  const lines = p.small
-    ? [[`[${OPEN_TEXT}](${url})`, ...(p.tour ? [statusLine(p.tour)] : [])].join(' · ')]
-    : [`[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${url})`, statusLine(p.tour)]
-  if (!p.small && p.journeys.length) lines.push(`Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`)
+  const lines = p.small ? smallLines(p) : tourLines(p)
   return `${lines.join('\n')}\n\n${MARKER}\n`
 }
+
+/** A small change: one line, the link and the tour when it has one. */
+function smallLines(p: CommentParts): string[] {
+  const open = `[${OPEN_TEXT}](${prOpenUrl(p.link, p.openPage)})`
+  return [[open, ...(p.tour ? [statusLine(p.tour)] : [])].join(' · ')]
+}
+
+/** The badge, the tour's line, and the journeys' when there are any. */
+function tourLines(p: CommentParts): string[] {
+  const badge = `[![${BADGE_TEXT}](${badgeUrl(p.ref)})](${prOpenUrl(p.link, p.openPage)})`
+  return [badge, statusLine(p.tour), ...(p.journeys.length ? [journeysLine(p)] : [])]
+}
+
+const journeysLine = (p: CommentParts) =>
+  `Journeys that walk this code: ${p.journeys.map((j) => journeyLink(p, j)).join(' · ')}`
 
 /** The check run: always a passing conclusion (it never blocks merging); the link as its details and in its summary. */
 export interface CheckRunText { title: string; summary: string; conclusion: 'success' | 'neutral'; detailsUrl: string }
 
 export function checkRunText(p: CommentParts): CheckRunText {
   const detailsUrl = prOpenUrl(p.link, p.openPage)
-  const t = p.tour
-  const title = isProblem(t) ? (t.problem === 'newer' ? 'Tour needs a newer Code Notes' : 'Tour can\'t be read')
-    : t ? `Tour ready · ${count(t.steps, 'step')}` : p.small ? 'Small change' : 'No tour yet'
-  const status = t ? statusLine(t) : p.small ? '' : NO_TOUR
+  const status = p.tour ? statusLine(p.tour) : p.small ? '' : NO_TOUR
   const summary = [`[${p.small ? OPEN_TEXT : BADGE_TEXT}](${detailsUrl})`, ...(status ? [status] : [])].join('\n\n')
-  return { title, summary, conclusion: t && !isProblem(t) ? 'success' : 'neutral', detailsUrl }
+  const ready = !!p.tour && !isProblem(p.tour)
+  return { title: titleOf(p), summary, conclusion: ready ? 'success' : 'neutral', detailsUrl }
+}
+
+/** The check run's title: the tour's state, or why there is none. */
+function titleOf(p: CommentParts): string {
+  const t = p.tour
+  if (isProblem(t)) return t.problem === 'newer' ? 'Tour needs a newer Code Notes' : 'Tour can\'t be read'
+  if (t) return `Tour ready · ${count(t.steps, 'step')}`
+  return p.small ? 'Small change' : 'No tour yet'
 }
 
 /**
