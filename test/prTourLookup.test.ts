@@ -1,4 +1,4 @@
-// Where a pull request's tour comes from (src/prs/tourLookup.ts): the check file's journey, the shared tour on the
+// Where a pull request's tour comes from (src/prs/tour/tourLookup.ts): the check file's journey, the shared tour on the
 // branch (only when it is this pull request's), the personal tour in the extension's storage; every one found stays
 // reachable; files that can't be walked are passed over with their kind (newer, broken with its line, another PR's).
 import { test } from 'node:test'
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { authorCopyFile, findPrTour, personalTourFile, tourHash, type LookupInput } from '../src/prs/tourLookup'
+import { authorCopyFile, findPrTour, personalTourFile, tourHash, type LookupInput } from '../src/prs/tour/tourLookup'
 import { jsonErrorLine } from '../src/platform/jsonFile'
 import { REF, tourOn, writeJson } from './helpers/prTours'
 

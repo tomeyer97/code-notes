@@ -1,8 +1,8 @@
-// What "Open Pull Request…" is given (src/prs/openPrInput.ts) and what GitHub's API tells it (src/prs/prInfo.ts): a
-// number of the open folder's repository, or a pull request's link; the head, branch and author for its link.
+// What "Open Pull Request…" is given (src/prs/open/openPrInput.ts) and what GitHub's API tells it (src/prs/prInfo.ts):
+// a number of the open folder's repository, or a pull request's link; the head, branch and author for its link.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readPrInput } from '../src/prs/openPrInput'
+import { readPrInput } from '../src/prs/open/openPrInput'
 import { readPrInfo, recordedInfo } from '../src/prs/prInfo'
 
 const HERE = { host: 'github.com', repo: 'octo/shop' }

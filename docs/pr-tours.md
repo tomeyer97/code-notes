@@ -272,7 +272,7 @@ In VS Code the pull request's thing is a **tour** wherever the reviewer meets it
 the panel's words); "journey" stays for the repository's saved walkthroughs.
 
 Once the new window has shown everything, the tours of the pull request it was opened for are looked for
-(`src/prs/tourLookup.ts`); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
+(`src/prs/tour/tourLookup.ts`); the first found is shown, every one found stays reachable ("Your tour · Author's tour"):
 
 1. **In the PR**: (a) the understanding check file of the head branch, `understanding/<branch-slug>.json`, its
    `journey`; (b) the shared tour `.code-notes/tours/<branch-slug>.json` committed on the branch, **when its

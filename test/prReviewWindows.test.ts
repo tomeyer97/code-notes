@@ -1,14 +1,14 @@
-// The windows of pull request worktrees (src/prs/reviewWindows.ts): which window takes a link (the one on that pull
-// request; else, reusing, the repository's review window; none: a new one), a link handed over and taken, and the
-// worktrees' records (src/prs/prRecords.ts).
+// The windows of pull request worktrees (src/prs/window/windowRegistry.ts): which window takes a link (the one on that
+// pull request; else, reusing, the repository's review window; none: a new one), a link handed over and taken, and the
+// worktrees' records (src/prs/window/prRecords.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/reviewWindows'
-import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/prRecords'
-import { intentOf } from '../src/prs/intent'
+import { openWindows, repoKeyOf, sayClosed, sayOpen, sendRequest, takeRequest, taken, targetWindow, WINDOW_TTL_MS, type OpenWindow } from '../src/prs/window/windowRegistry'
+import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/window/prRecords'
+import { intentOf } from '../src/prs/window/intent'
 
 const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cn-review-'))
 const win = (session: string, pr: number, at = 1000, repoKey = 'github.com/octo/shop'): OpenWindow => ({ session, worktree: `/wt/shop-pr-${pr}`, repoKey, pr, at })

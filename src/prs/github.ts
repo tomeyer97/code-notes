@@ -3,8 +3,7 @@
 // shown (Add this tour to the pull request) or says less (the offer's title line).
 import * as vscode from 'vscode'
 import type { PrRef } from '../core/prTour'
-import { readPrInfo } from './prInfo'
-import type { PrInfo } from './pageModel'
+import { readPrInfo, type PrInfo } from './prInfo'
 import { log } from '../platform/host'
 
 /** How long the title may take to come. */

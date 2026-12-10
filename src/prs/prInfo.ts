@@ -1,7 +1,16 @@
-// GitHub's answer about a pull request, read (no vscode: unit-tested).
+// GitHub's answer about a pull request: what it says (PrInfo), read from its API's JSON (no vscode: unit-tested).
 import { definedOnly } from '../core/objects'
 import { isCommitSha } from '../core/prLink'
-import type { PrInfo } from './pageModel'
+
+/** Where a pull request is: open, closed without merging, or merged. */
+export type PrState = 'open' | 'closed' | 'merged'
+
+/** What GitHub said of the pull request (any of it may be unknown). */
+export interface PrInfo {
+  title?: string; state?: PrState; base?: string
+  /** The head commit, the head branch and the author's login (Open Pull Request… builds its link from them). */
+  head?: string; branch?: string; author?: string
+}
 
 type PullJson = { title?: unknown; state?: unknown; merged_at?: unknown; base?: { ref?: unknown }; head?: { ref?: unknown; sha?: unknown }; user?: { login?: unknown } }
 

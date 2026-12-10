@@ -1,9 +1,9 @@
 // A pull request's diff as line ranges (src/core/prDiffMap.ts) and what Refresh says of new commits
-// (src/prs/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
+// (src/prs/tour/refreshTour.ts): changed lines, a step's old lines followed to their new place, changes no step covers.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { changedRanges, changedSteps, hunksOf, mapRange, parseHunks, uncoveredFiles } from '../src/core/prDiffMap'
-import { notCoveredLine, notInTourLine } from '../src/prs/refreshTour'
+import { notInTourLine } from '../src/prs/tour/refreshTour'
 
 const DIFF = [
   'diff --git a/src/a.js b/src/a.js', '--- a/src/a.js', '+++ b/src/a.js',
@@ -47,10 +47,10 @@ test('changes no step covers; steps on the change and context', () => {
   assert.deepEqual(uncoveredFiles(h, [...steps, { file: 'src/a.js', start: 12, end: 13 }, { file: 'old.js', start: 1, end: 1 }, { file: 'new.js', start: 1, end: 1 }]), [])
   const ranges = new Map([...h].map(([f, hs]) => [f, changedRanges(hs)]))
   assert.deepEqual(changedSteps(ranges, steps), [1])
-  assert.equal(notCoveredLine([]), undefined)
-  assert.equal(notCoveredLine(['src/a.js', 'b.js']), 'Not in the tour: new changes in a.js and b.js')
-  assert.equal(notCoveredLine(['a', 'b', 'c', 'd', 'e']), 'Not in the tour: new changes in a, b, c and 2 more')
+  assert.equal(notInTourLine([], 'refreshed'), undefined)
+  assert.equal(notInTourLine(['src/a.js', 'b.js'], 'refreshed'), 'Not in the tour: new changes in a.js and b.js')
+  assert.equal(notInTourLine(['a', 'b', 'c', 'd', 'e'], 'refreshed'), 'Not in the tour: new changes in a, b, c and 2 more')
   // When a tour opens: the changed files no step covers.
-  assert.equal(notInTourLine([]), undefined)
-  assert.equal(notInTourLine(['src/core/prLink.ts', 'src/prs/askClone.ts']), 'Not in the tour: prLink.ts and askClone.ts')
+  assert.equal(notInTourLine([], 'opened'), undefined)
+  assert.equal(notInTourLine(['src/core/prLink.ts', 'src/prs/askClone.ts'], 'opened'), 'Not in the tour: prLink.ts and askClone.ts')
 })

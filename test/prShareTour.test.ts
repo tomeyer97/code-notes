@@ -1,11 +1,14 @@
-// "Add this tour to the pull request" (src/prs/shareTour.ts) against temporary repositories: where the tour goes (the
-// check file's journey, else the shared tour), one commit pushed to the head branch, a refused push explained.
+// "Add this tour to the pull request" (src/prs/share/shareTour.ts) against temporary repositories: where the tour goes
+// (the check file's journey, else the shared tour), one commit pushed to the head branch, a refused push read
+// (src/prs/share/pushRefusal.ts) and explained, and what the flow says (src/prs/share/shareTexts.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as path from 'path'
 import type { Check } from '../cli/understanding/types'
-import { GENERATED_LINE, planText, pushRefusal, refusalText, SHARE_COMMIT, shareFailureText, sharedText, shareTarget, shareTour, withGeneratedLine } from '../src/prs/shareTour'
+import { pushRefusal } from '../src/prs/share/pushRefusal'
+import { planText, refusalText, shareFailureText, sharedText, shareQuestion } from '../src/prs/share/shareTexts'
+import { GENERATED_LINE, SHARE_COMMIT, shareTarget, shareTour, withGeneratedLine } from '../src/prs/share/shareTour'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 import { checkIn } from './checkFixtures'
 import { REF, tourOn } from './helpers/prTours'
@@ -160,4 +163,13 @@ test('the plan says "collapsed on GitHub" only when the repository marks shared 
     await shareTour({ wt: r.clone, remote: 'origin', branch: BRANCH, tour: fits(), ref: { ...REF, head }, now: new Date(), confirm: async (p) => { plans.push(p); return false } })
     assert.equal(plans[0]?.collapsed, true)
   } finally { r.cleanup() }
+})
+
+test('the question: what the commit does; a tour behind its head says so first and offers Refresh First', () => {
+  const plan = { added: 1, collapsed: false, branch: 'feat/x' }
+  assert.deepEqual(shareQuestion(7, plan), { message: 'Add this tour to pull request #7?', detail: 'Adds 1 commit (+1 line) to feat/x; CI runs again.', refreshFirst: false })
+  const behind = shareQuestion(7, plan, { text: '2 commits behind', missesNew: true })
+  assert.equal(behind.detail, 'This tour is 2 commits behind and misses new changes: reviewers get it as it is. Adds 1 commit (+1 line) to feat/x; CI runs again.')
+  assert.equal(behind.refreshFirst, true)
+  assert.match(shareQuestion(7, plan, { text: '1 commit behind', missesNew: false }).detail, /^This tour is 1 commit behind: reviewers/)
 })
