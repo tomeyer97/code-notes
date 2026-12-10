@@ -10,6 +10,8 @@ import { PrFailure } from '../src/core/prFailure'
 import { shortSha, type PrLink } from '../src/core/prLink'
 import { prepareWorktree, worktreePath, worktreesFolder, type DirtyAnswer, type DirtyInfo } from '../src/prs/worktree'
 import { dirtyQuestion, fileList, openedNotice } from '../src/prs/openTexts'
+import { applyEdits, dropEdits, saveEdits, stashName } from '../src/prs/keptEdits'
+import './helpers/realGit'
 import { prRepos, type PrRepos } from './helpers/prRepo'
 
 const link = (head: string, pr = 1, branch?: string): PrLink => ({ repo: 'octo/hello', pr, head, host: 'github.com', ...(branch ? { branch } : {}) })
@@ -104,6 +106,7 @@ test('edits and new commits: the question names the files and the commits; cance
     assert.equal(fs.readFileSync(path.join(wt, 'feature.js'), 'utf8'), 'v2\n', 'at the new head')
     assert.equal(fs.readFileSync(path.join(wt, 'other.js'), 'utf8'), 'my edit\n', 'the edits back')
     assert.ok(fs.existsSync(path.join(wt, 'scratch.txt')))
+    assert.equal(wtGit(wt, 'status', '--porcelain'), 'M other.js\n?? scratch.txt', 'an untracked file comes back untracked')
     assert.throws(() => wtGit(wt, 'rev-parse', '--verify', '-q', 'refs/stash'), 'nothing left in the stash list')
 
     const third = r.pushPr(1, { 'feature.js': 'v3\n' })
@@ -111,6 +114,26 @@ test('edits and new commits: the question names the files and the commits; cance
     assert.deepEqual(discarded?.stash, { name: 'code-notes: pull request #1 edits (discarded)', conflict: false })
     assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'clean at the new head')
     assert.match(wtGit(wt, 'reflog', 'show', '--format=%gs', 'refs/stash'), /code-notes: pull request #1 edits \(discarded\)/, 'kept as a stash: nothing lost')
+    wtGit(wt, 'stash', 'apply', '-q')
+    assert.equal(wtGit(wt, 'status', '--porcelain'), 'M other.js\n?? scratch.txt', 'git stash apply brings them back, the untracked file untracked')
+  } finally { r.cleanup() }
+})
+
+test('the stash list is the clone\'s: the entry dropped after a clean apply is ours, found by its commit, not the newest', async () => {
+  const r = prRepos()
+  try {
+    const first = r.pushPr(1, { 'feature.js': 'v1\n' })
+    const wt = (await prepareWorktree(r.clone, 'origin', link(first), deps()))!.path
+    fs.writeFileSync(path.join(wt, 'feature.js'), 'mine\n')
+    const sha = await saveEdits(wt, stashName(1, 'keep'))
+    assert.equal(wtGit(wt, 'status', '--porcelain'), '', 'saved and cleaned')
+    // Another worktree of the clone stashes meanwhile: its entry is the newest now.
+    fs.writeFileSync(path.join(r.clone, 'a.js'), 'the clone\'s own edit\n')
+    r.inClone('stash', 'push', '-q', '-m', 'theirs')
+    assert.equal(await applyEdits(wt, sha), true)
+    await dropEdits(wt, sha)
+    assert.equal(fs.readFileSync(path.join(wt, 'feature.js'), 'utf8'), 'mine\n')
+    assert.deepEqual(r.inClone('stash', 'list', '--format=%gs').split('\n'), ['On main: theirs'], 'theirs stays')
   } finally { r.cleanup() }
 })
 
