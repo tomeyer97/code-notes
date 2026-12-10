@@ -63,12 +63,18 @@ function cloneSources(l: PrLink): CloneSources {
   }
 }
 
+/** The buttons of the question about edits, and the answer each one is. */
+const DIRTY_CHOICES: readonly [label: string, answer: DirtyAnswer][] = [
+  ['Update, Keep My Edits', 'keep'],
+  ['Open as Is', 'asIs'],
+  ['Discard My Edits', 'discard'],
+]
+
 /** Edits in the worktree and the pull request moved on: the person decides (a modal; closing it cancels). */
 async function askDirty(l: PrLink, info: DirtyInfo): Promise<DirtyAnswer | undefined> {
-  const keep = 'Update, Keep My Edits', asIs = 'Open as Is', discard = 'Discard My Edits'
   const q = dirtyQuestion(worktreeName(l), info)
-  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, keep, asIs, discard)
-  return a === keep ? 'keep' : a === asIs ? 'asIs' : a === discard ? 'discard' : undefined
+  const a = await vscode.window.showWarningMessage(q.message, { modal: true, detail: q.detail }, ...DIRTY_CHOICES.map(([label]) => label))
+  return DIRTY_CHOICES.find(([label]) => label === a)?.[1]
 }
 
 /** The worktree's folder as this window's kind of URI (a remote window opens a remote folder). */
@@ -103,7 +109,7 @@ async function openPr(l: PrLink, deps: OpenPrDeps): Promise<boolean> {
   log().info(`pull request ${prLabel(l)}: worktree ${wt.path} ${wt.state} at ${wt.head}${wt.fork ? ' (a fork)' : ''}`)
   await deps.store.keep(recordOf(l, { worktree: wt.path, fork: wt.fork, now: new Date() }))
   const notice = openedNotice(wt)
-  await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, ...(notice ? { notice } : {}) })
+  await writeIntent(deps.store.storage, wt.path, l, wt.head, new Date(), { fork: wt.fork, notice })
   await openWindow(l, wt, deps)
   return true
 }
