@@ -46,7 +46,7 @@ test('every command is either shown in the palette on purpose or has a commandPa
 })
 
 test('every setting that picks what runs, its model or its skills is ignored from the workspace in Restricted Mode', () => {
-  const settings = Object.keys(pkg.contributes.configuration.properties)
+  const settings = Object.keys(Object.assign({}, ...pkg.contributes.configuration.map((c: { properties: object }) => c.properties)))
   const restricted: string[] = pkg.capabilities.untrustedWorkspaces.restrictedConfigurations
   const runs = settings.filter((s) => /\.(path|model|mode|skills|background)$/.test(s))
   assert.deepEqual(runs.filter((s) => !restricted.includes(s)), [])
@@ -77,7 +77,7 @@ test('the menus look for known context words only', () => {
 type Menu = { command: string; when?: string; group?: string }
 const c = pkg.contributes
 const menus: Record<string, Menu[]> = c.menus
-const settings: Record<string, { description?: string; markdownDescription?: string; enum?: string[]; enumItemLabels?: string[]; examples?: string[] }> = c.configuration.properties
+const settings: Record<string, { description?: string; markdownDescription?: string; enum?: string[]; enumItemLabels?: string[]; examples?: string[] }> = Object.assign({}, ...c.configuration.map((c: { properties: object }) => c.properties))
 const titleOf = (id: string) => commands.find((x) => x.command === id)?.title
 const menu = (where: string, command: string) => menus[where].filter((m) => m.command === command)
 const describe = (key: string) => settings[key].description ?? settings[key].markdownDescription ?? ''
@@ -213,10 +213,15 @@ test('the docs the README links ship in the package', () => {
   }
 })
 
-test('settings read "Code Journeys" and their own names: the configuration\'s id is the keys\' prefix, so VS Code drops it ("Pull Requests: Window", not "Code Notes › Pull Requests: Window")', () => {
-  const conf = pkg.contributes.configuration
-  assert.equal(conf.title, 'Code Journeys')
-  assert.equal(conf.id, 'codeNotes')
-  for (const key of Object.keys(conf.properties)) assert.ok(key.startsWith(`${conf.id}.`), key)
+test('settings read "Code Journeys" and their own names: one section per key prefix, its id the prefix, so VS Code drops it ("Window" under Pull Requests, never "Code Notes › Pull Requests: Window")', () => {
+  // One section alone takes the extension's id in the Settings editor (and the prefix stays): one per prefix, each its own.
+  const conf: { id: string; title: string; properties: Record<string, unknown> }[] = pkg.contributes.configuration
+  assert.ok(Array.isArray(conf) && conf.length > 1)
+  assert.equal(conf[0].title, 'Code Journeys')
+  assert.equal(new Set(conf.map((c) => c.title)).size, conf.length, 'distinct titles: VS Code merges sections of one title')
+  for (const c of conf) {
+    assert.ok(!/code notes/i.test(c.title), c.title)
+    for (const key of Object.keys(c.properties)) assert.equal(key.slice(0, key.lastIndexOf('.')), c.id, key)
+  }
   assert.match(pkg.description, /pull request/, 'the description names what the badge on every pull request does')
 })
