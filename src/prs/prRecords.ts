@@ -11,8 +11,7 @@ import { readOwnJson, writeJsonFile } from '../platform/jsonFile'
 import { fireAndForget } from '../platform/run'
 import type { PrFields } from './intent'
 import type { RecordedTour } from './ownTour'
-import type { PrInfo } from './pageModel'
-import { recordedInfo } from './prInfo'
+import { recordedInfo, type PrInfo, type PrState } from './prInfo'
 import { pathKey } from './prVocab'
 import { openWindows, reviewDir, sayClosed, sayOpen, sendRequest, takeRequest, taken, type OpenWindow } from './reviewWindows'
 
@@ -28,7 +27,7 @@ export interface PrRecord {
   fork?: boolean
   title?: string
   /** open, closed or merged, when GitHub said. */
-  state?: 'open' | 'closed' | 'merged'
+  state?: PrState
   /** When the worktree was made or last opened (ISO). */
   seen: string
   /** The tour the person was reading last (theirs, or the author's): it opens again after a reload. */

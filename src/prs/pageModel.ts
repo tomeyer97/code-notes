@@ -10,15 +10,9 @@ import { changeSize, type ChangedFile } from '../core/prSize'
 import { writeEstimate } from '../core/prTour'
 import { plural } from '../core/text'
 import type { PrOffer, PrOfferNote } from '../protocol/map'
+import type { PrInfo } from './prInfo'
 import { prRowLabel } from './prVocab'
 import type { PassedOver } from './tourLookup'
-
-/** What GitHub said of the pull request (any of it may be unknown). */
-export interface PrInfo {
-  title?: string; state?: 'open' | 'closed' | 'merged'; base?: string
-  /** The head commit, the head branch and the author's login (Open Pull Request… builds its link from them). */
-  head?: string; branch?: string; author?: string
-}
 
 export interface PageInput {
   n: number
