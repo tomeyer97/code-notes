@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v0.27.0
+      - uses: tomeyer97/code-notes/action@v0.28.0
 ```
 
 **When it runs**: when a pull request opens, reopens or is marked ready for review, and on a push to a branch that

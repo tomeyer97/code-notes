@@ -69,7 +69,7 @@
 
   // web/open/page.ts
   var HELP_AFTER_MS = 2e3;
-  var MIN_VERSION = "0.27.0".split(".").slice(0, 2).join(".");
+  var MIN_VERSION = "0.28.0".split(".").slice(0, 2).join(".");
   var el = (id) => document.getElementById(id);
   function broken(e) {
     const why = brokenLinkReason(e);
