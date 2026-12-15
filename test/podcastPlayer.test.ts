@@ -84,7 +84,7 @@ test('listen settings: a number of 0 or more, else the default; the defaults are
   assert.deepEqual(listenSettingsFrom((k) => (k === 'readBeforeMove' ? 0 : -1)), { readBeforeMove: 0, settleAfterMove: LISTEN_DEFAULTS.settleAfterMove })
   assert.deepEqual(listenSettingsFrom(() => 'soon'), LISTEN_DEFAULTS)
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'))
-  const props: Record<string, { default?: unknown }> = pkg.contributes.configuration.properties
+  const props: Record<string, { default?: unknown }> = Object.assign({}, ...pkg.contributes.configuration.map((c: { properties: object }) => c.properties))
   for (const [key, def] of Object.entries(LISTEN_DEFAULTS)) assert.equal(props[`codeNotes.listen.${key}`]?.default, def, `codeNotes.listen.${key}`)
 })
 

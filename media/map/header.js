@@ -4,6 +4,7 @@
 import { el, button } from '../common.js'
 import { chapterAt } from './episode.js'
 import { tutorialTarget } from './context.js'
+import { prTourLines } from './prTour.js'
 
 /** @param {import('./context.js').PanelContext} ctx */
 export function makeHeader(ctx) {
@@ -17,6 +18,18 @@ export function makeHeader(ctx) {
     b.onclick = ctx.goHome
     return b
   }
+
+  /** In a pull request's window, in place of "‹ Journeys": over its tour, "‹ PR #4" (the pull request's page); over a
+   *  journey a tour step led to, "‹ PR #4 tour" (back to the tour). */
+  function prBackButton(label) {
+    const b = el('button', 'link homeb prback', label)
+    b.title = /tour$/.test(label) ? 'Back to the pull request\'s tour' : 'The pull request: its files and tours'
+    b.onclick = () => post({ type: 'prTour', action: 'back' })
+    return b
+  }
+
+  /** What the reader is walking: a pull request's "tour", else a "journey" of the repository. */
+  const noun = () => (state.walk.tour.prTour ? 'tour' : 'journey')
 
   /** The heading, its whole text on hover when `tip`. */
   function title(text, tip) {
@@ -43,8 +56,8 @@ export function makeHeader(ctx) {
     const j = /** @type {import('./state.js').Journey} */ (state.walk.journey)
     const h = el('header')
     const top = el('div', 'top')
-    h.append(homeButton(false))
-    top.append(title(j.title || j.question, false), stepControls())
+    h.append(state.walk.tour.prBack ? prBackButton(state.walk.tour.prBack) : homeButton(false))
+    top.append(title(j.title || j.question, true), stepControls())
     h.append(top)
     if (j.title && j.question && j.question.toLowerCase() !== j.title.toLowerCase()) {
       const sq = el('p', 'qsub', j.question)
@@ -55,6 +68,7 @@ export function makeHeader(ctx) {
     else {
       const by = byline()
       if (by) h.append(by)
+      h.append(...prTourLines(state.walk.tour.prTour, post))
       if (state.walk.tour.problems.length) h.append(problemLine())
     }
     return h
@@ -76,7 +90,7 @@ export function makeHeader(ctx) {
     if (prov.changed) {
       const steps = `${prov.changed} step${prov.changed === 1 ? '' : 's'}`
       const c = el('span', 'changed', `${prov.text ? ' · ' : ''}⚠ ${steps} out of date`)
-      c.title = 'The code changed after this journey was written'
+      c.title = `The code changed after this ${noun()} was written`
       p.append(c)
     }
     return p
@@ -109,7 +123,7 @@ export function makeHeader(ctx) {
     if (!journey || !journey.steps.length || deleted || !cur || cur === journey.steps.length) return t
     // It says what it closes.
     const end = el('button', 'tbtn end', 'End')
-    end.title = 'Stop walking this journey'
+    end.title = `Stop walking this ${noun()}`
     end.onclick = () => { state.listen.session = ''; post({ type: 'end' }) }
     t.append(end)
     return t

@@ -7,7 +7,7 @@
 |---|---|
 | core | `core/` (pure: no `vscode`) |
 | platform | `platform/` (the vscode and Node adapters), `webview/` (a webview page and its channel) |
-| features | `notes/`, `threads/`, `journeys/`, `tour/`, `podcast/`, `marks/`, `ask/`, `write/`, `check/`, `codeLinks/` |
+| features | `notes/`, `threads/`, `journeys/`, `tour/`, `podcast/`, `marks/`, `ask/`, `write/`, `check/`, `codeLinks/`, `prs/` |
 | ui | `sidebar/` |
 | composition | the files at the root of `src/` (`extension.ts`, …) |
 

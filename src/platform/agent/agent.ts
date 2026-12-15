@@ -1,4 +1,4 @@
-// What an agent is to Code Notes: a program that answers a prompt in a folder, read-only unless told otherwise,
+// What an agent is to Code Journeys: a program that answers a prompt in a folder, read-only unless told otherwise,
 // streaming what it writes and does. Claude Code is the one there is (claude.ts); notes, journeys and the check run it
 // through runner.ts. No vscode API here.
 import type { AskResult, ToolCall } from './stream'

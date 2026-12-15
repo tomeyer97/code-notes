@@ -2,6 +2,7 @@
 // buttons, "See also" and notice. Pure (no vscode): the inline card (card.ts) renders it as Markdown (cardMarkdown) and
 // the map's card from the same view (panelCardOf). Unit-tested in test/stepView.test.ts.
 import { Cmd, cmdLink, commandUri, HiddenCmd, titledCmdLink } from '../platform/commands'
+import { plainCommandLinks } from '../core/plainCommandLinks'
 import { codeLinkMarkup, linkPhrases, PH, PH_RE } from '../core/codeLinkText'
 import type { StepLink } from '../core/format/journeyModel'
 import { escapeTags, labelSafe } from '../core/escape'
@@ -23,6 +24,8 @@ export interface StepViewState extends StepTextInput {
   notice?: string
   /** The end of a check's tour: a link to a journey of the repository walking the same code. */
   seeAlso?: string
+  /** The chord prefix ("Ctrl+'"): Previous and Next name their keys on hover. */
+  chord?: string
 }
 
 /** A button of the card: a command link. `tutorial`: it stands out while the tutorial's card about the card is up. */
@@ -86,9 +89,11 @@ export function stepView(lj: TextJourney, n: number, state: StepViewState, link:
 function navButtons(n: number, total: number, t: StepText, state: StepViewState, stale: boolean): Button[] {
   const out: Button[] = []
   // Words beside the glyphs: a bare ‹ › is too small a target.
-  if (n > 1) out.push({ label: '‹ Previous', cmd: Cmd.previousStep, args: [], tutorial: true })
+  // Their keys on hover (the chord's: ‹ is A, › is D).
+  const keys = (what: string, k: string) => (state.chord ? { title: `${what} (${state.chord} ${k})` } : {})
+  if (n > 1) out.push({ label: '‹ Previous', cmd: Cmd.previousStep, args: [], ...keys('Previous step', 'A'), tutorial: true })
   const next = state.nextIsQuestion ? 'Question ›' : n < total ? 'Next ›' : 'Finish'
-  out.push({ label: next, cmd: Cmd.nextStep, args: [], tutorial: true })
+  out.push({ label: next, cmd: Cmd.nextStep, args: [], ...keys(n < total || state.nextIsQuestion ? 'Next step' : 'Finish', 'D'), tutorial: true })
   const asked = state.asked
   if (asked) out.push({ label: `${asked.text} ›`, cmd: HiddenCmd.openNoteId, args: [asked.id], tutorial: false })
   // One Ask: a stale step's is the banner's, which opens the request prefilled.
@@ -175,7 +180,8 @@ export function cardMarkdown(v: StepView, look: CardLook): CardMarkdown {
   if (v.notice !== undefined) parts.push(`_ℹ ${v.notice}_`)
   // `<name>` in the text is text: VS Code's renderer would drop it as an HTML tag.
   const linkHi = look.tutorial === 'links' ? TUTORIAL_HI : undefined
-  const body = escapeTags(parts.join('\n\n'))
+  // A link in the step's text to a command the card may not run reads as text (not a live link that does nothing).
+  const body = plainCommandLinks(escapeTags(parts.join('\n\n')), CARD_COMMANDS)
     .replace(PH_RE, (_m, i: string, phrase: string) => codeLinkMarkup(look.linkKey, Number(i), look.links[Number(i)], phrase, linkHi))
     .replace(/(\d+)/g, (_m, i: string) => made[Number(i)])
   // HTML only for the code links' colour and the tutorial's highlight; every other tag in the text was escaped above.

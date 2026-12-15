@@ -10,7 +10,7 @@ const ctx = <K extends string>(k: K) => `codeNotes.${k}` as const
 export const NOTES_CTX = {
   /** Any note shown, or a note file that can't be read. */
   hasNotes: ctx('hasNotes'),
-  /** Notes the Code Notes view lists (a check's questions are in the Check view): without any, it steps aside while a
+  /** Notes the Notes view lists (a check's questions are in the Check view): without any, it steps aside while a
    *  check is open. */
   listsNotes: ctx('listsNotes'),
   hasChecked: ctx('hasChecked'),

@@ -1,4 +1,4 @@
-// Code Notes: notes on code that agents answer in threads, and code journeys. This file is the composition root: it
+// Code Journeys: notes on code that agents answer in threads, and code journeys. This file is the composition root: it
 // makes each feature (its activate, in src/<feature>/index.ts) and hands it what it needs from the others as ports.
 // A feature only gets what is made before it; a port to a feature made later is a function that reads `later`, which
 // throws if it is called before that feature is made (nothing calls one before activate returns).
@@ -11,6 +11,7 @@ import { activateCodeLinks } from './codeLinks'
 import { activateJourneys } from './journeys'
 import { activateNotes, inNotesFolder } from './notes'
 import { activatePodcast } from './podcast'
+import { activatePrs } from './prs'
 import { prefixUsed, startChordKey } from './platform/chordKey'
 import { checkouts } from './platform/checkout'
 import { Cmd } from './platform/commands'
@@ -19,6 +20,7 @@ import { WorkspaceEvents } from './platform/events'
 import { startHost } from './platform/host'
 import { portsSlot } from './platform/ports'
 import { registerCommands } from './platform/registerCommands'
+import { fireAndForget } from './platform/run'
 import { StateStore } from './platform/state'
 import { activateSidebar, SidebarFeature } from './sidebar'
 import { activateThreads } from './threads'
@@ -94,9 +96,10 @@ async function compose(context: vscode.ExtensionContext) {
     podcastStatus: (lj) => tour.api.podcast()?.status(lj),
   })
   later.sidebar.set(sidebar)
+  const prs = activatePrs(context, { journeys: journeys.journeys, mapPanel: journeys.mapPanel, tour: tour.api })
   const write = activateWrite(context, {
     journeys: journeys.journeys, mapPanel: journeys.mapPanel, claudeLinks: codeLinks.claudeLinks, tour: tour.api,
-    refreshJourneyList,
+    refreshJourneyList, openPrLink: prs.openLink,
   })
   const podcast = activatePodcast(context, {
     journeys: journeys.journeys, mapPanel: journeys.mapPanel, beats: codeLinks.beats, tour: tour.api, refreshJourneyList,
@@ -136,5 +139,6 @@ async function compose(context: vscode.ExtensionContext) {
   await tour.restore()
   await checkFeature.start().catch((e) => host.log.error(`understanding check: ${e}`))
   write.takeRequests()
-  return { host, journeys, codeLinks, notes, tour, threads, ask, podcast, sidebar, write, check: checkFeature }
+  fireAndForget(prs.showTour(), 'pull request: the tour')
+  return { host, journeys, codeLinks, notes, tour, threads, ask, podcast, sidebar, write, prs, check: checkFeature }
 }

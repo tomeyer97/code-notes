@@ -7,14 +7,14 @@ import * as vscode from 'vscode'
 import { beats, codeLinks, isCheckLink, journeys, mapPanel } from './ports'
 import { log, now, stored } from '../platform/host'
 import { ownSelection } from '../codeLinks/claudeChatLinks'
-import { atOf, fileOf, LoadedJourney, posKey, stepOf } from '../journeys/steps'
+import { atOf, fileOf, LoadedJourney, posKey, staleSteps, stepOf } from '../journeys/steps'
 import { revealJourneyRow } from '../sidebar/journeyRows'
 import { editorSettling } from '../threads/settle'
 import { refreshDecorations } from '../notes/decorations'
 import { wfs } from '../platform/workspaceFs'
 import type { StepCard } from './card'
 import { openCheckpoint, stopBy } from './checkTour'
-import { panelFits, panelLayout } from './panelLayout'
+import { panelLayout } from './panelLayout'
 import { pickJourney } from './pick'
 import type { ShownAt, TourProbe, TourState } from './state'
 import type { Narration, WalkController } from './api'
@@ -147,7 +147,7 @@ export class Walk {
       this.followRemovedStep(lj)
       return
     }
-    if (tour.step !== n) this.say(`$(info) Journey updated: this step is now ${n}/${stepCount(lj)}`, 'change')
+    if (tour.step !== n) this.say(`$(info) ${lj.pr ? 'Tour' : 'Journey'} updated: this step is now ${n}/${stepCount(lj)}`, 'change')
     tour.step = n
     fireAndForget(this.savePos(lj, n), 'walk: savePos')
     const was = tour.shownAt
@@ -179,9 +179,9 @@ export class Walk {
     tour.step = n
     tour.stepId = stepOf(lj, n).id
     // Said on the card, where the eyes are, and the editor goes with it.
-    const text = `The step you were on was removed from the journey. This is the next one (${n}/${total}).`
+    const text = `The step you were on was removed from the ${lj.pr ? 'tour' : 'journey'}. This is the next one (${n}/${total}).`
     tour.cardNotice = { id: tour.stepId, text }
-    this.say(`$(info) The step you were on was removed from the journey: now at ${n}/${total}`, 'change')
+    this.say(`$(info) The step you were on was removed from the ${lj.pr ? 'tour' : 'journey'}: now at ${n}/${total}`, 'change')
     fireAndForget(this.savePos(lj, n), 'walk: savePos')
     // Map, card AND editor on the new step.
     fireAndForget(this.goToStep(lj, n, { focus: false }), 'walk: goToStep')
@@ -232,7 +232,8 @@ export class Walk {
   /** Step number -> 'stale' (its code can't be found, or its file can't be shown as text), for the map. */
   stepMarks(lj: LoadedJourney): Record<number, string> {
     const out: Record<number, string> = {}
-    lj.at.forEach((a, i) => { if (a.stale || this.unopenable.has(stepKey(lj, i + 1))) out[i + 1] = 'stale' })
+    for (const n of staleSteps(lj)) out[n] = 'stale'
+    lj.at.forEach((_, i) => { if (this.unopenable.has(stepKey(lj, i + 1))) out[i + 1] = 'stale' })
     return out
   }
 
@@ -300,7 +301,7 @@ export class Walk {
     await this.forgetPos(lj)
     await closeWalkTabs(lj, doc?.column)
     this.tour.finishedKey = lj.key
-    if (mapPanel().journey || (await panelFits())) this.showMap(lj)
+    if (mapPanel().journey || (await panelLayout().panelFits())) this.showMap(lj)
     else say('$(check) Journey finished', 'done')
     this.updateTour()
   }
@@ -611,7 +612,7 @@ export class Walk {
     // Just finished: next is not step 1 again; the panel says Done.
     if (this.tour.finishedKey === lj.key) {
       say('$(check) Journey finished', 'done')
-      if (mapPanel().journey || (await panelFits())) this.showMap(lj)
+      if (mapPanel().journey || (await panelLayout().panelFits())) this.showMap(lj)
       return
     }
     await this.goToStep(lj, this.resumeAt(lj) || 1)

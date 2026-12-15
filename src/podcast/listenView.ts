@@ -1,4 +1,4 @@
-// The Listen view: a webview view (in the Code Notes side bar, under Journeys) where a journey's audio plays
+// The Listen view: a webview view (in the Code Journeys side bar, under Journeys) where a journey's audio plays
 // (media/listen.js, with media/journey-podcast.js as the host; the panel's remote while the panel plays it:
 // audioHost.ts). VS Code keeps it alive while hidden (retainContextWhenHidden), so the episode goes on when the journey
 // panel closes, is behind another tab, or the side bar is closed; the panel's player is mostly a remote of this one

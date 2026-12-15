@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { Debouncer } from './debounce'
 
-// Development only (F5, "Code Notes (dev)"): when the built extension or the panel's files change, the dev window
+// Development only (F5, "Code Journeys (dev)"): when the built extension or the panel's files change, the dev window
 // reloads itself, so an edit shows without installing or reloading by hand. Never runs in an installed extension.
 
 /** The compiler writes many files at once: the window reloads once nothing has changed for this long. */

@@ -18,7 +18,7 @@ export const ANSWERED_BY = 'ANSWERED_BY:'
 
 /**
  * The prompt that writes a journey for `request` (the person's words). `stage`: the folder, relative to the
- * repository, journey.py writes into; Code Notes moves the journey into `journeysFolder` once `check` passes.
+ * repository, journey.py writes into; Code Journeys moves the journey into `journeysFolder` once `check` passes.
  */
 export function journeyPrompt(request: string, skill: string, stage: string, journeysFolder: string, bundled = false): string {
   const asked = request.replace(/\s+/g, ' ').trim()
@@ -38,7 +38,7 @@ export function journeyRules(skill: string, stage: string, journeysFolder: strin
     ),
     sentences(
       `Write exactly one journey with the skill's journey.py, always with \`--dir ${stage}\``,
-      `(a staging folder: Code Notes moves the journey into ${journeysFolder}/ once \`check\` passes, so it never shows`,
+      `(a staging folder: Code Journeys moves the journey into ${journeysFolder}/ once \`check\` passes, so it never shows`,
       'half-written).',
       oneCommandPerCall(skill),
     ),
@@ -79,7 +79,7 @@ export function refreshPrompt(skill: string, stage: string, task: string, bundle
     task,
     sentences(
       `The journey is in a staging folder: run journey.py always with \`--dir ${stage}\``,
-      '(Code Notes puts it back in place once `check` passes).',
+      '(Code Journeys puts it back in place once `check` passes).',
       oneCommandPerCall(skill),
       'Edit nothing else.',
     ),

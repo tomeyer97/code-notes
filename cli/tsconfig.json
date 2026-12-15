@@ -1,7 +1,7 @@
 {
-  // The understanding CLI's sources (cli/understanding/*.ts): type-checked here as ES modules (scripts/build/cli.mjs
-  // runs it before esbuild bundles them into cli/understanding.mjs). The extension's build (../tsconfig.json) also
-  // compiles the modules it imports.
+  // The CLIs' sources (cli/understanding/*.ts, cli/pr-tour/*.ts): type-checked here as ES modules (scripts/build/cli.mjs
+  // runs it before esbuild bundles them into cli/understanding.mjs and, in prTour.mjs, cli/pr-tour.mjs). The
+  // extension's build (../tsconfig.json) also compiles the modules it imports.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["understanding"]
+  "include": ["understanding", "pr-tour"]
 }

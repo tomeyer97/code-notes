@@ -8,6 +8,9 @@
  */
 export const MEASURED_EDITOR = { fontSize: 14, widthPx: 733, gutterPx: 83, columns: 66 } as const
 
+/** The columns of code the panel always leaves visible beside it (ShareOptions.minChars's default). */
+export const CODE_COLUMNS = 80
+
 /** A character's width, as a share of the font size (a monospace font). */
 const CHAR_WIDTH_EM = 0.6
 /** The gutter: line numbers (about 5 characters) and the glyph, comment and folding margins (px). */
@@ -61,13 +64,17 @@ const thousandth = (share: number) => Math.round(share * 1000) / 1000
 
 /** The panel's share of an editor area `total` px wide; 0: no room for it. */
 export function panelShare(total: number, o: ShareOptions): number {
-  const need = codeWidth(o.minChars ?? 80, o.fontSize, o.minimap ?? true)
+  const need = codeWidth(o.minChars ?? CODE_COLUMNS, o.fontSize, o.minimap ?? true)
   // Any remembered share counts as the reader's choice (even an implausible one: then the default, uncapped).
   const want = validRemembered(o.remembered) ?? DEFAULT_SHARE
   const cap = o.remembered ? want : Math.min(want, MAX_SHARE)
   const roomLeft = (total - need) / total
   const share = Math.min(cap, roomLeft)
-  return total * share < (o.panelMin ?? PANEL_MIN_PX) ? 0 : thousandth(share)
+  const min = o.panelMin ?? PANEL_MIN_PX
+  if (total * share >= min) return thousandth(share)
+  // A remembered share too small for the panel in this window (set in a narrower one): the panel's least width, when the
+  // code keeps its columns beside it. Whether it fits is decided by the width now, never by a narrower past.
+  return min / total <= roomLeft ? thousandth(min / total) : 0
 }
 
 /** While an episode plays, the panel holds the step's animation and the player: this wide (px), the code the rest. */

@@ -1,9 +1,11 @@
 // The check's names, limits and links: what every other module (and the extension) shares. Values only: the
 // sentences are in messages.ts and phases.ts, the markers in markers.ts.
 import path from 'node:path'
+import { CHECK_DIR, CHECK_SKILL_DIR } from '../../src/core/ownFiles'
 import type { Config, Kind, QState, Verdict } from './types'
 
-export const DIR = 'understanding'
+/** The check's folder (src/core/ownFiles.ts: one of Code Journeys' own). */
+export const DIR = CHECK_DIR
 /**
  * Where a branch's check waits while another branch is checked out: inside the extension's notes folder (git-ignored
  * there). The extension reads and writes it too (src/check/cliApi.ts), so this path is shared by both sides.
@@ -47,7 +49,7 @@ export const MAX_TEXT = 240
 /** The check's journey (a guided tour of the change, `journey` in the file): at most this many steps (first set plus top-ups). */
 export const MAX_TOUR_STEPS = 20
 /** The merge request comment's line for reviewers when the check has a tour. */
-export const TOUR_LINE = 'A guided tour of this change: open it in VS Code with Code Notes (Check view)'
+export const TOUR_LINE = 'A guided tour of this change: open it in VS Code with Code Journeys (Check view)'
 /** The project's repository: the docs, the CI recipes and the skill, for people who only have this file. */
 const REPO_URL = 'https://github.com/tomeyer97/code-notes'
 export const DOCS_URL = `${REPO_URL}/blob/main/docs/understanding-check.md`
@@ -60,7 +62,7 @@ export const SKILL_URL = `${REPO_URL}/tree/main/skills/understanding-check`
  * Where `init` puts the skill: Claude Code's project skills folder (`.claude/skills/<name>`), so anyone running Claude
  * Code in the repository can type /understanding-check.
  */
-export const SKILL_DIR = '.claude/skills/understanding-check'
+export const SKILL_DIR = CHECK_SKILL_DIR
 
 /**
  * This file's path: the built cli/understanding.mjs, or a copy of it (tools/understanding.mjs, the skill's

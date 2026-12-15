@@ -1,6 +1,7 @@
 // The storyline: a row per step (number and title; the current one marked, a stale one's number amber), a check's
 // questions between them, the step card under the current row when the card lives here, the animation's toggle on
 // the current row. With a podcast the rows are its chapter list (chapters.js).
+import { stepTag } from './prTour.js'
 import { el, button } from '../common.js'
 import { QSTATE } from '../../src/protocol/check'
 import { mdBlock } from './markdown.js'
@@ -68,7 +69,10 @@ export function makeStoryline(ctx) {
     const b = el('button', ['st', here ? 'cur' : '', stale].filter(Boolean).join(' '))
     b.dataset.n = s.n
     b.append(el('span', 'n', String(s.n)), el('span', 't', s.title))
-    if (stale) b.title = 'The code changed since this step was written'
+    const tag = stepTag(tour.prTour, s.n)
+    if (tag) b.append(tag)
+    // The whole title on hover (the list shows at most three lines of it).
+    b.title = stale ? `${s.title}\nThe code changed since this step was written` : s.title
     if (here) {
       b.setAttribute('aria-current', 'step')
       tutorialTarget(b, 'current-row')

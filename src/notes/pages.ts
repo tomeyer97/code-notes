@@ -1,4 +1,4 @@
-// The read-only pages Code Notes opens where there is no file to show: a folder note's page (its thread lives there)
+// The read-only pages Code Journeys opens where there is no file to show: a folder note's page (its thread lives there)
 // and the page of a note whose file is gone.
 
 import * as vscode from 'vscode'

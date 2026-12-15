@@ -23,7 +23,8 @@ const removeIfEmpty = (dir: string) => {
   try { fs.rmdirSync(dir) } catch { /* not empty, or gone already */ }
 }
 
-/** A new staging folder in `notesFolder` (relative to `repo`); its cleanup leaves no empty `.writing` behind. */
+/** A new staging folder in `notesFolder` (relative to `repo`); its cleanup leaves no empty `.writing` behind. The notes
+ *  folder's .gitignore is its owner's (src/notes/notesGitignore.ts): the caller sees to it first. */
 export function stagingFolder(repo: string, notesFolder: string): Staging {
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const stage = `${notesFolder}/${STAGING}/${id}`

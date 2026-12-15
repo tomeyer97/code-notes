@@ -24,6 +24,7 @@ import { makeScroll } from './map/scroll.js'
 import { layout } from './map/layout.js'
 import { routeKeys } from './map/keys.js'
 import { runTestMessage } from './map/testHooks.js'
+import { offerView } from './map/prTour.js'
 
 /** @typedef {import('../src/protocol/map').ToMap} ToMap */
 /** @typedef {import('../src/protocol/map').FromMap} FromMap */
@@ -60,12 +61,23 @@ const handlers = {
       home.set(false)
     }
     walk.journey = m.journey
+    walk.offer = undefined
     walk.deleted = ''
     takeTour(m)
     render()
   },
   tour(m) { takeTour(m); render() },
-  home() { tutorial.close(); home.set(true); render() },
+  // A pull request without a tour: the offer in place of a journey (no map, no walk).
+  prOffer(m) {
+    walk.journey = undefined
+    walk.cur = 0
+    walk.offer = m.offer
+    tutorial.close()
+    home.set(false)
+    render()
+  },
+  // The list, or (on: false) back from it to the journey: the extension showed the journey again.
+  home(m) { tutorial.close(); home.set(m.on !== false); render() },
   hello() { post({ type: 'ready' }) },
   preview(m) { home.preview(m) },
   deleted(m) { walk.deleted = m.file || 'the file'; tutorial.close(); tutorial.hideOffer(); render() },
@@ -235,7 +247,7 @@ function doneView() {
 
 function render() {
   const j = walk.journey
-  if (!j) return
+  if (!j) { if (walk.offer) renderOffer(); return }
   const keepY = beforeRender()
   app.textContent = ''
   storyline.reset()
@@ -271,7 +283,7 @@ function render() {
     return
   }
   // The storyline leads: the map beside it (wide) or above it (narrow, foldable under "Map").
-  const story = j.steps.length ? storyline.column() : el('p', 'note', 'This journey has no steps yet.')
+  const story = j.steps.length ? storyline.column() : el('p', 'note', `This ${walk.tour.prTour ? 'tour' : 'journey'} has no steps yet.`)
   if (L.wide) {
     body.classList.add('wide')
     body.classList.toggle('anim', L.anim)
@@ -282,6 +294,15 @@ function render() {
   }
   app.append(body)
   afterRender(body, head, m, L, keepY)
+}
+
+/** The pull request's offer (map/prTour.js), alone in the panel. */
+function renderOffer() {
+  if (!walk.offer) return
+  app.textContent = ''
+  app.classList.remove('deleted')
+  app.append(offerView(walk.offer, post))
+  saveState()
 }
 
 /** Before the panel is emptied: the keyboard and the scroll it keeps. Returns the scroll to go back to (0: none). */

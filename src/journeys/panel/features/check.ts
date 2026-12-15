@@ -18,7 +18,7 @@ export function checkFeature(): PanelFeature {
       checkpoint: (lj, m) => fireAndForget(openCheckpoint(lj, m.id), 'panel: openCheckpoint'),
       nextStop: () => fireAndForget(walk().stepBy(1), 'panel: walk.stepBy'),
     },
-    slice: (lj): CheckInfo => (lj.check ? { stops: checkStops(lj) } : {}),
+    slice: (lj): CheckInfo => (lj.check && !lj.pr ? { stops: checkStops(lj) } : {}),
   }
 }
 

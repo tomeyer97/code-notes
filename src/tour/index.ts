@@ -18,7 +18,7 @@ import { stepsFollowed, tourFollows } from './follow'
 import { AskBoxes, TourItems, useTourParts } from './instances'
 import { pickJourneyStep, StepLensProvider } from './lenses'
 import { mapState, onMapMessage, showBeat, toggleAnimation, toggleAuthorMode } from './mapMessages'
-import { codeGetsMoreRoom } from './panelLayout'
+import { panelLayout } from './panelLayout'
 import { pickJourney } from './pick'
 import { TourPorts, useTourPorts } from './ports'
 import { openRef, registerRefPages, STEP_SCHEME } from './refs'
@@ -138,7 +138,7 @@ export function createTour(context: vscode.ExtensionContext, ports: TourPorts, s
     closeWalkTabs,
     pickJourney,
     showBeat,
-    codeGetsMoreRoom,
+    codeGetsMoreRoom: () => panelLayout().codeGetsMoreRoom(),
     openRef,
     updateTour: () => walk.updateTour(),
     statusChanged: () => renderStatus(walk, { state, status }),

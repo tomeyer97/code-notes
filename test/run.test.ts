@@ -17,10 +17,10 @@ function fakeWindow() {
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
-test('showError: shown as an error with the Code Notes prefix, logged without it', async () => {
+test('showError: shown as an error with the Code Journeys prefix, logged without it', async () => {
   const w = fakeWindow()
   await showError("the file can't be read")
-  assert.deepEqual(w.shown, ["Code Notes: the file can't be read"])
+  assert.deepEqual(w.shown, ["Code Journeys: the file can't be read"])
   assert.deepEqual(w.lines, ["error the file can't be read"])
 })
 
@@ -39,7 +39,7 @@ test('run: silent goes to the debug log, toast is also shown as an error', async
   await run(Promise.reject(new Error('closed')), { what: 'panel', surface: 'silent' })
   await run(Promise.reject('no'), { what: 'push', surface: 'toast' })
   assert.deepEqual(w.lines, ['debug panel: closed', 'error push: no'])
-  assert.deepEqual(w.shown, ['Code Notes: push: no'])
+  assert.deepEqual(w.shown, ['Code Journeys: push: no'])
 })
 
 test('fireAndForget: a rejection is logged, never unhandled', async () => {
@@ -69,13 +69,13 @@ test('save failures: one error message per batch, permission errors by their cod
   f.report(uri('/w/.code-notes/b.json'), coded('EACCES: permission denied, open', 'EACCES'))
   f.report(uri('/w/.code-notes/a.json'), coded('again', 'EACCES'))
   await new Promise((r) => setTimeout(r, 600))
-  assert.deepEqual(w.shown, ["Code Notes: couldn't save 2 notes in .code-notes/: permission denied (written by another user?)"])
+  assert.deepEqual(w.shown, ["Code Journeys: couldn't save 2 notes in .code-notes/: permission denied (written by another user?)"])
   assert.equal(logged.length, 3, 'every failure is in the log')
   f.saved(uri('/w/.code-notes/a.json'))
   f.report(uri('/w/.code-notes/a.json'), coded('ENOSPC: no space left on device', 'ENOSPC'))
   await new Promise((r) => setTimeout(r, 600))
-  assert.equal(w.shown[1], "Code Notes: couldn't save .code-notes/a.json: ENOSPC: no space left on device")
+  assert.equal(w.shown[1], "Code Journeys: couldn't save .code-notes/a.json: ENOSPC: no space left on device")
   f.report(uri('/w/.code-notes/c.json'), coded('No permission', 'NoPermissions'))
   await new Promise((r) => setTimeout(r, 600))
-  assert.equal(w.shown[2], "Code Notes: couldn't save .code-notes/c.json: permission denied (written by another user?)")
+  assert.equal(w.shown[2], "Code Journeys: couldn't save .code-notes/c.json: permission denied (written by another user?)")
 })

@@ -7,7 +7,7 @@ type UriLike = { toString(): string } | string
 /** A file in a workspace folder: `<folder uri>|<path>` (a step's referenced files, a step file's rename). */
 export const folderFileKey = (folder: UriLike, file: string) => `${folder}|${file}`
 
-/** A note's file in its session (the Code Notes view's grouping): `<session>|<folder uri>|<path>`. */
+/** A note's file in its session (the Notes view's grouping): `<session>|<folder uri>|<path>`. */
 export const sessionFileKey = (session: string | undefined, folder: UriLike, file: string | undefined) => `${session ?? ''}|${folder}|${file}`
 
 /** A question typed on a step, not sent yet: `<journey id>|<step id>`. */

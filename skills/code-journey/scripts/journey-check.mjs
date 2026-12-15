@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The code-journey skill's checks (journey.py check, scene, mark, marks, podcast) on the Code Notes extension's own
+// The code-journey skill's checks (journey.py check, scene, mark, marks, podcast) on the Code Journeys extension's own
 // rules for journeys, scenes, marks, podcasts and anchors. journey.py runs it when node is on PATH; without node it
 // uses its own copy of the rules. One file, Node >= 18, no dependencies.
 //
@@ -1096,6 +1096,19 @@ var journey_schema_default = {
     start: {
       description: 'The journey to start with: marked "Start here" in the Journeys list.',
       type: "boolean"
+    },
+    pr: {
+      description: "A pull request's tour (docs/pr-tours.md): the pull request it is of and the head commit it was written for. Set on a shared tour (.code-notes/tours/<branch-slug>.json) and on a personal one.",
+      type: "object",
+      properties: {
+        host: { description: "The forge's host name (github.com).", type: "string", minLength: 1 },
+        repo: { description: "The repository, owner/name.", type: "string", pattern: "^[^/]+/[^/]+$" },
+        number: { description: "The pull request's number.", type: "integer", minimum: 1 },
+        head: { description: "The head commit the tour was written for (a full sha).", type: "string", pattern: "^([0-9a-f]{40}|[0-9a-f]{64})$" },
+        sharedBy: { description: "Who added the tour to the pull request (their GitHub name, else their login, else their git name): the credit, whoever commits the file later.", type: "string", minLength: 1, maxLength: 100 }
+      },
+      required: ["host", "repo", "number", "head"],
+      additionalProperties: false
     },
     nodes: {
       description: "The map's boxes (systems hold modules, modules hold functions).",

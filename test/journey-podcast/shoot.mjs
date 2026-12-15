@@ -249,7 +249,7 @@ for (const w of [340, 700, 1200]) {
         const s = await shown(P.map)
         assert.ok(Math.abs(s.sec - Math.floor(P.st.lastT)) <= 1, `one clock: the panel shows ${s.sec} s, the extension was told ${P.st.lastT.toFixed(2)}`)
       }
-      assert.ok(await P.listen.evaluate(() => navigator.mediaSession?.metadata?.album === 'Code Notes'), 'the system\'s "now playing" names it (Media Session)')
+      assert.ok(await P.listen.evaluate(() => navigator.mediaSession?.metadata?.album === 'Code Journeys'), 'the system\'s "now playing" names it (Media Session)')
       await playerOf(P.map).play.click()
       await paused(P)
     })

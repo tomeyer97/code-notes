@@ -2,3 +2,7 @@
 test/goldens/** -text
 # Built from cli/understanding/*.ts (scripts/build/cli.mjs): collapsed in diffs, left out of language stats.
 cli/understanding.mjs linguist-generated
+# Built from cli/pr-tour/*.ts (scripts/build/prTour.mjs) and web/open/page.ts (scripts/build/openPage.mjs): committed
+# for the Action and GitHub Pages, collapsed in diffs.
+cli/pr-tour.mjs linguist-generated
+docs/open/open.js linguist-generated

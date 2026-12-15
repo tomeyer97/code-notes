@@ -22,7 +22,8 @@ export interface Stop { step: number; q?: string }
 /** The stops of a check's tour in order: each step, then the questions placed after it that are still open (and the
  *  one the walk is at, even once it is done). */
 export function stopsOf(lj: LoadedJourney): Stop[] {
-  const qs = lj.check ? check()?.tourStops() ?? [] : []
+  // A pull request's tour has no questions (the check's questions are the check's own tour's).
+  const qs = lj.check && !lj.pr ? check()?.tourStops() ?? [] : []
   const out: Stop[] = []
   // The question the walk is at stays a stop once answered (the walk goes on from it).
   const walkIsAt = (q: { id: string; step: number }) => q.id === tourState().checkpointId && tourState().isAt(lj, q.step)

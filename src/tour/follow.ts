@@ -8,7 +8,7 @@ import { LoadedJourney } from '../journeys/steps'
 import { NotesApi, whileTyping } from '../notes/model'
 import { WorkspaceEvents } from '../platform/events'
 import { fireAndForget } from '../platform/run'
-import { keepOffMap } from './panelLayout'
+import { panelLayout } from './panelLayout'
 
 /** `lenses`: the step lenses, asked for again when the journeys change. */
 export function tourFollows(model: NotesApi, events: WorkspaceEvents, lenses: { changed(): void }): vscode.Disposable {
@@ -34,7 +34,7 @@ export function tourFollows(model: NotesApi, events: WorkspaceEvents, lenses: { 
       card().refreshDecorations()
     }),
     events.onDidChangeVisibleEditors(() => card().restore()),
-    events.onDidOpenTabs((tabs) => { for (const t of tabs) fireAndForget(keepOffMap(t), 'tour: keep tabs off the map') }),
+    events.onDidOpenTabs((tabs) => { for (const t of tabs) fireAndForget(panelLayout().keepOffMap(t), 'tour: keep tabs off the map') }),
   )
 }
 

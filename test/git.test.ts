@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { gitOut, HISTORY_GIT, QUICK_GIT, statusBranch, statusPaths } from '../src/platform/git'
+import { gitOut, gitTry, HISTORY_GIT, QUICK_GIT, statusBranch, statusPaths } from '../src/platform/git'
 
 test('git status v2 entries: their paths (renames: the new one), the branch', () => {
   const out = [
@@ -38,5 +38,18 @@ test('git runs in the repo; a failure is undefined; an empty output is undefined
     assert.equal(await gitOut(repo, ['rev-parse', '--is-inside-work-tree'], false, QUICK_GIT), 'true')
     assert.equal(await gitOut(repo, ['config', '--get', 'core.bare'], false, HISTORY_GIT), 'false')
     assert.equal(await gitOut(path.join(repo, 'nope'), ['status']), undefined, 'no folder: undefined, no error')
+  } finally { fs.rmSync(repo, { recursive: true, force: true }) }
+})
+
+test('gitTry: the whole outcome; a missing folder is not a missing git', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'cn-git-'))
+  try {
+    assert.deepEqual(await gitTry(repo, ['init', '-q']), { ok: true, out: '', err: '', spawnFailed: false })
+    const bad = await gitTry(repo, ['rev-parse', '--verify', 'nope^{commit}'])
+    assert.equal(bad.ok, false)
+    assert.match(bad.err, /fatal/)
+    const gone = await gitTry(path.join(repo, 'missing'), ['status'])
+    assert.equal(gone.ok, false)
+    assert.equal(gone.spawnFailed, false)
   } finally { fs.rmSync(repo, { recursive: true, force: true }) }
 })

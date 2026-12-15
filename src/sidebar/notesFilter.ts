@@ -1,4 +1,4 @@
-// The Code Notes view's commands that change how the notes model lists the notes: the filter, resolved notes shown or
+// The Notes view's commands that change how the notes model lists the notes: the filter, resolved notes shown or
 // not, grouping by file or by session (which notes and how: notes/model; the rows: noteGroups.ts).
 
 import * as vscode from 'vscode'
@@ -10,7 +10,7 @@ export const showResolvedNotes = () => notesModel().setShowResolved(true)
 
 export const hideResolvedNotes = () => notesModel().setShowResolved(false)
 
-/** Show in Code Notes: a filter, each with how many notes it shows. */
+/** Show in Notes: a filter, each with how many notes it shows. */
 export const pickFilter = async () => {
   const { query } = notesModel()
   const items = FILTERS.map((f) => ({
@@ -19,7 +19,7 @@ export const pickFilter = async () => {
     id: f.id,
     description: `${query.count(f.id)}`,
   }))
-  const pick = await vscode.window.showQuickPick(items, { title: 'Show in Code Notes' })
+  const pick = await vscode.window.showQuickPick(items, { title: 'Show in Notes' })
   if (pick) notesModel().setFilter(pick.id)
 }
 

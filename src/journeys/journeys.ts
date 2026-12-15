@@ -7,8 +7,9 @@ import { StateStore } from '../platform/state'
 import { Debouncer } from '../platform/debounce'
 import { REFIND_STEPS_MS } from '../platform/timings'
 import { AnyAnchor, Found } from '../core/anchors/compact'
-import { LoadedJourney, posKey } from './steps'
+import { LoadedJourney, posKey, type PrTourOf } from './steps'
 import { StepLocator } from './stepLocator'
+import type { Loc } from '../core/anchors/anchor'
 import { InvalidJourney, JourneyRepository } from './repository'
 import { CheckTours } from './checkTours'
 import { keys } from './keys'
@@ -119,8 +120,8 @@ export class Journeys implements vscode.Disposable {
   lastGoodText(lj: LoadedJourney): string | undefined { return this.files.lastGoodText(lj) }
   load(): Promise<void> { return this.files.load() }
   reload(uri: vscode.Uri): Promise<LoadedJourney | undefined> { return this.files.reload(uri) }
-  setTour(folder: vscode.WorkspaceFolder, uri: vscode.Uri, raw: unknown, branch: string): Promise<LoadedJourney | undefined> {
-    return this.tours.set(folder, uri, raw, branch)
+  setTour(folder: vscode.WorkspaceFolder, uri: vscode.Uri, raw: unknown, branch: string, pr?: { id: string; of: PrTourOf }): Promise<LoadedJourney | undefined> {
+    return this.tours.set(folder, uri, raw, branch, pr)
   }
   locate(lj: LoadedJourney, only?: (n: number) => boolean, given?: { file: string; lines: string[] }): Promise<boolean> {
     return this.locator.locate(lj, only, given)
@@ -128,6 +129,7 @@ export class Journeys implements vscode.Disposable {
   anchorOf(lj: LoadedJourney, n: number): AnyAnchor | undefined { return this.locator.anchorOf(lj, n) }
   findIn(lj: LoadedJourney, n: number, lines: string[]): Found { return this.locator.findIn(lj, n, lines) }
   moveStep(lj: LoadedJourney, n: number, file: string): Promise<void> { return this.locator.moveStep(lj, n, file) }
+  followTo(lj: LoadedJourney, n: number, loc: Loc): Promise<void> { return this.locator.followTo(lj, n, loc) }
   renames(lj: LoadedJourney): Map<string, string> { return this.locator.renames(lj) }
   relocateOnDisk(paths?: Set<string>): Promise<void> { return this.locator.relocateOnDisk(this.list.values(), paths) }
 

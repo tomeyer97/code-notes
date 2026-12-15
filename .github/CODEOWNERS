@@ -1,0 +1,5 @@
+# Changes here need the owner's review (branch protection: "Require review from Code Owners", CONTRIBUTING.md).
+# The page every PR tour badge opens, the action that writes the badge, and the CLI the action runs.
+/docs/open/ @tomeyer97
+/action/ @tomeyer97
+/cli/pr-tour* @tomeyer97

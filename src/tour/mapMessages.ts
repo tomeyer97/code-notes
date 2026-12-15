@@ -8,12 +8,13 @@ import { authorFeature } from '../journeys/panel/features/author'
 import { checkFeature } from '../journeys/panel/features/check'
 import { listFeature } from '../journeys/panel/features/list'
 import { podcastFeature } from '../journeys/panel/features/podcast'
+import { prTourFeature } from '../journeys/panel/features/pullRequest'
 import { viewFeature } from '../journeys/panel/features/view'
 import { walkFeature } from '../journeys/panel/features/walk'
 import { askedOf } from '../sidebar/journeyRows'
 import { listModel, listState } from '../sidebar/listModel'
 import { stored } from '../platform/host'
-import { rememberPanelWidth } from './panelLayout'
+import { panelLayout } from './panelLayout'
 
 export { showBeat, toggleAnimation } from '../journeys/panel/features/walk'
 export { toggleAuthorMode } from '../journeys/panel/features/author'
@@ -24,7 +25,7 @@ let controller: PanelController | undefined
 function panelController(): PanelController {
   controller ??= new PanelController([
     walkFeature({ askedOf }),
-    viewFeature({ stored, panelResized: rememberPanelWidth }),
+    viewFeature({ stored, panelResized: () => panelLayout().rememberPanelWidth() }),
     authorFeature(),
     checkFeature(),
     listFeature({
@@ -35,6 +36,7 @@ function panelController(): PanelController {
       stored,
     }),
     podcastFeature(),
+    prTourFeature(),
   ])
   return controller
 }

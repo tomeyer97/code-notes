@@ -27,7 +27,7 @@ export function notesModel(): NotesApi {
 /** Announces a change of notes (nothing yet before the model is started: nothing shows them). */
 export const notesChanged = (c: NotesChange) => api?.changed(c)
 
-/** The note is listed in the Code Notes view (under its filter). */
+/** The note is listed in the Notes view (under its filter). */
 export const matchesFilter = (n: Note) => notesModel().query.matches(n)
 
 /** The note is not drawn in the editor: its session is hidden (and it was not just opened). */

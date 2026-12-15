@@ -6,9 +6,10 @@ import * as vscode from 'vscode'
 import type { StateStore } from '../../platform/state'
 import { STATE } from '../../platform/state'
 import { OWN_MOVE_MS } from '../../platform/timings'
-import { codeRoomMove } from './codeRoom'
+import { areaResized, codeRoomMove } from './codeRoom'
 import {
   codeWidth, EditorLayout, expandedOnFocus, groupWidths, grownSince, isFlatRow, layoutOfWidths, listeningShare, panelShare, withRoomForMap,
+  CODE_COLUMNS,
 } from '../../core/panelWidth'
 
 /** A layout change VS Code reports this soon after the panel set one is the panel's own (the same settling time as
@@ -19,6 +20,11 @@ export const OWN_LAYOUT_MS = OWN_MOVE_MS
 const QUICK_OPEN_CARET_MS = 30
 /** A share this close to the one wanted is left alone (no layout churn for a few px). */
 const SHARE_TOLERANCE = 0.02
+
+/** The status bar's word when the window is too narrow for the panel (`chord`: the chord's key, then V opens the map),
+ *  and how long it stays. */
+const narrowStatus = (chord: string) => `$(info) Narrow: step card only · ${chord} V map`
+const NARROW_STATUS_MS = 6000
 
 /** What the layout needs of the panel and of the walk. */
 export interface PanelLayoutDeps {
@@ -38,7 +44,15 @@ export interface PanelLayoutDeps {
   log: vscode.LogOutputChannel
   stored: StateStore
   now?: () => number
+  /** A walk is going on (the panel closed for want of room comes back while it does). */
+  walking?(): boolean
+  /** The walk's panel opened again (the window is wide enough now). */
+  reopen?(): void
 }
+
+/** While the step card is alone for want of room, the editor area's width is looked at this often (VS Code has no
+ *  event for a window resize with no panel open). */
+const ROOM_POLL_MS = 2000
 
 /** The layout around the journey panel: one per panel. */
 export class PanelLayout {
@@ -50,6 +64,8 @@ export class PanelLayout {
    *  with the code under 80 columns. A drag is not told from a window resize, so it doesn't count. */
   private readerChose = false
   private readonly now: () => number
+  /** The step card is alone for want of room: the width is watched, the panel comes back once it fits. */
+  private roomWatch: NodeJS.Timeout | undefined
 
   constructor(private readonly d: PanelLayoutDeps) {
     this.now = d.now ?? Date.now
@@ -181,9 +197,19 @@ export class PanelLayout {
     await this.applyWidths(before)
   }
 
-  /** The panel was resized: by the reader (not just after we set it), so that width is kept for next time. */
+  /** The panel was resized: by the reader (not just after we set it), so that width is kept for next time. The whole
+   *  editor area resized (a narrower window): the "80 columns of code" rule again, as when a journey opens. */
   async rememberPanelWidth(): Promise<void> {
     if (this.justSetByUs()) { await this.noteLayout(); return }
+    const before = this.known
+    const now = await this.flatWidths()
+    if (now && areaResized(before, now)) {
+      this.known = now
+      this.d.log.info('journey panel: the editor area was resized; the code keeps its 80 columns')
+      await this.keepCodeRoom()
+      await this.noteLayout()
+      return
+    }
     // An expansion by VS Code on focus is undone first.
     await this.keepWidthOnFocus()
     const s = await this.sideBySide()
@@ -238,11 +264,32 @@ export class PanelLayout {
     await this.noteLayout()
   }
 
-  /** The walk goes on with the step card in the editor; the panel (if open) closes. Said once per walk. */
+  /** The walk goes on with the step card in the editor; the panel (if open) closes. Said once per walk. Once the
+   *  window is wide enough again (the walk still on), the panel comes back by itself. */
   cardOnly(): void {
     this.readerChose = false
     if (this.d.isOpen()) this.d.close()
-    this.d.log.info('journey panel: no room beside 80 columns of code; the step card only')
-    vscode.window.setStatusBarMessage(`$(info) Narrow window: the step card only (${this.d.chordKey()} V: the map)`, 6000)
+    this.d.log.info(`journey panel: no room beside ${CODE_COLUMNS} columns of code; the step card only`)
+    vscode.window.setStatusBarMessage(narrowStatus(this.d.chordKey()), NARROW_STATUS_MS)
+    this.watchForRoom()
+  }
+
+  private watchForRoom(): void {
+    if (!this.d.reopen || this.roomWatch) return
+    this.roomWatch = setInterval(() => { this.roomBack().catch((e) => this.d.log.warn(`layout: ${e}`)) }, ROOM_POLL_MS)
+    this.roomWatch.unref?.()
+  }
+
+  /** The panel is open again (by the reader), the walk ended, or there is room now: the watch ends (and with room, the
+   *  panel comes back). */
+  private async roomBack(): Promise<void> {
+    const over = this.d.isOpen() || !this.d.walking?.()
+    if (!over && !(await this.panelFits())) return
+    clearInterval(this.roomWatch)
+    this.roomWatch = undefined
+    if (!over) {
+      this.d.log.info(`journey panel: room beside ${CODE_COLUMNS} columns of code again; the panel comes back`)
+      this.d.reopen?.()
+    }
   }
 }

@@ -1,6 +1,7 @@
 // The journey panel's messages, both ways: what media/journey-map.js (and the modules it imports: journey-home.js,
 // journey-tutorial.js, journey-scene.js, journey-podcast.js) posts, and what src/journeys/mapPanel.ts sends it.
 // Each feature of the panel registers handlers for its messages (src/journeys/panel/) and gives its part of TourInfo.
+import type { ChangedFiles } from '../core/changedFiles'
 import type { Journey } from '../core/format/journeyModel'
 import type { ListKind, ListModel, ListRow, Sort } from '../core/list/journeyList'
 import type { FromPlayer, ToPlayer } from './podcast'
@@ -40,6 +41,11 @@ export type FromMap =
   | { type: 'question'; id: string }
   | { type: 'checkpoint'; id: string }
   | { type: 'nextStop' }
+
+  // A pull request's tour (src/prs/): its bar's Refresh, Add this tour to the pull request; the offer's buttons (no
+  // journey shown: the panel itself hands them on).
+  | { type: 'prTour'; action: PrTourAction }
+  | { type: 'prOffer'; action: PrOfferAction; path?: string }
 
   // The tutorial.
   | { type: 'tutorial'; action: 'bar' | 'card' | 'skip' | 'done'; card?: number; inside?: boolean; editor?: false | 'card' | 'links' }
@@ -107,6 +113,88 @@ export interface CheckInfo {
   stops?: { id: string; n: number; step: number; text: string; state: string; cur?: boolean }[]
 }
 
+/** What a pull request tour's line does: Refresh (any tour; a shared one is copied first), Write my own, the other tour
+ *  (yours, the author's), Add this tour to the pull request; `back`: the header's crumb (over the tour: the pull
+ *  request's page; over another journey: back to the tour); `missed`: the diff since the tour's commit; `uncovered`: the
+ *  diff of the first change no step covers; `openFile`: the author's tour that can't be read; `addSteps`: the agent adds
+ *  steps for the commits the tour is behind. */
+export type PrTourAction = 'refresh' | 'own' | 'other' | 'share' | 'back' | 'missed' | 'uncovered' | 'update' | 'openFile' | 'addSteps'
+
+/** A pull request's tour, one quiet line under the header: whose it is, for which commit, how it stands ("Tour by Ann
+ *  · written with Claude · for a1b2c3d · 1 commit behind"), with its actions; and Add this tour to the pull request
+ *  (`sharing` while it is committed and pushed). `back`: another journey is shown in a pull request's window: "‹ the
+ *  tour" goes back to it. */
+export interface PrTourInfo {
+  prTour?: {
+    /** Whose it is, written with what, for which commit (core/tourByline.ts): "Tour by Ann · written with
+     *  Claude · for a1b2c3d". Its actions follow it on the same line. */
+    by: string
+    /** How far behind the worktree it is ("1 commit behind", "written before a force-push"): amber, after `by`. */
+    behind?: string
+    /** What the tour misses can be shown (`missed`: the diff from its commit to the head). */
+    missed?: boolean
+    /** Show Refresh (a flag: the label is the page's): steps lost their lines, or the tour's commit was rewritten. */
+    refresh?: boolean
+    /** The tour is behind: "Add steps for the new changes · about 1 min" (`adding` while the agent runs). Behind stays
+     *  until they are added (a Refresh only re-anchors the steps). */
+    addSteps?: { estimate: string; adding?: boolean }
+    /** Show Write my own (a flag: the label is the page's). */
+    own?: boolean
+    /** The other tour of the pull request: both the button's label ("Your tour", "Author's tour") and whether it is
+     *  shown (none: no other tour). */
+    other?: string
+    /** The steps on lines the pull request changed (the others show context). */
+    changed?: number[]
+    /** The changes no step covers ("Not in the tour: a.js line 12 and b.js line 3"; after a Refresh "… new changes at
+     *  a.js line 3"): Show opens the first one's diff at its line. */
+    notCovered?: string
+    /** The author's tour is there but needs a newer Code Journeys (beside your own): said, with Update. */
+    newer?: boolean
+    /** The author's tour is there but can't be read (beside your own): said, with Open the file. */
+    broken?: boolean
+    /** Show Add this tour to the pull request: `offer` the button, `sharing` it disabled while the tour is pushed. */
+    share?: 'offer' | 'sharing'
+  }
+  /** In a pull request's window, the header's crumb in place of "‹ Journeys": over its tour "‹ PR #4" (its page), over
+   *  another journey "‹ PR #4 tour" (back to the tour). */
+  prBack?: string
+}
+
+/** What the pull request page's buttons and links do: write the tour, copy the prompt, open a file's diff (`path`),
+ *  list all changed files, remove the worktree, update Code Journeys, open the tour file that can't be read. */
+export type PrOfferAction = 'write' | 'copy' | 'diff' | 'files' | 'remove' | 'update' | 'openFile' | 'tour' | 'signin'
+
+/** One line on the pull request page, with at most one action ("This PR's tour needs a newer Code Journeys · Update"). */
+export interface PrOfferNote { text: string; action?: { label: string; id: PrOfferAction }; warn?: boolean }
+
+/** The pull request's page: what changed (each file opens its diff), and, when a tour is worth it, the offer to write
+ *  one (never written on its own). `write`: the Write button ('main'), a link beside other news ('link'), none (a
+ *  small change, a closed pull request, no Claude Code: then `why`, one line). */
+export interface PrOffer {
+  /** The way back to the tour that was shown ("‹ Author's tour (4 steps)"; action 'tour'), when there is one. */
+  back?: string
+  /** "#42 · Refunds by staff" (the number alone when the title can't be read). */
+  title: string
+  /** "owner/name · feature-x → main". */
+  sub: string
+  /** "Merged into main", "Closed without merging". */
+  closed?: string
+  files?: ChangedFiles
+  notes?: PrOfferNote[]
+  write: 'main' | 'link' | 'none'
+  /** "about 3 min". */
+  estimate?: string
+  /** The person has a tour of their own: Write reads "Rewrite my tour" (asked first; theirs stays until the new one is
+   *  written). */
+  rewrite?: boolean
+  copy: boolean
+  /** Remove this worktree (a closed or merged pull request). */
+  remove?: boolean
+  why?: string
+  /** Writing now; the last try failed; the prompt was copied and the panel waits for `path`. */
+  state?: { kind: 'writing' } | { kind: 'failed' } | { kind: 'copied'; path: string }
+}
+
 /** A home row's podcast (journey-home.js marks the row): its length; listening, or where it was paused. */
 export interface RowPodcast { duration: number; playing: boolean; at?: number }
 
@@ -124,7 +212,7 @@ export interface HomeInfo {
 }
 
 /** What the map needs besides the journey: each feature's part. */
-export type TourInfo = WalkInfo & PanelViewInfo & ProblemsInfo & CheckInfo & HomeInfo
+export type TourInfo = WalkInfo & PanelViewInfo & ProblemsInfo & CheckInfo & HomeInfo & PrTourInfo
 
 /** The lines of a beat's code, under its animation's caption. */
 export interface BeatCode { file: string; line: number; from: number; lines: string[] }
@@ -136,9 +224,11 @@ export type ToMap =
   /** Where the walk is now. */
   | ({ type: 'tour' } & TourInfo)
   /** The journey list in front. */
-  | { type: 'home' }
+  | { type: 'home'; on?: false }
   /** A journey for the home's preview, and which of its steps are stale since when. */
   | { type: 'preview'; key: string; journey: Journey; stale: { n: number; when: string }[] }
+  /** A pull request without a tour: the offer, in place of a journey. */
+  | { type: 'prOffer'; offer: PrOffer }
   /** The journey's file is gone. */
   | { type: 'deleted'; file: string }
   /** Replay the tutorial. */

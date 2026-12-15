@@ -56,7 +56,7 @@ test('tour: written after the questions; each question placed after a step; vali
   const res = await run(d, ['ci', '--no-comment', '--base', 'main'])
   assert.equal(res.code, 0, res.out)
   const body = U.commentBody(U.readCheck(f), U.summarize(U.readCheck(f), U.DEFAULTS), '**✓ Understanding check done**')
-  assert.deepEqual(body.split('\n').slice(0, 4), [U.MARKER, '**✓ Understanding check done**', '', 'A guided tour of this change: open it in VS Code with Code Notes (Check view)'])
+  assert.deepEqual(body.split('\n').slice(0, 4), [U.MARKER, '**✓ Understanding check done**', '', 'A guided tour of this change: open it in VS Code with Code Journeys (Check view)'])
   assert.equal(U.commentBody(none, U.summarize(none, U.DEFAULTS), 'head').split('\n')[1], 'head', 'no tour, no line')
 })
 

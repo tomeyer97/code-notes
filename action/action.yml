@@ -1,0 +1,30 @@
+# Code Journeys PR tours: keeps one "Tour this PR in VS Code" comment on a pull request (docs/pr-tours.md). It runs
+# cli/pr-tour.mjs of this same ref with the runner's Node. GitHub API calls only: nothing of the pull request is checked
+# out, built or run, so it is safe under pull_request_target (which fork pull requests need for the comment). The
+# workflow grants pull-requests: write (the comment).
+name: Code Journeys PR tour
+description: Keeps a "Tour this PR in VS Code" comment, with the tour's status, on every pull request.
+inputs:
+  token:
+    description: The token that posts the comment. The workflow's token posts as github-actions; a GitHub App's token posts as that App.
+    required: false
+    default: ${{ github.token }}
+  journeys-folder:
+    description: The folder of the repository's journeys (Code Journeys' codeNotes.journeys.folder). Empty means its default, journeys.
+    required: false
+    default: ''
+  open-page:
+    description: The https page the badge opens (it reads the pull request from the link's fragment and opens VS Code). Empty means Code Journeys' own page. Host your own copy of docs/open/ to use it instead.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Update the PR tour comment
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_TOUR_JOURNEYS_FOLDER: ${{ inputs.journeys-folder }}
+        PR_TOUR_ACTION_REF: ${{ github.action_ref }}
+        PR_TOUR_OPEN_PAGE: ${{ inputs.open-page }}
+      run: node "$GITHUB_ACTION_PATH/../cli/pr-tour.mjs" comment

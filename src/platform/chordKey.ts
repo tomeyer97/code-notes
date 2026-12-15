@@ -25,7 +25,7 @@ export function startChordKey(context: vscode.ExtensionContext, state: StateStor
 
 /** Hints name another prefix now. */
 export const onDidChangeChordKey: vscode.Event<string> = (listener, thisArg, disposables) => {
-  if (!changed) throw new Error('Code Notes: chord key read before the extension started')
+  if (!changed) throw new Error('Code Journeys: chord key read before the extension started')
   return changed.event(listener, thisArg, disposables)
 }
 

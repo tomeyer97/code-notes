@@ -30,8 +30,9 @@
 }
 .tbtn:hover { background: var(--hover); }
 header .top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-/* The short title (never cut); the question under it, muted, at most three lines (the whole of it on hover). */
-h1.q { font-size: 1.2em; font-weight: 600; margin: 0; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+/* The short title, at most two lines; the question under it, muted, at most three (the whole of each on hover). */
+h1.q { font-size: 1.2em; font-weight: 600; margin: 0; line-height: 1.35; min-width: 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .qsub { margin: 2px 0 0; color: var(--muted); font-size: 0.92em; line-height: 1.35; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 @media (max-width: 420px) { h1.q { font-size: 1.05em; } }
@@ -126,6 +127,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .st:hover, .cp:hover { background: var(--hover); }
 .st .n, .cp .n { flex: none; min-width: 1.6em; text-align: right; }
 .st .t, .cp .t { min-width: 0; overflow-wrap: anywhere; }
+/* A step's title in the list: at most three lines (the whole of it on hover), so the list stays in view. */
+.st .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .st.cur, .cp.cur { background: var(--accent-bg); box-shadow: inset 2px 0 0 var(--accent); }
 /* A step. */
 .st { padding: 4px 6px; }
@@ -390,3 +393,36 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .done { margin: 8px 0 12px; padding: 8px 10px; border-radius: 4px; background: var(--accent-bg); }
 .done p { margin: 0 0 4px; }
 .done .dtitle { font-weight: 600; }
+
+/* ---------- a pull request's tour (map/prTour.js) ---------- */
+/* Under the header: one quiet line (amber, like steps out of date, when it is behind) with its links; Add this tour. */
+.prline { margin: 4px 0 0; font-size: 0.88em; color: var(--muted); overflow-wrap: anywhere; }
+.prline .prbehind, .prline .link.prbehind { color: var(--stale); }
+.prline .link { color: var(--link); }
+.prsharel { margin: 4px 0 0; font-size: 0.88em; }
+.prsharel .link:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+/* The storyline's tag per step: on the change, or context. */
+.prtag { margin-left: 6px; font-size: 0.8em; color: var(--muted); white-space: nowrap; }
+/* The pull request's page: the pull request, what changed, the offer. One column, never wider than it reads well. */
+.proffer { max-width: 640px; }
+.proffer header { margin-bottom: 12px; }
+.prclosed { margin: 4px 0 0; font-weight: 600; }
+.prfiles { margin: 0 0 14px; }
+.prlabel { margin: 0 0 4px; color: var(--muted); font-size: 0.92em; }
+.prfiles ul { margin: 0; padding: 0; list-style: none; }
+.prfiles li { margin: 2px 0; overflow-wrap: anywhere; line-height: 1.4; }
+.prfiles .link { overflow-wrap: anywhere; text-align: left; }
+.prdir { font-weight: 600; }
+.prmore { color: var(--muted); }
+.prnote { margin: 0 0 10px; font-size: 0.92em; overflow-wrap: anywhere; }
+.prnote.warn { color: var(--stale); }
+.prnote .link { color: var(--link); }
+.practions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.practions .btn { white-space: normal; text-align: left; }
+.practions .btn:disabled { opacity: 0.7; cursor: default; }
+/* A filled button's own colour is the focus colour: its ring goes outside it, where it shows (3:1 on the page). */
+.practions .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.prwhy { margin: 8px 0 0; color: var(--muted); font-size: 0.92em; }
+.prstate { margin: 10px 0 0; font-size: 0.92em; overflow-wrap: anywhere; }
+.prstate.failed { color: var(--stale); }
+.prstate.failed .link { color: var(--link); }

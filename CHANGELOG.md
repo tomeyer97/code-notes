@@ -1,5 +1,54 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Code Notes is now Code Journeys (same extension id, settings and links).
+
+### Added
+
+- **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
+  window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
+  (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Journeys:
+  Clean Up Review Worktrees…** cleans them up; **Restore Kept Edits…** brings back edits an update kept.
+- **PR tours.** A GitHub Action (`uses: tomeyer97/code-notes/action@v<version>`) keeps one comment on every pull
+  request: a **Tour this PR in VS Code** badge that opens it from that link, whether the pull request has a tour yet
+  (whose, how many steps, how far behind in words, or why its file can't be read), and links to the repository's
+  journeys that walk a clear share of the changed lines. A small change (docs only, or under 20 code lines) gets one
+  line, **Open in VS Code**. Only GitHub API calls with the workflow's token: no server, no model, safe under
+  `pull_request_target`. It runs when a pull request opens, reopens or is ready for review, and on a push that changes
+  a shared tour: not on every push. **Code Journeys: Add PR Tours to This Repo** writes the workflow and a
+  `.gitattributes` line that collapses shared tours in Files changed, asks first in a repository without a GitHub
+  remote, and for an existing workflow says which of its pin, triggers and permissions are out of date and offers to
+  update those. The badge opens a small page (GitHub Pages, `docs/open/`) that opens VS Code, links back to the pull
+  request, says "You can close this tab" once VS Code opened and what to do when nothing happens (install or update
+  Code Journeys, try again, VS Code's permission prompt); the pull request's details stay in the link's fragment. The
+  action's `open-page` input points it at your own copy.
+- **Tour a pull request.** In the window a pull request link opened, the pull request's tour opens at once: the
+  understanding check's, one shared on its branch, or one you wrote before (with "Written for a1b2c3d · 3 commits
+  behind · Refresh" when the pull request moved on). With none, the panel lists the changed files and offers **Write a
+  tour of this PR · about 3 min** or **Copy the prompt** for any agent; nothing is written until you ask. The author
+  can **Add this tour to the pull request** (one commit on its branch), and the understanding check then uses that
+  tour instead of writing a second one.
+- **PR tours in VS Code, reviewed.** One review window per repository switches to the pull request clicked (setting
+  `codeNotes.pullRequests.window`: `new` for a window each; unsaved files are asked about first); a link goes to the
+  window that has its pull request. Worktrees are named `<repo>-pr-<n>` (`codeNotes.pullRequests.worktreeFolder` moves
+  new ones; one a pull request has is used wherever it is, whatever the link's case); a fork's goes outside your
+  trusted folders, and an offline guess is asked again online. A repeat click just opens it; edits are kept across an
+  update under Code Journeys' own git ref, never your stash list; your notes and tours being written are never edits;
+  offline, the worktree on disk opens; the author is offered their own checkout. The pull request's page shows its
+  title and state (or Sign in), each changed file opens its diff against the head commit, and a tour is offered only
+  when one is worth it. A tour marks the changed lines and tags context steps; its line says whose it is (who shared
+  it), for which commit and how far behind (a link to what it misses), with Refresh for any tour (an author's tour is
+  refreshed as a copy: your own is never replaced), Write my own, and the other tour; what it leaves out is listed.
+  The header's "‹ PR #n" leads to the page and back. A **Pull Request** sidebar section, **Show the PR Tour**, **Write
+  a Tour of This PR**, **Refresh the PR Tour**, **Close the PR Tour** and **Open Pull Request…** (a number or a link)
+  are in the palette. Adding a tour to the pull request asks first (and says when it is behind), adds only the tour,
+  and commits in your own clone when it has the branch. Cleanup lists every review worktree with its title or branch,
+  states and ages, and Cancel removes nothing; review worktrees stay out of Open Recent. A link to another host than
+  github.com is asked about once.
+
 ## 0.27.0
 
 ### Changed

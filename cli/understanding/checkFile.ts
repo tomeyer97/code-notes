@@ -3,15 +3,14 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkFileOf, slugOf } from '../../src/core/ownFiles'
 import { CACHE, DEFAULTS, DIR } from './constants'
 import { git, gitOk } from './git'
 import type { Attempt, Check, Config, Question, Who } from './types'
 
-/** `feat/discount-codes` -> `feat-discount-codes` (the file name). */
-export function slugOf(branch: string): string {
-  return String(branch).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'branch'
-}
-export const fileFor = (branch: string): string => `${DIR}/${slugOf(branch)}.json`
+/** `feat/discount-codes` -> `feat-discount-codes` (the file name): src/core/ownFiles.ts's, shared with the extension. */
+export { slugOf }
+export const fileFor = checkFileOf
 /** Where a branch's check waits while another branch is checked out (CACHE): put in place on its return. */
 export const cachedFor = (branch: string): string => `${CACHE}/${slugOf(branch)}.json`
 

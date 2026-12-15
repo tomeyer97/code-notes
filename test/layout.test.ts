@@ -4,7 +4,7 @@ import {
   codeWidth, DEFAULT_SHARE, expandedOnFocus, GROUP_MIN_PX, grownSince, isFlatRow, layoutOfWidths, LISTENING_MAX_PX, LISTENING_MIN_PX,
   LISTENING_SHARE, listeningShare, MAP_ROOM_PX, MAX_SHARE, MEASURED_EDITOR, panelShare, widestOther, withRoomForMap,
 } from '../src/core/panelWidth'
-import { codeRoomMove } from '../src/journeys/panel/codeRoom'
+import { areaResized, codeRoomMove } from '../src/journeys/panel/codeRoom'
 
 // What is measured (MEASURED_EDITOR, in src) against what the width model computes from it.
 
@@ -57,6 +57,9 @@ test('the reader\'s width is kept (also above 40 %), within the code\'s 80 colum
   assert.ok(panelShare(1300, { fontSize: 14, remembered: 0.6 }) < MAX_SHARE)
   // A share dragged shut or over everything: the default.
   assert.equal(panelShare(2000, { fontSize: 14, remembered: 0.05 }), DEFAULT_SHARE)
+  // A small share remembered from a narrower window: the panel still opens (at its least width) where there is room.
+  assert.equal(panelShare(1300, { fontSize: 14, remembered: 0.15 }), 0.2)
+  assert.equal(panelShare(1000, { fontSize: 14, remembered: 0.15 }), 0, 'no room beside 80 columns: none')
   assert.equal(panelShare(2000, { fontSize: 14, remembered: 0.95 }), DEFAULT_SHARE)
 })
 
@@ -102,4 +105,11 @@ test('VS Code\'s expansion on focus: from its minimum, by more than a drag', () 
 
 test('widths as layout shares', () => {
   assert.deepEqual(layoutOfWidths([300, 100]), { orientation: 0, groups: [{ size: 0.75 }, { size: 0.25 }] })
+})
+
+test('a resize of the editor area (a narrower window) is told from a drag of the sash: then the 80 columns rule runs again', () => {
+  assert.equal(areaResized([800, 480], [700, 580]), false, 'a drag: the same area')
+  assert.equal(areaResized([800, 480], [400, 240]), true, 'the window narrowed')
+  assert.equal(areaResized([800, 480], [803, 480]), false, 'rounding')
+  assert.equal(areaResized(undefined, [400, 240]), false, 'nothing known yet')
 })

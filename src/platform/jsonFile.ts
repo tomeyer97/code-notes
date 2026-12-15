@@ -1,24 +1,42 @@
-// Reading and writing a JSON file the extension does not own the shape of (a journey an agent wrote, a request a script
-// left): read as `unknown` for the caller to narrow; written whole, never half (a watcher may read it any time).
+// Reading and writing a JSON file: one the extension does not own the shape of (a journey an agent wrote, a request a
+// script left) read as `unknown` for the caller to narrow, with why it can't be used; the extension's own small files
+// read as what they are, or undefined. Written whole, never half (a watcher may read it any time). No vscode here.
 import * as fs from 'fs'
 import * as path from 'path'
+import { readJsonText, type JsonText } from '../core/json/parseError'
 import { report } from './run'
 
-/** The file's JSON; undefined when it is missing (said nowhere) or not JSON (logged). */
-export async function readJsonFile(file: string): Promise<unknown> {
+/** A JSON file read: its value, or why it is not JSON (and the line, when the parser says). */
+export type JsonRead = JsonText
+
+/** The JSON in `file`: undefined when there is no such file (or it can't be read: `unreadable` hears why); else its
+ *  value, or why it is not JSON. */
+export async function readJson(file: string, unreadable?: (e: unknown) => void): Promise<JsonRead | undefined> {
   let text: string
   try { text = await fs.promises.readFile(file, 'utf8') } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') report(e, { what: `read ${file}` })
+    unreadable?.(e)
     return undefined
   }
-  try { return JSON.parse(text) } catch (e) {
-    report(e, { what: `read ${file}` })
-    return undefined
-  }
+  return readJsonText(text)
 }
 
-/** `v` as JSON with two spaces, through a temporary file renamed over `file`. */
+/** The file's JSON; undefined when it is missing (said nowhere), can't be read or is not JSON (logged). */
+export async function readJsonFile(file: string): Promise<unknown> {
+  const what = { what: `read ${file}` }
+  const r = await readJson(file, (e) => { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') report(e, what) })
+  if (r && !r.ok) report(r.error, what)
+  return r?.ok ? r.json : undefined
+}
+
+/** The file's JSON as the extension wrote it (its own small files); undefined when it is missing or not JSON. */
+export async function readOwnJson<T>(file: string): Promise<T | undefined> {
+  const r = await readJson(file)
+  return r?.ok ? (r.json as T) : undefined
+}
+
+/** `v` as JSON with two spaces, through a temporary file renamed over `file` (its folder made). */
 export async function writeJsonFile(file: string, v: unknown): Promise<void> {
+  await fs.promises.mkdir(path.dirname(file), { recursive: true })
   const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.tmp`)
   await fs.promises.writeFile(tmp, JSON.stringify(v, null, 2) + '\n')
   await fs.promises.rename(tmp, file)

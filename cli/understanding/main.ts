@@ -47,7 +47,7 @@ const HELP = `understanding.mjs: an understanding check for a change (docs: ${DO
 
 Config: understanding/config.json. Grader: --backend, UNDERSTANDING_BACKEND, or claude when on PATH, else
 ANTHROPIC_API_KEY (Messages API). UNDERSTANDING_CLAUDE: the claude CLI to run.
-The questions are written by the understanding-check skill: in VS Code by Code Notes, else by Claude Code
+The questions are written by the understanding-check skill: in VS Code by Code Journeys, else by Claude Code
 (/understanding-check; ${SKILL_URL}).`
 
 /**
@@ -119,7 +119,7 @@ function statusCommand({ o, repo, env, print }: CommandArgs): number {
   const w = stateWords(s.state, s)
   print(w.title ? `${w.title}${w.line ? ` · ${w.line}` : ''}` : w.line)
   if (s.state.phase === 'none') {
-    print('  Run "Code Notes: Check my understanding" in VS Code.')
+    print('  Run "Code Journeys: Check my understanding" in VS Code.')
     print(`  ${withoutVsCode(hasSkill(repo))}`)
   }
   print(`  ${s.branch} · ${s.file}${s.exists ? '' : ' (none yet)'} · ${s.changed} code line${s.changed === 1 ? '' : 's'} changed`)

@@ -1,10 +1,10 @@
-// The notes the person picked: the rows selected in the Code Notes view (two or more are what bulk actions work on)
+// The notes the person picked: the rows selected in the Notes view (two or more are what bulk actions work on)
 // and the note just opened. Pure.
 
 export class NotesSelection {
   /** Note ids ticked for bulk actions: the note rows selected, when there are 2 or more. */
   readonly checked = new Set<string>()
-  /** The note rows selected in the Code Notes view, however many (ids). */
+  /** The note rows selected in the Notes view, however many (ids). */
   selected: readonly string[] = []
   /** The note the person just opened: its thread shows even when resolved, filtered out or in a hidden session. */
   revealed: string | undefined

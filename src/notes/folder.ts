@@ -52,7 +52,7 @@ const MOVED_MS = 4000
 async function offerMove(f: vscode.WorkspaceFolder, from: string, to: string): Promise<void> {
   const files = await noteFiles(f, from)
   if (!files.length) return
-  const detail = `Cancel leaves them in ${from}/, where Code Notes no longer shows them.`
+  const detail = `Cancel leaves them in ${from}/, where Code Journeys no longer shows them.`
   const pick = await vscode.window.showWarningMessage(`Move ${plural(files.length, 'note')} from ${from}/ to ${to}/?`, { modal: true, detail }, 'Move Notes')
   if (pick !== 'Move Notes') return
   const left = await moveNotesFolder(f, files, from, to)
@@ -99,7 +99,9 @@ async function moveNotesFolder(f: vscode.WorkspaceFolder, files: string[], from:
 
 /** Each workspace folder with notes gets its notes folder's README (for agents) written again. */
 export async function rewriteReadmes(): Promise<void> {
-  for (const f of vscode.workspace.workspaceFolders ?? []) if (visibleNotes().some((n) => n.folder === f)) await writeReadme(f, me())
+  for (const f of vscode.workspace.workspaceFolders ?? []) {
+    if (visibleNotes().some((n) => n.folder === f)) await writeReadme(f, me())
+  }
 }
 
 /** How long the git hint stays. */

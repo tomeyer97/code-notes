@@ -21,7 +21,7 @@ it:
 | `model` | the model a journey written for it uses (request file only; a link's is ignored) |
 | `at` | when it was written (ISO time); required in the request file |
 | `id` | the caller's id, echoed in the result; without it no result is written |
-| `needs` | the oldest Code Notes version that can handle it (semver; a pre-release is older than its release) |
+| `needs` | the oldest Code Journeys version that can handle it (semver; a pre-release is older than its release) |
 
 The window that has the repository open handles a request file as soon as it appears, also one that was there before
 the window started. Rules, the same for every request file:

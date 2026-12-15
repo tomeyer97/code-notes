@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import type { FromMap, ToMap, TourInfo } from '../protocol/map'
+import type { FromMap, PrOffer, PrOfferAction, ToMap, TourInfo } from '../protocol/map'
 import type { PodcastEpisode, PodcastHostState, PodcastUnavailable } from '../protocol/podcast'
 import { PAGES_DIR, pageScript, webviewPage } from '../webview/page'
 import { escapeHtml } from '../core/escape'
@@ -26,6 +26,8 @@ export interface PanelPodcast {
 }
 
 export const MAP_VIEW = 'codeNotes.journey'
+/** The tab's title while the panel offers a pull request's tour. */
+const OFFER_TITLE = 'Pull request'
 /** How long opening a journey waits for the window to place a new panel (it says within a moment). */
 const PLACED_WAIT_MS = 3000
 
@@ -119,7 +121,42 @@ export class MapPanel implements vscode.Disposable {
 
   /** The Journeys list is shown in place of the journey (the tab says "Journeys"). */
   private home = false
-  private title(): string { return this.home ? 'Journeys' : this.shown?.j.title ?? 'Journeys' }
+  private title(): string {
+    if (this.offer && !this.shown) return OFFER_TITLE
+    return this.home ? 'Journeys' : this.shown?.j.title ?? 'Journeys'
+  }
+
+  /** A pull request without a tour (src/prs/): its offer, shown in place of a journey, and what its buttons do. */
+  private offer: { offer: PrOffer; act: (a: PrOfferAction, path?: string) => void } | undefined
+
+  /** The offer in the panel (made, or brought to the front), in place of any journey. */
+  showOffer(offer: PrOffer, act: (a: PrOfferAction, path?: string) => void): void {
+    this.offer = { offer, act }
+    this.shown = undefined
+    this.home = false
+    if (!this.panel) {
+      // A new page: it gets the offer once it is ready (onReady).
+      const alone = !vscode.window.visibleTextEditors.length
+      const col = mapColumn(alone, this.stored.get(STATE.mapColumn), undefined)
+      this.adopt(vscode.window.createWebviewPanel(MAP_VIEW, OFFER_TITLE, { viewColumn: col, preserveFocus: false }, this.options()))
+    } else {
+      this.panel.reveal(this.panel.viewColumn, false)
+      this.session!.sent = { walk: '', home: '' }
+      this.channel.send({ type: 'prOffer', offer })
+    }
+    this.panel!.title = this.title()
+    this.viewChanged()
+  }
+
+  /** The offer drawn again (writing, failed, copied), while it is what the panel shows. */
+  updateOffer(offer: PrOffer): void {
+    if (!this.offer || this.shown) return
+    this.offer.offer = offer
+    this.send({ type: 'prOffer', offer })
+  }
+
+  /** The offer is what the panel shows now. */
+  get offering(): boolean { return !!this.panel && !!this.offer && !this.shown }
 
   /** The panel with its Journeys list (a request without a question); `lj` is the journey behind it. */
   private homeAsked = false
@@ -132,7 +169,10 @@ export class MapPanel implements vscode.Disposable {
   }
 
   show(lj: LoadedJourney, preserveFocus = false, codeCol?: vscode.ViewColumn): void {
-    const switched = this.shown?.key !== lj.key
+    const switched = this.shown?.key !== lj.key || !!this.offer
+    // The list was on: the journey shown again leaves it (the tab's title and its body always match).
+    const wasHome = this.home
+    this.offer = undefined
     this.home = false
     this.shown = lj
     if (!this.panel) {
@@ -146,6 +186,7 @@ export class MapPanel implements vscode.Disposable {
     } else {
       this.panel.reveal(this.panel.viewColumn, preserveFocus)
       if (switched) this.post(true)
+      else if (wasHome) this.send({ type: 'home', on: false })
     }
     this.panel!.title = this.title()
     this.viewChanged()
@@ -175,6 +216,12 @@ export class MapPanel implements vscode.Disposable {
     panel.webview.options = this.options()
     panel.webview.html = this.html(panel.webview, st?.q ? `${st.q} · ${st.cur ? `Restoring step ${st.cur}/${st.n}…` : 'Loading…'}` : undefined)
     this.paged.add(panel)
+  }
+
+  /** A panel other than `panel` is the map already (one VS Code restores after the map was opened anew is a
+   *  duplicate: closed, never a second live map). */
+  holdsAnother(panel: vscode.WebviewPanel): boolean {
+    return !!this.session && !this.session.closing && this.session.panel !== panel
   }
 
   /** A panel to draw in: a new one, or one VS Code restored after a reload. */
@@ -227,6 +274,9 @@ export class MapPanel implements vscode.Disposable {
       case 'view':
         this.probe.focus = m.node
         return true
+      case 'prOffer':
+        this.offer?.act(m.action, m.path)
+        return true
       case 'home':
         if (m.on === undefined) return false
         this.onHome(panel, m.on)
@@ -239,7 +289,8 @@ export class MapPanel implements vscode.Disposable {
   /** The page is ready: the journey to it (the queue follows). */
   private onReady(): void {
     this.layoutEvents.fire()
-    this.post(true)
+    if (this.offer && !this.shown) this.channel.sendNow({ type: 'prOffer', offer: this.offer.offer })
+    else this.post(true)
   }
 
   /** The list shown or left. Only the reader's own click on "‹ Journeys" ends the walk (the list the extension opens does not). */
@@ -259,6 +310,7 @@ export class MapPanel implements vscode.Disposable {
       if (this.shown) this.onMessage(this.shown, { type: 'closed' })
     } finally {
       this.session = undefined
+      this.offer = undefined
       this.probe.rendered = -1
       this.channel.detach()
       for (const d of s.subs) d.dispose()

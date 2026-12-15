@@ -1,6 +1,6 @@
 // The full check of a podcast file (docs/podcast-format.md, "Validation"): every problem, its level and where it is in
 // the file. The one reader of the file: the player (whether it can play it, and what to say in the panel and the
-// Journeys view), the "Code Notes" output, the Problems view (diagnostics on the `.podcast.json`), and the
+// Journeys view), the "Code Journeys" output, the Problems view (diagnostics on the `.podcast.json`), and the
 // code-journey skill's `journey.py podcast`, which runs it through journey-check.mjs (its own copy of the rules is
 // only the fallback for machines without node; test/cli/podcast.test.mjs keeps the two in step). No vscode here.
 //

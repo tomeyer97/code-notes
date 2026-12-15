@@ -186,7 +186,7 @@ export const journeyTourTests = [
     assert.match(body(), /card \\<name\\>/, `<name> stays text, not an HTML tag the renderer drops: ${body()}`)
     const body1 = body()
     assert.deepEqual(cardActions(body1), ['Next ›', 'Ask', 'Less'], 'More open: Less folds it again')
-    const next = '[Next ›](command:codeNotes.nextStep)'
+    const next = '[Next ›](command:codeNotes.nextStep "Next step ('
     assert.ok(body1.indexOf('a calls b: the lead') < body1.indexOf(next) && body1.indexOf(next) < body1.indexOf('More about'), `the lead, then ‹ › Ask, then what More opened: ${body1}`)
     assert.equal(body().split('[flow.ts:5]').length, 2, `a ref the details already link is not listed again: ${body()}`)
   }),
