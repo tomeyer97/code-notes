@@ -1,6 +1,7 @@
 // The rows of "Clean Up Review Worktrees…", worked out (no vscode: unit-tested): each worktree by its pull request's
 // title, state and age; what removing it would lose; open in a window (kept), this window's own (close it first).
-// Done pull requests (merged, closed; or, when GitHub can't be asked, untouched for STALE_DAYS) come picked.
+// Done pull requests (merged, closed; or, when GitHub can't be asked, untouched for STALE_DAYS) come picked: only ones
+// the extension has a record of (a worktree it never opened is the person's own, named alike: listed, never picked).
 import { plural } from '../../core/text'
 import { lostWork, type ListedWorktree } from './listWorktrees'
 import { isDone, type PrRecord } from '../window/prRecords'
@@ -28,7 +29,7 @@ export function cleanupRow(w: ListedWorktree, rec: PrRecord | undefined, o: { se
     label: prRowLabel(w.pr, rec?.title ?? rec?.branch),
     description: [state, ageText(age), o.repo].filter(Boolean).join(' · '),
     ...(risk.length ? { detail: `$(warning) ${risk.join(' · ')}` } : {}),
-    picked: !o.open && (isDone(rec) || (!state && age > STALE_DAYS * DAY)),
+    picked: !o.open && !!rec && (isDone(rec) || (!state && age > STALE_DAYS * DAY)),
     open: o.open,
   }
 }

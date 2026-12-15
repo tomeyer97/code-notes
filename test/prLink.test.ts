@@ -61,7 +61,7 @@ test('a bad or missing value is a typed error naming the parameter, never a thro
   const bad = (q: string) => { const r = parsePrLink(q); return r.ok ? 'ok' : `${r.error.param} ${r.error.reason}` }
   const rest = `pr=1&head=${SHA}`
   assert.equal(bad(rest), 'repo missing')
-  for (const repo of ['o', 'o/r/x', '-o/r', 'o/..', 'o/r;rm', 'o/r name', '../r', 'o/']) assert.equal(bad(`repo=${encodeURIComponent(repo)}&${rest}`), 'repo invalid', repo)
+  for (const repo of ['o', 'o/r/x', '-o/r', 'o/..', 'o/.git', 'o/.GIT', 'o/r;rm', 'o/r name', '../r', 'o/']) assert.equal(bad(`repo=${encodeURIComponent(repo)}&${rest}`), 'repo invalid', repo)
   for (const pr of ['0', '-1', '1.5', '01', 'abc', '12345678901']) assert.equal(bad(`repo=o/r&pr=${pr}&head=${SHA}`), 'pr invalid', pr)
   assert.equal(bad(`repo=o/r&pr=&head=${SHA}`), 'pr missing')
   for (const head of ['abc', SHA.toUpperCase(), `${SHA}0`, '--upload-pack=x', 'HEAD']) assert.equal(bad(`repo=o/r&pr=1&head=${encodeURIComponent(head)}`), 'head invalid', head)

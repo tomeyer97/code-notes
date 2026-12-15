@@ -6,7 +6,7 @@ import { parseRemotes, remoteFor } from '../../core/gitRemote'
 import { movesTour } from '../../core/ownFiles'
 import type { ChangedFile } from '../../core/prSize'
 import { parseHunks, type Hunk } from '../../core/prDiffMap'
-import { gitOut, gitTry, hasCommit, NETWORK_GIT } from '../../platform/git'
+import { gitOut, gitTry, hasCommit, NETWORK_GIT, noHooks } from '../../platform/git'
 
 /** The worktree's HEAD commit. */
 export const headOf = (wt: string) => gitOut(wt, ['rev-parse', 'HEAD'])
@@ -61,7 +61,7 @@ async function baseName(wt: string, remote: string, base?: string): Promise<stri
 
 /** The base branch's commit: fetched now, else as this clone last saw it; undefined when neither works. */
 async function baseCommit(wt: string, remote: string, base: string): Promise<string | undefined> {
-  const fetched = await gitTry(wt, ['fetch', '--no-tags', remote, `refs/heads/${base}`], NETWORK_GIT)
+  const fetched = await gitTry(wt, ['fetch', '--no-tags', remote, `refs/heads/${base}`], noHooks(NETWORK_GIT))
   if (fetched.ok) return gitOut(wt, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'])
   return gitOut(wt, ['rev-parse', '--verify', `refs/remotes/${remote}/${base}^{commit}`])
 }

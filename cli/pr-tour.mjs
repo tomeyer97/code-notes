@@ -25,7 +25,7 @@ var LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/;
 var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
 function validRepo(repo) {
   const [owner, name, ...rest] = repo.split("/");
-  return !rest.length && OWNER.test(owner ?? "") && NAME.test(name ?? "") && !/^\.+$/.test(name);
+  return !rest.length && OWNER.test(owner ?? "") && NAME.test(name ?? "") && !/^\.+$/.test(name) && name.toLowerCase() !== ".git";
 }
 function validBranch(b) {
   return b.length > 0 && b.length <= 255 && !/[\x00-\x20\x7f~^:?*[\\]/.test(b) && !b.startsWith("-") && !b.startsWith("/") && !b.endsWith("/") && !b.endsWith(".") && !b.endsWith(".lock") && !b.includes("..") && !b.includes("//") && !b.includes("@{") && b !== "@" && !b.split("/").some((p) => p.startsWith("."));

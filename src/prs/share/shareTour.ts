@@ -12,7 +12,7 @@ import * as path from 'path'
 import { fileFor, slugOf, writeCheck } from '../../../cli/understanding/checkFile'
 import type { Check } from '../../../cli/understanding/types'
 import { sharedTourPath, toursMarked, withPr, type PrRef } from '../../core/prTour'
-import { gitTry, NETWORK_GIT } from '../../platform/git'
+import { gitTry, NETWORK_GIT, noHooks } from '../../platform/git'
 import { adoptTour } from '../../check/sharedTour'
 import { checkedOut } from '../open/cloneGit'
 import { readAttributes } from '../workflow/workflowFile'
@@ -107,15 +107,16 @@ export async function shareTour(o: {
   if (answer === 'refresh') return { ok: false, step: 'refresh' }
   if (answer !== 'yes') return { ok: false, step: 'cancelled' }
   target.write(path.join(dir, target.file))
-  // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it.
+  // -f: the notes folder ignores what is in it; --only: nothing else the person staged goes with it. No hooks: in a
+  // review worktree they would be the pull request's own, and the commit is one tour file.
   const add = await gitTry(dir, ['add', '-f', '--', target.file])
-  const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', target.file]) : add
+  const commit = add.ok ? await gitTry(dir, ['commit', '-q', '-m', SHARE_COMMIT, '--only', '--', target.file], noHooks()) : add
   if (!commit.ok) {
     const detail = [commit.err, commit.out].filter(Boolean).join('\n')
     return { ok: false, step: 'commit', detail, ...(NOTHING.test(detail) ? { nothing: true as const } : {}) }
   }
   const sha = (await gitTry(dir, ['rev-parse', 'HEAD'])).out
-  const push = await gitTry(dir, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], NETWORK_GIT)
+  const push = await gitTry(dir, ['push', o.remote, `HEAD:refs/heads/${o.branch}`], noHooks(NETWORK_GIT))
   if (!push.ok) return { ok: false, step: 'push', refusal: pushRefusal(push.err), detail: push.err }
   return { ok: true, target: target.kind, file: target.file, commit: sha, where: clone ? 'clone' : 'worktree' }
 }

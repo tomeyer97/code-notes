@@ -21,6 +21,8 @@ export function registerDiffView(): vscode.Disposable {
   return vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, {
     provideTextDocumentContent: async (uri) => {
       const { wt, ref } = JSON.parse(uri.query) as { wt: string; ref: string }
+      // The URI can come from anywhere (a link in rendered text): only a commit id, never an option.
+      if (typeof wt !== 'string' || typeof ref !== 'string' || !/^[0-9a-f]{7,64}$/.test(ref)) return ''
       return (await gitRaw(wt, ['show', `${ref}:${uri.path.slice(1)}`], { maxBuffer: 32 << 20 })) ?? ''
     },
   })

@@ -304,6 +304,7 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
   private async addSteps(): Promise<void> {
     const shown = this.state.tour, folder = this.ctx.folder
     if (!shown || !folder || this.state.bar?.addSteps?.adding) return
+    if (!(await this.page.forkOk())) return
     for (;;) {
       this.setAddSteps(true)
       const outcome = await this.runAddSteps(shown, folder)

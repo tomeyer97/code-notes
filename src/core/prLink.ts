@@ -75,7 +75,7 @@ const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/
 /** `owner/name` as GitHub allows it (a name of only dots is no repository). */
 export function validRepo(repo: string): boolean {
   const [owner, name, ...rest] = repo.split('/')
-  return !rest.length && OWNER.test(owner ?? '') && NAME.test(name ?? '') && !/^\.+$/.test(name)
+  return !rest.length && OWNER.test(owner ?? '') && NAME.test(name ?? '') && !/^\.+$/.test(name) && name.toLowerCase() !== '.git'
 }
 
 /** A branch name git would accept (git check-ref-format's rules), never one that reads as an option. */

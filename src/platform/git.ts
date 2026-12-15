@@ -90,6 +90,14 @@ export interface GitResult {
 export const NETWORK_GIT = { timeoutMs: 10 * 60_000, maxBuffer: 8 << 20 } as const satisfies GitLimits
 
 /**
+ * No hooks for this call: git run on a pull request's code (its review worktree, a fetch of it). A clone whose
+ * core.hooksPath is relative (.githooks, .husky) would otherwise run the hooks the pull request itself ships, on a
+ * checkout or any ref update. Set through git's environment, which outranks the repository's config.
+ */
+const NO_HOOKS_ENV = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/dev/null' }
+export const noHooks = (limits: GitLimits = {}): GitLimits => ({ ...limits, env: { ...limits.env, ...NO_HOOKS_ENV } })
+
+/**
  * git's outcome, never a rejection. Unlike gitRaw it may ask nothing: no terminal prompt for credentials (a link
  * clicked in a browser must not hang on a password nobody sees). With READ_ONLY_GIT; `limits` over DEFAULT_GIT.
  */

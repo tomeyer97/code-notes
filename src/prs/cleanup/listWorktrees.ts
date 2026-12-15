@@ -1,19 +1,20 @@
 // A clone's review worktrees (as prepareWorktree.ts makes them: <name>-pr-<n>, or pr-<n> before): listed with their
 // number, their edited files, the notes the person left in them (git-ignored, so git calls them clean) and the edits
 // kept of them from an update (keptEdits.ts), and
-// removed with `git worktree remove`. Ones with edits or notes are removed only when the person confirmed it;
+// removed with `git worktree remove`. Ones with edits, notes or commits of the person's on no branch are removed only when the person confirmed it;
 // cancelling that question removes nothing. No vscode here (unit-tested).
 import * as path from 'path'
 import { baseName, shortList } from '../../core/changedFiles'
 import { plural } from '../../core/text'
-import { gitTry, statusPaths } from '../../platform/git'
+import { gitTry, noHooks, statusPaths } from '../../platform/git'
 import { prOfWorktreeName } from '../../platform/prWorktreeFolder'
-import { realPath } from '../open/cloneGit'
+import { looseCommits, realPath } from '../open/cloneGit'
 import { listKept } from '../open/keptEdits'
 
-/** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it; `kept`:
+/** A pull request worktree: its folder, its pull request's number, its edited files, the notes kept in it; `commits`:
+ *  the person's own commits in it that are on no branch (looseCommits); `kept`:
  *  edits of it kept in the clone from an update (they stay when it is removed: Restore Kept Edits…). */
-export interface ListedWorktree { path: string; pr: number; dirty: boolean; edited: string[]; notes: number; kept?: number }
+export interface ListedWorktree { path: string; pr: number; dirty: boolean; edited: string[]; notes: number; commits?: number; kept?: number }
 
 /** The worktree paths of `git worktree list --porcelain` output. */
 export const worktreePaths = (out: string) =>
@@ -53,13 +54,14 @@ export async function listPrWorktrees(clone: string, notesFolder = '.code-notes'
     if (pr === undefined) continue
     const status = await gitTry(wt, ['status', '--porcelain=v2', '-z', '--untracked-files=all'])
     const edited = status.ok ? editedPaths(status.out, notesFolder) : []
-    out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder), ...(kept.get(pr) ? { kept: kept.get(pr) } : {}) })
+    const commits = await looseCommits(wt)
+    out.push({ path: wt, pr, dirty: !status.ok || edited.length > 0, edited, notes: await notesIn(wt, notesFolder), ...(commits ? { commits } : {}), ...(kept.get(pr) ? { kept: kept.get(pr) } : {}) })
   }
   return out.sort((a, b) => a.pr - b.pr)
 }
 
 /** It has something of the person's that removing it would lose. */
-export const hasWork = (w: ListedWorktree) => w.dirty || w.notes > 0
+export const hasWork = (w: ListedWorktree) => w.dirty || w.notes > 0 || !!w.commits
 
 /** What removing did: the numbers removed, and failed (with git's reason). */
 export interface Removal { removed: number[]; failed: { pr: number; why: string }[] }
@@ -73,20 +75,22 @@ export async function removePrWorktrees(clone: string, picked: readonly ListedWo
   if (atRisk.length && !(await confirm(atRisk))) return { removed: [], failed: [] }
   const r: Removal = { removed: [], failed: [] }
   for (const w of picked) {
-    const done = await gitTry(clone, ['worktree', 'remove', '--force', w.path])
+    const done = await gitTry(clone, ['worktree', 'remove', '--force', w.path], noHooks())
     if (done.ok) r.removed.push(w.pr)
     else r.failed.push({ pr: w.pr, why: done.err })
   }
   return r
 }
 
-/** What removing the worktree would lose: ["1 edited file (README.md)", "1 note of yours"] (or "uncommitted changes"
+/** What removing the worktree would lose: ["1 edited file (README.md)", "1 note of yours", "2 commits of yours on no
+ *  branch"] (or "uncommitted changes"
  *  when git can't list them); [] for nothing. */
 export function lostWork(w: ListedWorktree): string[] {
   const n = w.edited.length
   return [
     n ? `${plural(n, 'edited file')} (${shortList(w.edited.map(baseName))})` : w.dirty ? 'uncommitted changes' : '',
     w.notes ? `${plural(w.notes, 'note')} of yours` : '',
+    w.commits ? `${plural(w.commits, 'commit')} of yours on no branch` : '',
   ].filter(Boolean)
 }
 

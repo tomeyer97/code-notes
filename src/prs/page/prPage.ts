@@ -117,8 +117,8 @@ export class PrPage {
     await vscode.window.showTextDocument(vscode.Uri.file(b.file), { selection: new vscode.Range(line, 0, line, 0) })
   }
 
-  /** A fork's pull request: its files may carry instructions for the agent that reads them. Asked once per write. */
-  private forkOk(): Promise<boolean> {
+  /** A fork's pull request: its files may carry instructions for the agent that reads them. Asked once per write (a tour, or steps added to one). */
+  forkOk(): Promise<boolean> {
     if (!this.ctx.intent.fork) return Promise.resolve(true)
     return confirm({ message: `Pull request #${this.prNumber} is from a fork.`, detail: FORK_DETAIL }, 'Write Anyway')
   }

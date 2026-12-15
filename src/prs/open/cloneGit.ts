@@ -28,3 +28,20 @@ export async function checkedOut(dir: string, branch: string, head?: string): Pr
   const [b, h] = await Promise.all([gitOut(dir, ['branch', '--show-current']), head === undefined ? undefined : gitOut(dir, ['rev-parse', 'HEAD'])])
   return b === branch && (head === undefined || h === head)
 }
+
+/** The commit the worktree was last put at, from its own HEAD's reflog: its last checkout, or the `git worktree add`
+ *  that made it (an entry without words); undefined: none said. */
+export async function placedAt(wt: string): Promise<string | undefined> {
+  const r = await gitTry(wt, ['log', '-g', '-n', '100', '--format=%H%x09%gs', 'HEAD'])
+  if (!r.ok) return undefined
+  return r.out.split('\n').map((l) => l.split('\t')).find(([, gs]) => !gs || gs.startsWith('checkout:'))?.[0]
+}
+
+/** How many commits of the person's own the worktree's HEAD has that nothing else keeps: made since it was last put
+ *  somewhere (placedAt), on no branch, remote branch or tag. Removing the worktree loses them. 0 when it can't be told. */
+export async function looseCommits(wt: string): Promise<number> {
+  const from = await placedAt(wt)
+  if (!from) return 0
+  const n = await gitOut(wt, ['rev-list', '--count', 'HEAD', '--not', from, '--branches', '--remotes', '--tags'])
+  return Number(n) || 0
+}

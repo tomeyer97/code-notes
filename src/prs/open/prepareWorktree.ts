@@ -14,9 +14,9 @@ import { definedOnly } from '../../core/objects'
 import { PrFailure } from '../../core/prFailure'
 import { shortSha, type PrLink } from '../../core/prLink'
 import { makeFolder } from '../../platform/folderCheck'
-import { gitTry, hasCommit, NETWORK_GIT } from '../../platform/git'
+import { gitTry, hasCommit, NETWORK_GIT, noHooks } from '../../platform/git'
 import { oldWorktreeName, worktreeName } from '../../platform/prWorktreeFolder'
-import { realPath } from './cloneGit'
+import { placedAt, realPath } from './cloneGit'
 import { forkOf } from './forkCheck'
 import { keepCommits, keptBranch, keptRef, putBack, saveEdits } from './keptEdits'
 import { checkoutDetached, git } from './openGit'
@@ -103,7 +103,7 @@ async function fetchHead(clone: string, remote: string, l: PrLink, deps: Worktre
     return head
   }
   // The pull ref lags behind a push: the link's commit, fetched itself, when it follows the fetched head.
-  const fetched = await gitTry(clone, ['fetch', '--no-tags', '--', remote, l.head], NETWORK_GIT)
+  const fetched = await gitTry(clone, ['fetch', '--no-tags', '--', remote, l.head], noHooks(NETWORK_GIT))
   if (fetched.ok && (await isAncestor(clone, head, l.head))) {
     say('GitHub hasn\'t moved its pull ref yet: opening the link\'s newer commit')
     return l.head
@@ -151,18 +151,11 @@ async function moveWithEdits(wt: string, head: string, l: PrLink, deps: Worktree
   return { ref, files: applied }
 }
 
-/** The commit the worktree was last moved to, from its own HEAD's reflog (the last checkout); undefined: none said. */
-async function lastCheckout(wt: string): Promise<string | undefined> {
-  const r = await gitTry(wt, ['log', '-g', '-n', '100', '--format=%H%x09%gs', 'HEAD'])
-  if (!r.ok) return undefined
-  return r.out.split('\n').map((l) => l.split('\t')).find(([, gs]) => gs?.startsWith('checkout:'))?.[0]
-}
-
 /** The person's own commits in the worktree at `at`: those on top of the commit it was last put at (`base`: its
- *  record's; else its last checkout's), never one the pull request has (`head`). Neither known: none (never a guess:
+ *  record's; else its last checkout's, or where it was made), never one the pull request has (`head`). Neither known: none (never a guess:
  *  a question about commits that are the pull request's own would be noise). */
 export async function localCommits(wt: string, at: string, head: string, base: string | undefined): Promise<LocalCommit[]> {
-  const from = (await hasCommit(wt, base)) ? base : await lastCheckout(wt)
+  const from = (await hasCommit(wt, base)) ? base : await placedAt(wt)
   if (!from || !(await hasCommit(wt, from))) return []
   const log = await gitTry(wt, ['log', '--format=%H%x09%s', at, '--not', from, head])
   if (!log.ok || !log.out) return []

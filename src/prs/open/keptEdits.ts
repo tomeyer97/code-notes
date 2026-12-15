@@ -9,7 +9,7 @@
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { gitTry, NETWORK_GIT } from '../../platform/git'
+import { gitTry, NETWORK_GIT, noHooks } from '../../platform/git'
 import { git } from './openGit'
 
 /** Where the edits of a pull request are kept (one ref per save, never on the stash list). */
@@ -74,10 +74,10 @@ export async function saveEdits(wt: string, ref: string, message: string): Promi
 /** Applies the saved edits on the worktree's head; true, or the files they conflict in (the markers are in them, the
  *  index left as it was before; [] when git refused without conflicting, e.g. over edits of the same files). */
 export async function applyEdits(wt: string, sha: string): Promise<true | string[]> {
-  const r = await gitTry(wt, ['stash', 'apply', '-q', sha], NETWORK_GIT)
+  const r = await gitTry(wt, ['stash', 'apply', '-q', sha], noHooks(NETWORK_GIT))
   if (r.ok) return true
   const u = await gitTry(wt, ['diff', '--name-only', '--diff-filter=U'])
-  await gitTry(wt, ['reset', '-q'])
+  await gitTry(wt, ['reset', '-q'], noHooks())
   return u.ok ? u.out.split('\n').filter(Boolean) : []
 }
 
@@ -117,5 +117,5 @@ export async function keptFiles(clone: string, sha: string): Promise<string[]> {
 
 /** The ref of edits that were put back: deleted. */
 export async function dropEdits(wt: string, ref: string): Promise<void> {
-  await gitTry(wt, ['update-ref', '-d', ref])
+  await gitTry(wt, ['update-ref', '-d', ref], noHooks())
 }

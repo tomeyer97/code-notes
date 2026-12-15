@@ -72,6 +72,47 @@ test('the summary says what was removed and what was kept (open in a window); ed
   assert.equal(keptLine([{ pr: 3 }]), '')
 })
 
+test('commits of the person\'s own on no branch are work: listed, and asked about before the worktree is removed', async () => {
+  const r = prRepos()
+  try {
+    const wt = await open(r, 6)
+    const inWt = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Bob', '-c', 'user.email=bob@example.com', ...args], { cwd: wt, encoding: 'utf8' }).trim()
+    assert.equal((await listPrWorktrees(r.clone))[0].commits, undefined, 'as the pull request has it: none')
+    fs.writeFileSync(path.join(wt, 'fix.js'), 'fix\n')
+    inWt('add', 'fix.js')
+    inWt('commit', '-q', '-m', 'a fix of mine')
+    const [w] = await listPrWorktrees(r.clone)
+    assert.deepEqual([w.dirty, w.commits], [false, 1], 'git calls it clean; the commit is on the detached HEAD only')
+    assert.equal(atRiskLine([w]), '#6 has 1 commit of yours on no branch')
+    const asked: number[][] = []
+    await removePrWorktrees(r.clone, [w], async (d) => { asked.push(d.map((x) => x.pr)); return false })
+    assert.deepEqual(asked, [[6]])
+    assert.ok(fs.existsSync(wt), 'not removed without a yes')
+    inWt('branch', 'mine')
+    assert.equal((await listPrWorktrees(r.clone))[0].commits, undefined, 'on a branch: removing the worktree loses nothing')
+  } finally { r.cleanup() }
+})
+
+test('no git hook runs on a pull request\'s code: not when its worktree is made, not when it moves', { skip: process.platform === 'win32' }, async () => {
+  const r = prRepos()
+  try {
+    // As a clone with core.hooksPath has it (.githooks, .husky): a post-checkout hook that leaves a mark.
+    const hooks = path.join(r.root, 'hooks'), mark = path.join(r.root, 'hook-ran')
+    fs.mkdirSync(hooks)
+    fs.writeFileSync(path.join(hooks, 'post-checkout'), `#!/bin/sh\ntouch '${mark}'\n`, { mode: 0o755 })
+    r.inClone('config', 'core.hooksPath', hooks)
+    r.inClone('checkout', '-q', '--detach', 'HEAD')
+    assert.ok(fs.existsSync(mark), 'the hook does run for the person\'s own checkout')
+    fs.rmSync(mark)
+    const wt = await open(r, 9)
+    assert.ok(!fs.existsSync(mark), 'worktree add')
+    const next = r.pushPr(9, { 'pr9.js': 'again\n' })
+    const moved = await prepareWorktree(r.clone, 'origin', { repo: 'octo/hello', pr: 9, head: next, host: 'github.com' }, NO_ASK)
+    assert.deepEqual([moved?.path, moved?.state], [wt, 'moved'])
+    assert.ok(!fs.existsSync(mark), 'checkout of the new head')
+  } finally { r.cleanup() }
+})
+
 test('the picker\'s rows: title, state, age; done ones picked; one open in a window never picked, and said', () => {
   const DAY = 86_400_000, now = 100 * DAY
   const w = { path: '/x/hello-pr-3', pr: 3, dirty: false, edited: [], notes: 0 }
@@ -79,7 +120,8 @@ test('the picker\'s rows: title, state, age; done ones picked; one open in a win
   const merged = cleanupRow(w, rec, { seen: now - 2 * DAY, now, open: false, repo: 'hello' })
   assert.deepEqual(merged, { label: '#3 · Refunds', description: 'merged · 2 days · hello', picked: true, open: false })
   assert.equal(cleanupRow(w, { ...rec, state: 'open' }, { seen: now - 30 * DAY, now, open: false }).picked, false, 'open on GitHub: not picked')
-  assert.equal(cleanupRow(w, undefined, { seen: now - (STALE_DAYS + 1) * DAY, now, open: false }).picked, true, 'state unknown: picked by age')
+  assert.equal(cleanupRow(w, { ...rec, state: undefined }, { seen: now - (STALE_DAYS + 1) * DAY, now, open: false }).picked, true, 'state unknown: picked by age')
+  assert.equal(cleanupRow(w, undefined, { seen: now - (STALE_DAYS + 1) * DAY, now, open: false }).picked, false, 'never opened by the extension (the person\'s own worktree, named alike): never picked')
   assert.deepEqual(cleanupRow(w, { ...rec, title: undefined, state: undefined, branch: 'feature/refunds' }, { seen: now, now, open: false }).label, '#3 · feature/refunds', 'no title: the branch')
   const open = cleanupRow({ ...w, notes: 2 }, rec, { seen: now, now, open: true })
   assert.deepEqual([open.picked, open.detail], [false, '$(warning) 2 notes of yours · open in a window: kept'])
