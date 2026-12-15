@@ -14,3 +14,6 @@ updates:
     ignore:
       # the VS Code API version the extension is written against: raised by hand, with engines.vscode
       - dependency-name: "@types/vscode"
+      # a new TypeScript major waits until typescript-eslint supports it (raised by hand with it)
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
