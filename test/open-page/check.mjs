@@ -89,6 +89,8 @@ async function checkBack(page, l, name) {
     fail(`${name}: back link "${await back.textContent()}" → ${await back.getAttribute('href')}`)
   }
   if (!(await visible(page, '#elsewhere')) || (await page.locator('#github').getAttribute('href')) !== prUrl(l)) fail(`${name}: no "Review the pull request on GitHub" for a phone`)
+  const web = `Review the pull request on ${l.host === 'github.com' ? 'GitHub' : l.host}`
+  if ((await page.locator('#github').textContent()) !== web) fail(`${name}: the link for a phone reads "${await page.locator('#github').textContent()}", not "${web}"`)
 }
 
 async function goodLink(browser, base, width, scheme) {

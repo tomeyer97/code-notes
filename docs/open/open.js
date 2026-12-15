@@ -19,7 +19,7 @@
   var HOST = /^[a-z0-9](?:[a-z0-9.-]{0,252})(?::[0-9]{1,5})?$/;
   function validRepo(repo) {
     const [owner, name, ...rest] = repo.split("/");
-    return !rest.length && OWNER.test(owner ?? "") && NAME.test(name ?? "") && !/^\.+$/.test(name);
+    return !rest.length && OWNER.test(owner ?? "") && NAME.test(name ?? "") && !/^\.+$/.test(name) && name.toLowerCase() !== ".git";
   }
   function validBranch(b) {
     return b.length > 0 && b.length <= 255 && !/[\x00-\x20\x7f~^:?*[\\]/.test(b) && !b.startsWith("-") && !b.startsWith("/") && !b.endsWith("/") && !b.endsWith(".") && !b.endsWith(".lock") && !b.includes("..") && !b.includes("//") && !b.includes("@{") && b !== "@" && !b.split("/").some((p) => p.startsWith("."));
@@ -90,7 +90,9 @@
     back.href = prWebUrl(l);
     back.textContent = `‹ Back to PR #${l.pr}${namesHost(l) ? ` on ${l.host}` : ""}`;
     back.hidden = false;
-    el("github").href = prWebUrl(l);
+    const web = el("github");
+    web.href = prWebUrl(l);
+    web.textContent = `Review the pull request on ${namesHost(l) ? l.host : "GitHub"}`;
     el("elsewhere").hidden = false;
   }
   var SHOWN = { opening: "wait", done: "done", allow: "allow", help: "help" };

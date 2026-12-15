@@ -41,7 +41,9 @@ function linkBack(l: PrLink): void {
   back.href = prWebUrl(l)
   back.textContent = `‹ Back to PR #${l.pr}${namesHost(l) ? ` on ${l.host}` : ''}`
   back.hidden = false
-  ;(el('github') as HTMLAnchorElement).href = prWebUrl(l)
+  const web = el('github') as HTMLAnchorElement
+  web.href = prWebUrl(l)
+  web.textContent = `Review the pull request on ${namesHost(l) ? l.host : 'GitHub'}`
   el('elsewhere').hidden = false
 }
 
