@@ -17,3 +17,7 @@ updates:
       # a new TypeScript major waits until typescript-eslint supports it (raised by hand with it)
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Node's types follow the Node that VS Code runs extensions in (22 for engines.vscode 1.100), not the newest
+      # Node: a new major is raised by hand, with engines.vscode
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
