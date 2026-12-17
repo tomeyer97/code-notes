@@ -5,8 +5,9 @@
 ### Changed
 
 - **Code Notes is now Code Journeys**, the name you see in VS Code and on the Marketplace. The extension id
-  (`tomeyer97.code-notes`), settings (`codeNotes.*`), `vscode://` links and files stay the same, so nothing to migrate.
-  The notes list is the **Notes** view.
+  is now `tomeyer97.code-journeys` (the Marketplace has another `code-notes`); settings (`codeNotes.*`) and files stay
+  the same. A copy installed from a `.vsix` of an earlier release is a different extension: uninstall it. The notes
+  list is the **Notes** view.
 - The release publishes to the Visual Studio Marketplace and Open VSX with `--skip-duplicate`, so a release that
   stopped half way can be run again.
 
