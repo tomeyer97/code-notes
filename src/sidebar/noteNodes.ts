@@ -1,4 +1,4 @@
-// The rows of the Code Notes view (NoteNode), one object per row kept in noteNodes (viewSync.ts reveals rows by
+// The rows of the Notes view (NoteNode), one object per row kept in noteNodes (viewSync.ts reveals rows by
 // identity). The Journeys view's rows are in nodes.ts. No vscode at run time here.
 import type * as vscode from 'vscode'
 import type { Note } from '../notes/store'
@@ -15,7 +15,7 @@ export type BrokenNode = { kind: 'broken'; uri: string; why: string; title?: str
 
 export type NoteNode = SessionNode | FileNode | NoteRowNode | BrokenNode
 
-/** The Code Notes view's rows by key (keyOf). */
+/** The Notes view's rows by key (keyOf). */
 export const noteNodes = new NodeCache<NoteNode>()
 
 /** A row's key: the same for the row made again in the next drawing. */

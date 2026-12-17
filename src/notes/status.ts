@@ -89,7 +89,7 @@ export async function trash(list: Note[], what: string): Promise<void> {
   offerUndo(`Deleted ${what}`, () => notesModel().batch(async () => { for (const n of list) await store().restore(n) }))
 }
 
-/** An agent deleted a note file (rm): its last version is restorable from .trash ("Code Notes: Undo"), without a toast. */
+/** An agent deleted a note file (rm): its last version is restorable from .trash ("Code Journeys: Undo"), without a toast. */
 export function offerRestore(n: Note): void {
   offerUndo(`Note deleted on disk: "${noteTitle(n)}"`, () => store().restore(n), true)
 }

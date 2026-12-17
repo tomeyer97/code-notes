@@ -1,4 +1,4 @@
-// The Code Notes and Journeys views, and their commands (sessions, filter, grouping, search and sort).
+// The Code Journeys and Journeys views, and their commands (sessions, filter, grouping, search and sort).
 import * as vscode from 'vscode'
 import { chord } from '../platform/chordKey'
 import { Cmd } from '../platform/commands'
@@ -15,9 +15,9 @@ import { SidebarPorts, useSidebarPorts } from './ports'
 export interface SidebarFeature {
   /** The Journeys view drawn again. */
   refreshJourneys(): void
-  /** The Code Notes view follows the notes. */
+  /** The Notes view follows the notes. */
   followNotes(model: NotesApi): vscode.Disposable
-  /** The Journeys view follows the journeys' steps; the rows picked in the Code Notes view. */
+  /** The Journeys view follows the journeys' steps; the rows picked in the Notes view. */
   followJourneys(): vscode.Disposable
 }
 

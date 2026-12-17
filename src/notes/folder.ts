@@ -52,7 +52,7 @@ const MOVED_MS = 4000
 async function offerMove(f: vscode.WorkspaceFolder, from: string, to: string): Promise<void> {
   const files = await noteFiles(f, from)
   if (!files.length) return
-  const detail = `Cancel leaves them in ${from}/, where Code Notes no longer shows them.`
+  const detail = `Cancel leaves them in ${from}/, where Code Journeys no longer shows them.`
   const pick = await vscode.window.showWarningMessage(`Move ${plural(files.length, 'note')} from ${from}/ to ${to}/?`, { modal: true, detail }, 'Move Notes')
   if (pick !== 'Move Notes') return
   const left = await moveNotesFolder(f, files, from, to)

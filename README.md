@@ -1,10 +1,10 @@
-# Code Notes
+# Code Journeys
 
 Three things for understanding code you did not write, in VS Code:
 
 - **Notes**: leave a question or a remark on any lines of code. Your coding agent answers in the thread; replies show
   up as unread.
-- **Code Journeys**: an answer to "how does X work?" as a small map of the parts involved and a storyline of steps
+- **Journeys**: an answer to "how does X work?" as a small map of the parts involved and a storyline of steps
   through the real code. You walk it step by step; a step can play as a short animation.
 - **Understanding check**: before you merge a change (yours, or your agent's), answer a few short questions about
   it next to the code. A merge request check makes sure it was done.
@@ -15,17 +15,17 @@ Three things for understanding code you did not write, in VS Code:
 
 - **Add one:** select code, press **Ctrl+'** then **C**, type, Ctrl+Enter. Or right-click → **Add Note**. A note can also be on a whole file or folder (right-click it in the Explorer).
 - **Threads:** each note is a comment thread on its lines. Reply in the thread.
-- **Answers from an agent** arrive as unread: a dot in the sidebar and a badge on the Code Notes icon. With the [Claude Code](https://claude.com/claude-code) CLI installed, **Ask Claude** on a note answers
+- **Answers from an agent** arrive as unread: a dot in the sidebar and a badge on the Code Journeys icon. With the [Claude Code](https://claude.com/claude-code) CLI installed, **Ask Claude** on a note answers
   it right there; any other agent can answer by editing the note files (see [Storage](#storage)).
 - **Resolve:** ✓ on the thread or the list row; tick several and resolve them together. Resolved notes are hidden.
 - **Suggestions:** an agent's ` ```suggestion ` block gets **Apply suggestion**, which replaces the note's lines.
 - **Notes follow the code.** If the lines move, the note moves with them. If they change or disappear, the note is
   marked stale where the code is now, with **Keep here** and **Move**.
 
-## Code Journeys
+## Journeys
 
 A journey is one JSON file in your repository (`journeys/` by default), reviewed in pull requests like code. Open one
-from the **Journeys** view in the Code Notes sidebar, or run **Ask a Question About the Code…** and have Claude Code
+from the **Journeys** view in the Code Journeys sidebar, or run **Ask a Question About the Code…** and have Claude Code
 write one.
 
 - **Finding one:** the Journeys view groups them: **In this file** (journeys with a step in the file you are in),
@@ -65,7 +65,7 @@ the repository's copy wins.
 
 ## Understanding check
 
-**Code Notes: Check my understanding** has Claude Code ask a few questions about your branch's change. You answer
+**Code Journeys: Check my understanding** has Claude Code ask a few questions about your branch's change. You answer
 them next to the code, Claude grades each answer, and a short tour of the change walks you through the code that holds
 the answers. The answers are saved in `understanding/<branch>.json`; a CI job on GitLab or GitHub (no model, no key)
 checks that file on the merge request. How to use it, its settings and the CI recipes:
@@ -113,7 +113,7 @@ The extension changes two VS Code defaults; a value in your own settings wins:
 | `comments.openView`: `never` | the Comments panel doesn't pop up for every note (this applies to other comment extensions too) | `"comments.openView": "firstFile"` |
 | `editor.smoothScrolling`: `true` | the editor glides between a journey's steps | `"editor.smoothScrolling": false` |
 
-All other settings are under **Code Notes** in the Settings editor, named by what they are about:
+All other settings are under **Code Journeys** in the Settings editor, named by what they are about:
 
 | Prefix | About |
 |---|---|

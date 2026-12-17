@@ -46,7 +46,7 @@ test('one chord scheme on two prefixes: Ctrl+< by scan code (ISO key) and Ctrl+\
   assert.ok(keys.some((k) => k.key === 'escape' && k.command === 'codeNotes.cancelMove'))
 })
 
-test('outside the chords: Esc and Enter only where they belong to Code Notes', () => {
+test('outside the chords: Esc and Enter only where they belong to Code Journeys', () => {
   const others = keys.filter((k) => !k.args)
   assert.deepEqual(others, [
     { command: 'codeNotes.cancelMove', key: 'escape', when: 'codeNotes.moving && editorTextFocus && !suggestWidgetVisible && !findWidgetVisible' },

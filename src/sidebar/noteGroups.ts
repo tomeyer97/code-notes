@@ -1,4 +1,4 @@
-// The Code Notes view's structure, worked out once per drawing (NotesLayout): the rows, each row's parent, their order
+// The Notes view's structure, worked out once per drawing (NotesLayout): the rows, each row's parent, their order
 // and the counts the rows show. getChildren and getParent read it; no row regroups the notes. No vscode at run time.
 import type { Note } from '../notes/store'
 import type { Severity } from '../core/format/noteModel'

@@ -13,7 +13,7 @@ export function portsSlot<T>(feature: string): PortsSlot<T> {
   return {
     set: (v) => { value = v },
     get: () => {
-      if (value === undefined) throw new Error(`Code Notes: ${feature} used before it was activated`)
+      if (value === undefined) throw new Error(`Code Journeys: ${feature} used before it was activated`)
       return value
     },
     get ready() { return value !== undefined },

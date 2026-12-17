@@ -1,6 +1,6 @@
 # Code notes
 
-Notes **Ann Example** left on the code in this folder, one JSON file per note. The VS Code extension "Code Notes" shows
+Notes **Ann Example** left on the code in this folder, one JSON file per note. The VS Code extension "Code Journeys" shows
 them as comment threads and lists them in its sidebar. Agents answer and resolve them by editing these files; the
 extension picks changes up live and shows new messages to Ann Example as unread.
 

@@ -18,7 +18,7 @@ export function globRe(glob: string): RegExp {
 export const isDoc = (file: string): boolean => /\.(md|mdx|markdown|rst|adoc|txt)$/i.test(file) || /(^|\/)docs?\//i.test(file)
 
 /**
- * Files that never count: the check itself, Code Notes' notes, what `init` writes for them (its lines, the skill) and
+ * Files that never count: the check itself, Code Journeys' notes, what `init` writes for them (its lines, the skill) and
  * a committed copy of this CLI (tools/understanding.mjs: the docs suggest one for CI).
  */
 export const own = (file: string): boolean => file.startsWith(`${DIR}/`) || file.startsWith('.code-notes/') || file === '.gitattributes' || file === '.ignore' || file.startsWith(`${SKILL_DIR}/`) || /(^|\/)understanding\.mjs$/.test(file)

@@ -1,5 +1,5 @@
 // The rows of the Journeys view (JourneyNode), one object per row kept in journeyNodes (viewSync.ts reveals rows by
-// identity). The Code Notes view's rows: noteNodes.ts. `Node` is either, for code that takes a row of both views.
+// identity). The Notes view's rows: noteNodes.ts. `Node` is either, for code that takes a row of both views.
 
 import * as vscode from 'vscode'
 import { journeys } from './ports'

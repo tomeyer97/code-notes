@@ -11,7 +11,7 @@ import { noteOfThread } from '../threads/sync'
 import { hint } from './hint'
 
 /**
- * What a command is given, by who calls it: a row of the Code Notes view (its node, and with several selected, all of
+ * What a command is given, by who calls it: a row of the Notes view (its node, and with several selected, all of
  * them as `many`), a link in a thread (the note's id), a thread's reply box (a CommentReply), a thread's title menu (the
  * CommentThread), or nothing (the palette, a key: the note at the cursor).
  */

@@ -5,7 +5,7 @@ the commands, `journey.py help <command>` gives one's arguments and rules, `jour
 One file, so the skill can ship it alone. Its sections, in order: limits · vocabulary · failing · the run's context ·
 git · the extension's rules · the journeys folder · a journey's shape · text · near-duplicate journeys · anchors ·
 ranges · refs · style · links and values · scenes · marks · podcasts · check · the commands · the manual and the
-command line. The tests are in the Code Notes repository, test/journey-py/.
+command line. The tests are in the Code Journeys repository, test/journey-py/.
 """
 import argparse, datetime, enum, hashlib, json, math, os, random, re, shutil, string, subprocess, sys
 from collections import namedtuple
@@ -300,7 +300,7 @@ class Code:
 
 
 # ======================================================================================================================
-# The extension's rules. journey-check.mjs, beside this script, is built from the Code Notes extension's format core
+# The extension's rules. journey-check.mjs, beside this script, is built from the Code Journeys extension's format core
 # and checks shapes, scenes, marks, podcasts and anchors the way the extension reads them. It runs when node is on
 # PATH; without node, the Python rules further down (the same rules, run against it by the extension's tests) do.
 # JOURNEY_RULES=python or JOURNEY_RULES=node picks one.
@@ -2740,7 +2740,7 @@ def mark_warnings(label, g, m, f, doc):
 
 
 # ======================================================================================================================
-# Podcasts: <slug>.podcast.json next to the journey (docs/podcast-format.md of the Code Notes extension).
+# Podcasts: <slug>.podcast.json next to the journey (docs/podcast-format.md of the Code Journeys extension).
 # With node, the extension's own validator (src/core/format/podcast/validate.ts) checks it; without, the
 # Python rules below, which its tests run on the same cases (test/fixtures/podcast/cases.json).
 # ======================================================================================================================
@@ -4795,7 +4795,7 @@ def cmd_restore(ctx, slug):
 
 @command('podcast', "checks the journey's podcast file", '''
   journey.py podcast <repo> <slug> [<audio seconds>]   checks the journey's podcast, <slug>.podcast.json next to it
-                   (format: docs/podcast-format.md in the Code Notes repository), the way the extension does: PROBLEM =
+                   (format: docs/podcast-format.md in the Code Journeys repository), the way the extension does: PROBLEM =
                    the extension won't play it (invalid JSON, version, no segments, audio missing or outside the
                    journeys folder); WARNING = it plays, but a part is not what the file says (a step or beat the
                    journey doesn't have, overlapping or out-of-order times, an end before its start or past the

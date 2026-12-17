@@ -1,4 +1,4 @@
-// What the Code Notes and Journeys views need from the features they show, given to the sidebar's activate
+// What the Code Journeys and Journeys views need from the features they show, given to the sidebar's activate
 // (sidebar/index.ts) and read by its modules through these getters.
 import type { Journeys } from '../journeys/journeys'
 import type { MapPanel } from '../journeys/mapPanel'

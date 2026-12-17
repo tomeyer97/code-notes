@@ -4,7 +4,7 @@ description: >-
   An UNDERSTANDING CHECK for the current branch: 1-5 short questions (by the change's size) about the author's own
   change (how a part behaves, why it is built this way, how it fails, an edge case), each anchored on the changed
   lines it is about, written to understanding/<branch>.json with the bundled script. The author answers them next to
-  the code (Code Notes in VS Code), or right here in the chat, one at a time, graded with the same rules. Use when
+  the code (Code Journeys in VS Code), or right here in the chat, one at a time, graded with the same rules. Use when
   asked to "check my understanding" (/understanding-check), write understanding-check questions, or top up a check
   after the change grew.
 ---

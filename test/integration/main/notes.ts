@@ -355,7 +355,7 @@ export const notesTests = [
   }),
 
   test('Undo as a command; undoing a resolve keeps the reply unread', async () => {
-    // Resolve, then "Code Notes: Undo" after the toast: open again and still unread.
+    // Resolve, then "Code Journeys: Undo" after the toast: open again and still unread.
     appendMessage(absolutePath(), { author: 'claude', role: 'agent', body: 'unread answer', at: now() })
     await until('unread answer', () => noteAtPath(absolutePath())?.unread === 1)
     const note = noteAtPath(absolutePath())
