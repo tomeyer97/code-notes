@@ -6,7 +6,7 @@
   var PR_LINK_OPTIONAL = ["branch", "base", "author"];
   var PR_LINK_PARAMS = ["repo", "pr", "head", ...PR_LINK_OPTIONAL, "host"];
   var DEFAULT_HOST = "github.com";
-  var LINK_AUTHORITY = "tomeyer97.code-notes";
+  var LINK_AUTHORITY = "tomeyer97.code-journeys";
   var REPO = "tomeyer97/code-notes";
   var ACTION = `${REPO}/action`;
   var OPEN_PAGE = `https://${REPO.replace("/", ".github.io/")}/open/`;

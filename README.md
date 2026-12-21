@@ -123,7 +123,7 @@ documentation. The action's inputs: `token` (a GitHub App's token posts as that 
 
 ## Open a pull request from a link
 
-A link `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>` opens the pull request in VS Code. The
+A link `vscode://tomeyer97.code-journeys/pr?repo=<owner/name>&pr=<n>&head=<sha>` opens the pull request in VS Code. The
 comment's badge links to its https form, `https://tomeyer97.github.io/code-notes/open/#repo=…&pr=…&head=…` (the values in
 the fragment never reach a server): that page checks them, opens VS Code, links back to the pull request, and says
 what to do if nothing happened.
