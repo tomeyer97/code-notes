@@ -11,7 +11,7 @@ test('a link round-trips: built, parsed back the same (the default host left out
   assert.ok(!prLinkQuery(FULL).includes('host='))
   const enterprise = { ...FULL, host: 'git.example.com' }
   assert.deepEqual(parsePrLink(prLinkQuery(enterprise)), { ok: true, link: enterprise })
-  assert.equal(prLinkUri(FULL), `vscode://tomeyer97.code-notes/pr?${prLinkQuery(FULL)}`)
+  assert.equal(prLinkUri(FULL), `vscode://tomeyer97.code-journeys/pr?${prLinkQuery(FULL)}`)
 })
 
 test('only repo, pr and head are needed; github.com is the host then', () => {
@@ -47,7 +47,7 @@ test('open-page: https only, no user name or password, no fragment of its own', 
   assert.equal(validOpenPage(OPEN_PAGE), OPEN_PAGE)
   assert.equal(validOpenPage('https://tours.example.com/open/'), 'https://tours.example.com/open/')
   assert.equal(validOpenPage('https://tours.example.com:8443/x/open.html?v=1'), 'https://tours.example.com:8443/x/open.html?v=1')
-  for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)//', 'vscode://tomeyer97.code-notes/pr', 'data:text/html,x',
+  for (const bad of ['http://tours.example.com/open/', 'javascript:alert(1)//', 'vscode://tomeyer97.code-journeys/pr', 'data:text/html,x',
     'https://user:pw@tours.example.com/', 'https://tours.example.com/open/#', 'https://tours.example.com/#x', 'tours.example.com', '', 'https://']) {
     assert.equal(validOpenPage(bad), undefined, bad)
   }

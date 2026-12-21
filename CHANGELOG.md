@@ -1,14 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.28.0
 
 ### Changed
 
-- Code Notes is now Code Journeys (same extension id, settings and links).
+- Links name the extension by its Marketplace id, `tomeyer97.code-journeys`.
 
 ### Added
 
-- **Open a pull request from a link.** A `vscode://tomeyer97.code-notes/pr?repo=…&pr=…&head=…` link, in any VS Code
+- **Open a pull request from a link.** A `vscode://tomeyer97.code-journeys/pr?repo=…&pr=…&head=…` link, in any VS Code
   window, finds your clone of the repository (or clones it), fetches the pull request into a worktree beside it
   (`<clone>.worktrees/<repo>-pr-<n>`) and opens that in its review window. Your own checkout is never touched. **Code Journeys:
   Clean Up Review Worktrees…** cleans them up; **Restore Kept Edits…** brings back edits an update kept.
@@ -48,6 +48,17 @@
   and commits in your own clone when it has the branch. Cleanup lists every review worktree with its title or branch,
   states and ages, and Cancel removes nothing; review worktrees stay out of Open Recent. A link to another host than
   github.com is asked about once.
+
+## 0.27.1
+
+### Changed
+
+- **Code Notes is now Code Journeys**, the name you see in VS Code and on the Marketplace. The extension id
+  is now `tomeyer97.code-journeys` (the Marketplace has another `code-notes`); settings (`codeNotes.*`) and files stay
+  the same. A copy installed from a `.vsix` of an earlier release is a different extension: uninstall it. The notes
+  list is the **Notes** view.
+- The release publishes to the Visual Studio Marketplace and Open VSX with `--skip-duplicate`, so a release that
+  stopped half way can be run again.
 
 ## 0.27.0
 

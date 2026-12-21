@@ -6,7 +6,7 @@
   var PR_LINK_OPTIONAL = ["branch", "base", "author"];
   var PR_LINK_PARAMS = ["repo", "pr", "head", ...PR_LINK_OPTIONAL, "host"];
   var DEFAULT_HOST = "github.com";
-  var LINK_AUTHORITY = "tomeyer97.code-notes";
+  var LINK_AUTHORITY = "tomeyer97.code-journeys";
   var REPO = "tomeyer97/code-notes";
   var ACTION = `${REPO}/action`;
   var OPEN_PAGE = `https://${REPO.replace("/", ".github.io/")}/open/`;
@@ -69,7 +69,7 @@
 
   // web/open/page.ts
   var HELP_AFTER_MS = 2e3;
-  var MIN_VERSION = "0.27.0".split(".").slice(0, 2).join(".");
+  var MIN_VERSION = "0.28.0".split(".").slice(0, 2).join(".");
   var el = (id) => document.getElementById(id);
   function broken(e) {
     const why = brokenLinkReason(e);

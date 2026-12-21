@@ -12,7 +12,7 @@ if not, you're offered one (written by your coding agent, about 3 min).
 ```
 PR page                         browser                      VS Code (any window)
 ┌──────────────────────┐
-│ 🧭 Tour this PR      │──click──▶ open page ──▶ vscode://tomeyer97.code-notes/pr?repo=o/r&pr=42&head=<sha>
+│ 🧭 Tour this PR      │──click──▶ open page ──▶ vscode://tomeyer97.code-journeys/pr?repo=o/r&pr=42&head=<sha>
 │ Tour ready · 7 steps │
 └──────────────────────┘
                                                       1. find a clone of o/r          (open folders, remembered clones, or ask)
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v0.27.0
+      - uses: tomeyer97/code-notes/action@v0.28.0
 ```
 
 **When it runs**: when a pull request opens, reopens or is marked ready for review, and on a push to a branch that
@@ -154,7 +154,7 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   anyone else learns which pull request was opened.
 - **No open redirect**: the page never goes to a URL it was given. Its script (`docs/open/open.js`) is bundled from
   `web/open/page.ts` and `src/core/prLink.ts` (`npm run build`, committed, checked up to date), so it checks the
-  fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-notes/pr?…` link itself. A bad
+  fragment with the extension's own rules and builds the one `vscode://tomeyer97.code-journeys/pr?…` link itself. A bad
   value: "This link can't be opened" and which value, no navigation.
 - **What the reader sees**: "‹ Back to PR #N" (a link to the pull request, built from the checked values), then
   "Opening pull request #N of owner/name in VS Code…" with "If VS Code asks, allow it to open the link.", and the
@@ -179,11 +179,11 @@ GitHub strips `href`s that aren't http(s), so the badge points at an https page 
   owner's review for `docs/open/`, `action/` and the PR tour CLI. Settings: CONTRIBUTING.md.
 - **Own copy**: the action's `open-page` input links a company's own copy of `docs/open/` instead (https only).
 - **Older comments** linked `https://vscode.dev/redirect?url=<encoded vscode:// link>`, which answers `302` with
-  `Location: vscode://tomeyer97.code-notes/pr?repo=…&url=<the whole link again>`; they still work, the handler ignores
+  `Location: vscode://tomeyer97.code-journeys/pr?repo=…&url=<the whole link again>`; they still work, the handler ignores
   parameters it does not know (`url` among them). It was replaced because the bare 302 showed nothing: no word when
   VS Code or the extension is missing, or when VS Code's permission prompt is behind the browser.
 
-Link: `vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>[&branch=…][&base=…][&author=…][&host=…]`.
+Link: `vscode://tomeyer97.code-journeys/pr?repo=<owner/name>&pr=<n>&head=<sha>[&branch=…][&base=…][&author=…][&host=…]`.
 `repo`, `pr` and `head` (a full commit sha) are required; `branch` and `base` are branch names, `author` a login, and
 `host` defaults to `github.com`. Carries no secret; the extension re-reads everything from git. Every value is
 untrusted (it comes from a web page): `src/core/prLink.ts` checks each one before use and answers a bad link with a

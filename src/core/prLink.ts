@@ -1,4 +1,4 @@
-// The pull request link: vscode://tomeyer97.code-notes/pr?repo=<owner/name>&pr=<n>&head=<sha>&…, built by the PR
+// The pull request link: vscode://tomeyer97.code-journeys/pr?repo=<owner/name>&pr=<n>&head=<sha>&…, built by the PR
 // comment (its CLI) and read by the extension's /pr route; and its https form, the open page with the same values in
 // its fragment (docs/open/, whose script is bundled from this module: one set of rules). Every value comes from a web
 // page, so each is checked here before anything uses it (a git argument, a folder name). No vscode and no DOM here:
@@ -37,7 +37,7 @@ export type PrLinkResult = { ok: true; link: PrLink } | { ok: false; error: PrLi
 
 export const DEFAULT_HOST = 'github.com'
 /** The extension's own URI authority (publisher.name). */
-export const LINK_AUTHORITY = 'tomeyer97.code-notes'
+export const LINK_AUTHORITY = 'tomeyer97.code-journeys'
 
 /**
  * Code Journeys' GitHub repository: the action, the badge and the open page are served from it. action/action.yml and
@@ -141,7 +141,7 @@ export function prLinkQuery(l: PrLink): string {
   return q.toString()
 }
 
-/** vscode://tomeyer97.code-notes/pr?…: the link the extension handles. */
+/** vscode://tomeyer97.code-journeys/pr?…: the link the extension handles. */
 export const prLinkUri = (l: PrLink) => `vscode://${LINK_AUTHORITY}/pr?${prLinkQuery(l)}`
 
 /**
