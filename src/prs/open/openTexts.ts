@@ -55,6 +55,9 @@ export const writingQuestion = (writing: number, pr: number): Question => ({
   detail: `Switching this window to #${pr} stops it.`,
 })
 
+/** The link of the pull request whose tour is being written here: its worktree stays as it is until that is done. */
+export const stillWriting = (pr: number) => `The tour of #${pr} is being written. Click the link again after that for newer commits.`
+
 /** The window didn't switch (the person cancelled, or a file stayed unsaved). */
 export const notOpened = (pr: number) => `Pull request #${pr} was not opened.`
 

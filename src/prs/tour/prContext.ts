@@ -16,7 +16,7 @@ import type { PrIntent } from '../window/intent'
 import { openFolderAt } from '../window/openFolders'
 import { isOwn } from './ownTour'
 import type { ReviewStore } from '../window/prRecords'
-import { prDiff, remoteOf, type PrDiff } from './tourGit'
+import { headOf, prDiff, remoteOf, type PrDiff } from './tourGit'
 import { authorCopyFile, findPrTour, personalTourFile, type FoundTour, type LookupResult } from './tourLookup'
 
 /** What the tour needs of the other features, and where it keeps its files. */
@@ -38,7 +38,8 @@ export interface PrTourPorts {
 export interface ChangedFileDiff { rel: string; abs: string; diff: [vscode.Uri, vscode.Uri, string] }
 
 export class PrContext implements vscode.Disposable {
-  private diffRead: Promise<PrDiff | undefined> | undefined
+  /** The change as read, and the worktree's commit it was read at. */
+  private diffRead: { head: string | undefined; diff: Promise<PrDiff | undefined> } | undefined
   private readonly marks: ChangeMarks
 
   constructor(readonly intent: PrIntent, readonly ports: PrTourPorts) {
@@ -83,16 +84,20 @@ export class PrContext implements vscode.Disposable {
   /** The remote that is the pull request's repository in the worktree. */
   remote(): Promise<string | undefined> { return remoteOf(this.worktree, this.intent.host, this.intent.repo) }
 
-  /** The change against the base branch, read once (the base fetched in the worktree), and marked in the editor. */
-  change(): Promise<PrDiff | undefined> {
-    this.diffRead ??= (async () => {
+  /** The change against the base branch, read once per commit the worktree is at (the base fetched in it), and marked in
+   *  the editor. */
+  async change(): Promise<PrDiff | undefined> {
+    const head = await headOf(this.worktree)
+    if (this.diffRead && this.diffRead.head === head) return this.diffRead.diff
+    const diff = (async () => {
       const remote = await this.remote()
       const diff = remote ? await prDiff(this.worktree, remote, this.intent.base) : undefined
       if (diff) fireAndForget(this.marks.load(diff.from), 'pull request: mark the change')
       else this.say('the change could not be read from git (no base branch)')
       return diff
     })()
-    return this.diffRead
+    this.diffRead = { head, diff }
+    return diff
   }
 
   /** The changed files: each with its path in the worktree and the `vscode.diff` arguments of its change. */

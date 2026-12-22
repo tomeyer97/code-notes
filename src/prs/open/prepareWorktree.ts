@@ -19,7 +19,7 @@ import { oldWorktreeName, worktreeName } from '../../platform/prWorktreeFolder'
 import { placedAt, realPath } from './cloneGit'
 import { forkOf } from './forkCheck'
 import { keepCommits, keptBranch, keptRef, putBack, saveEdits } from './keptEdits'
-import { checkoutDetached, git } from './openGit'
+import { checkoutDetached, fetched, git } from './openGit'
 import { editedPaths } from '../cleanup/listWorktrees'
 import { commitsBehind } from '../tour/tourGit'
 
@@ -94,8 +94,7 @@ const defaults = (clone: string): WorktreeFolders => ({ same: worktreesFolder(cl
  *  link (its head is GitHub's when GitHub could be asked) names a newer commit of the pull request, that commit is
  *  fetched itself and opened. A link's commit that isn't part of the pull request (an old or edited link) is said. */
 async function fetchHead(clone: string, remote: string, l: PrLink, deps: WorktreeDeps): Promise<string> {
-  await git(clone, ['fetch', '--no-tags', '--', remote, `pull/${l.pr}/head`], NETWORK_GIT)
-  const head = await git(clone, ['rev-parse', '--verify', 'FETCH_HEAD^{commit}'])
+  const head = await fetched(clone, remote, `refs/pull/${l.pr}/head`)
   if (head === l.head) return head
   const say = (s: string) => deps.log(`pull request #${l.pr}: the link names ${shortSha(l.head)}, ${remote}'s pull/${l.pr}/head is ${shortSha(head)}: ${s}`)
   if (await isAncestor(clone, l.head, head)) {
@@ -103,8 +102,8 @@ async function fetchHead(clone: string, remote: string, l: PrLink, deps: Worktre
     return head
   }
   // The pull ref lags behind a push: the link's commit, fetched itself, when it follows the fetched head.
-  const fetched = await gitTry(clone, ['fetch', '--no-tags', '--', remote, l.head], noHooks(NETWORK_GIT))
-  if (fetched.ok && (await isAncestor(clone, head, l.head))) {
+  const own = await gitTry(clone, ['fetch', '--no-tags', '--', remote, l.head], noHooks(NETWORK_GIT))
+  if (own.ok && (await isAncestor(clone, head, l.head))) {
     say('GitHub hasn\'t moved its pull ref yet: opening the link\'s newer commit')
     return l.head
   }

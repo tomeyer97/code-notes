@@ -52,6 +52,18 @@ test('fresh: fetched and checked out, detached, in <clone>.worktrees/<repo>-pr-<
   } finally { r.cleanup() }
 })
 
+test('two pull requests opened at once in one clone: each worktree is at its own pull request\'s commit', async () => {
+  const r = prRepos()
+  try {
+    // Two windows (or VS Code's own background fetch) fetch in the same clone: git's FETCH_HEAD is one file for all.
+    const heads = [1, 2, 3, 4, 5, 6].map((n) => r.pushPr(n, { [`f${n}.js`]: `pr ${n}\n` }))
+    const made = await Promise.all(heads.map((sha, i) => prepareWorktree(r.clone, 'origin', link(sha, i + 1), deps())))
+    assert.deepEqual(made.map((w) => w?.head), heads)
+    assert.deepEqual(made.map((w) => wtGit(w!.path, 'rev-parse', 'HEAD')), heads)
+    assert.equal(r.inClone('for-each-ref', 'refs/code-notes/'), '', 'no ref left behind')
+  } finally { r.cleanup() }
+})
+
 test('a fork\'s pull request (its branch is not in this repository) goes to the forks\' folder; the clone\'s own to the usual one', async () => {
   const r = prRepos()
   const forks = path.join(r.root, 'forks')
