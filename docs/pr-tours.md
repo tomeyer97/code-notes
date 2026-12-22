@@ -259,7 +259,8 @@ it on when another window should act on it:
 5. **Open** it: in this window when it is the worktree's, in the review window (switched to it; a tour being written
    there is asked about first, "A tour of #1 is being written. Switching this window to #2 stops it.", **Switch
    Anyway** / **Open in a New Window**; then unsaved files, "Switch this window to pull request #2?", **Save and
-   Switch** / **Open in a New Window**; a cancel says the pull request wasn't opened), or in a new window. A window handed a link whose worktree folder
+   Switch** / **Open in a New Window**; a cancel says the pull request wasn't opened), or in a new window (also while this window is still opening another
+   link: switching reloads it, and that link would be lost). A window handed a link whose worktree folder
    was deleted makes it again before it is brought to the front.
    The window picks up the intent from a small pending file (`pr-intents/<hash of the worktree path>.json`: repo, pr,
    head, branch, base, author, host, fork, a notice to show, created at), read and deleted when it starts; older than

@@ -43,6 +43,8 @@ export interface OpenPrDeps {
   takeHere(worktree: string): Promise<void>
   /** Hosts other than github.com the person said yes to. */
   hosts: { known(host: string): boolean; approve(host: string): Thenable<void> }
+  /** Other links are being opened in this window (switching it would lose them). */
+  othersOpening(): boolean
   /** The pull request whose tour is being written in this window, if any (switching away would stop it). */
   writing?(): number | undefined
 }
@@ -131,12 +133,18 @@ async function mayLeave(l: PrLink, deps: OpenPrDeps): Promise<'reuse' | 'new' | 
 const saveAll = async () => (await vscode.workspace.saveAll(true)) && !vscode.workspace.textDocuments.some((d) => d.isDirty)
 
 /** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
- *  review window per repository; unsaved files asked about first), or in its own window (VS Code focuses the window
- *  that has it open already). */
+ *  review window per repository; unsaved files asked about first; never while it is opening other links), or in its
+ *  own window (VS Code focuses the window that has it open already). */
 async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
   if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
-  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l, deps) : 'new'
+  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) && !deps.othersOpening() ? await mayLeave(l, deps) : 'new'
   if (!reuse) return
+  // A link clicked while the question was open: it would be lost with this window's reload.
+  return openInWindow(wt, deps.othersOpening() ? 'new' : reuse)
+}
+
+/** The worktree's folder in this window, or in a window of its own. */
+async function openInWindow(wt: PrWorktree, reuse: 'reuse' | 'new'): Promise<void> {
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse === 'reuse' ? { forceReuseWindow: true } : { forceNewWindow: true })
   // A window already open on it is only focused: it doesn't take it off Open Recent again itself.
   if (reuse === 'new') forgetRecent(wt.path)

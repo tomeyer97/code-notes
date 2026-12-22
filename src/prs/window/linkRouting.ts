@@ -11,7 +11,7 @@ import { log } from '../../platform/host'
 import { fireAndForget } from '../../platform/run'
 import { folderUri } from './openFolders'
 import { forgetRecent } from './recents'
-import { LINK_TIMINGS, repoKeyOf, targetWindow, waitUntil, type WindowBus, type WindowMode } from './windowRegistry'
+import { LINK_TIMINGS, repoKeyOf, targetWindow, waitUntil, type LinksUnderway, type WindowBus, type WindowMode } from './windowRegistry'
 
 /** One review window per repository ("reuse"), or a window per pull request ("new"): the setting. */
 export const windowMode = (): WindowMode =>
@@ -46,7 +46,7 @@ export class LinkReceiver implements vscode.Disposable {
   /** The handed links being opened here, one after the other. */
   private opening: Promise<void> = Promise.resolve()
 
-  constructor(private readonly bus: WindowBus, private readonly session: string, private readonly open: (query: string) => Promise<void>) {}
+  constructor(private readonly bus: WindowBus, private readonly session: string, private readonly underway: LinksUnderway, private readonly open: (query: string) => Promise<void>) {}
 
   start(): void {
     this.timer ??= setInterval(() => fireAndForget(this.poll(), 'prs: handed links'), LINK_TIMINGS.requestPollMs)
@@ -67,7 +67,8 @@ export class LinkReceiver implements vscode.Disposable {
   }
 
   private queue(fn: () => Promise<void>): void {
-    this.opening = this.opening.then(fn).catch((e) => log().warn(`prs: opening a handed link: ${e}`))
+    const before = this.opening
+    this.opening = this.underway.track(() => before.then(fn)).catch((e) => log().warn(`prs: opening a handed link: ${e}`))
   }
 
   dispose(): void {

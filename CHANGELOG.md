@@ -7,6 +7,8 @@
 - **A pull request could open at another one's commit** when two links were clicked together, or while VS Code fetched
   in the background: its files, its diff and its tour were then the other pull request's. Each fetch now has a ref of
   its own.
+- **Two links clicked together in a pull request's window**: the second was lost without a word when the first switched
+  the window. Now the first opens in a window of its own and both open.
 - **Write a tour of this PR**: clicking the pull request's link again while its tour is being written no longer changes
   the code under it, and Try again reads the pull request's commit again (it kept the old one and failed each time).
 
