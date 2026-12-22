@@ -18,7 +18,7 @@ import { recordOf, type ReviewStore } from './prRecords'
 import { forgetRecent } from './recents'
 import { PrView } from '../page/prView'
 import { LinkReceiver } from './linkRouting'
-import { LINK_TIMINGS, repoKeyOf, type OpenWindow, type WindowBus } from './windowRegistry'
+import { LINK_TIMINGS, LinksUnderway, repoKeyOf, type OpenWindow, type WindowBus } from './windowRegistry'
 import { openFolders } from './openFolders'
 import { closeStaleDiffs } from '../tour/diffView'
 import { PrTourController, type PrTourPorts } from '../tour/tourController'
@@ -40,6 +40,8 @@ export class ReviewWindow implements vscode.Disposable {
   private registered = false
   private heartbeat: NodeJS.Timeout | undefined
   private readonly links: LinkReceiver
+  /** The links being opened here (clicked or handed). */
+  private readonly underway = new LinksUnderway()
   /** When this window last had the focus (reuse mode switches the review window used last). */
   private focused = 0
   private readonly subs: vscode.Disposable[] = []
@@ -52,7 +54,7 @@ export class ReviewWindow implements vscode.Disposable {
     private readonly hosts: OpenPrDeps['hosts'],
   ) {
     this.view = new PrView(() => this.current, () => this.currentRecord())
-    this.links = new LinkReceiver(bus, session, (query) => openPrLink(query, this.openPrDeps(), true))
+    this.links = new LinkReceiver(bus, session, this.underway, (query) => openPrLink(query, this.openPrDeps(), true))
     if (vscode.window.state.focused) this.focused = Date.now()
     this.subs.push(vscode.window.onDidChangeWindowState((s) => {
       if (!s.focused) return
@@ -63,7 +65,7 @@ export class ReviewWindow implements vscode.Disposable {
 
   /** The /pr link `query` (clicked, or Open Pull Request…), opened from this window. */
   openLink(query: string): Promise<void> {
-    return openPrLink(query, this.openPrDeps())
+    return this.underway.track(() => openPrLink(query, this.openPrDeps()))
   }
 
   /** What opening a link needs of this window. */
@@ -74,6 +76,7 @@ export class ReviewWindow implements vscode.Disposable {
       session: this.session,
       hosts: this.hosts,
       takeHere: (wt) => this.takeHere(wt),
+      othersOpening: () => this.underway.others,
       writing: () => (this.current?.writing ? this.current.intent.pr : undefined),
     }
   }

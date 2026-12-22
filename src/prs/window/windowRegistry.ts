@@ -84,6 +84,22 @@ export function targetWindow(windows: readonly OpenWindow[], o: { repoKey: strin
   return [...windows].filter((w) => w.repoKey === o.repoKey).sort((a, b) => (b.focused ?? 0) - (a.focused ?? 0) || b.at - a.at)[0]
 }
 
+/**
+ * The links this window is opening, from the click (or its hand-off) until each is open. Switching the window to another
+ * folder reloads it: whatever else it was opening is gone without a word. So only the last one may switch it.
+ */
+export class LinksUnderway {
+  private n = 0
+  /** Another link than the one asking is being opened here, or waits for its turn. */
+  get others(): boolean { return this.n > 1 }
+
+  /** `open` counted from now (it may wait for its turn first) until it settles. */
+  async track<T>(open: () => Promise<T>): Promise<T> {
+    this.n++
+    try { return await open() } finally { this.n-- }
+  }
+}
+
 // ---------- requests ----------
 
 /** A link handed to another window. */

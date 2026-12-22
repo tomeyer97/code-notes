@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { openWindows, repoKeyOf, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, targetWindow, LINK_TIMINGS, type OpenWindow } from '../src/prs/window/windowRegistry'
+import { LinksUnderway, openWindows, repoKeyOf, sayClosed, sayClosedNow, sayOpen, sendRequest, takeRequest, taken, targetWindow, LINK_TIMINGS, type OpenWindow } from '../src/prs/window/windowRegistry'
 import { forgetRecord, isDone, keepRecord, readRecord, recordOf, ReviewStore } from '../src/prs/window/prRecords'
 import { intentOf } from '../src/prs/window/intent'
 
@@ -100,4 +100,16 @@ test('the store: GitHub\'s word kept in the record; a done pull request is not a
     assert.deepEqual((await st.refresh('/wt/shop-pr-1'))?.title, 'Refunds')
     assert.deepEqual(asked, [1], 'merged: not asked again')
   } finally { fs.rmSync(s, { recursive: true, force: true }) }
+})
+
+test('links underway in a window: only the last one may switch it (a switch reloads the window: the others would be lost)', async () => {
+  const u = new LinksUnderway(), said: string[] = []
+  let first!: () => void
+  const a = u.track(async () => { await new Promise<void>((r) => { first = r }); said.push(`a ${u.others}`) })
+  const b = u.track(async () => { await a; said.push(`b ${u.others}`) })
+  first()
+  await Promise.all([a, b])
+  assert.deepEqual(said, ['a true', 'b false'])
+  await assert.rejects(u.track(async () => { throw new Error('x') }))
+  await u.track(async () => { assert.equal(u.others, false, 'a failed one is not underway any more') })
 })

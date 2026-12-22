@@ -23,6 +23,9 @@ import { tourShape, UNKNOWN_CHANGE_STEPS } from '../tour/tourShape'
 import { depsMissing } from '../open/depsCheck'
 import { writePrTour } from './writePrTour'
 
+/** Why a tour was not written: the worktree was put at another commit under it. */
+const MOVED = 'the code changed while it was being written'
+
 export class PrPage {
   private offer: PrOffer | undefined
   private change: PrChange | undefined
@@ -150,15 +153,22 @@ export class PrPage {
     }
   }
 
+  /** The worktree moved since the page was built (new commits): the page and the change to write about, built again. */
+  private async atHead(): Promise<void> {
+    if (this.built && this.change && (await headOf(this.ctx.worktree)) !== this.change.ref.head) await this.build(this.built)
+  }
+
   /** One run of Claude Code: undefined when it is over (the tour opened, the person stopped it, or it can't start),
    *  else why it failed. */
   private async writeOnce(): Promise<string | undefined> {
+    if (this.shownWriting || this.writingNow) return undefined
+    await this.atHead()
     const folder = this.ctx.folder, change = this.change
-    if (!folder || !change || this.shownWriting) return undefined
+    if (!folder || !change) return undefined
     this.setState({ kind: 'writing' })
     this.writingNow = true
     const out = await writePrTour(folder, change, this.ctx.personalFile, this.skillFolder()).finally(() => { this.writingNow = false })
-    if (out.kind === 'failed') return out.why
+    if (out.kind === 'failed') return (await headOf(this.ctx.worktree)) === change.ref.head ? out.why : MOVED
     if (out.kind !== 'written') {
       this.setState(undefined)
       return undefined
@@ -171,7 +181,7 @@ export class PrPage {
   private async tryAgain(why: string): Promise<boolean> {
     this.ctx.say(`the tour was not written: ${why}`)
     this.setState({ kind: 'failed' })
-    return !!(await showError('Couldn\'t write the tour.', 'Try again'))
+    return !!(await showError(why === MOVED ? `Couldn't write the tour: ${MOVED}.` : 'Couldn\'t write the tour.', 'Try again'))
   }
 
   /** The code-journey skill's folder to name in a copied prompt: the one Claude Code would use, else the extension's. */
@@ -183,6 +193,7 @@ export class PrPage {
   /** Copy the prompt: for any agent, naming the change, the skill by its path and where to save the tour: that file,
    *  to watch for (undefined: nothing copied). */
   async copy(): Promise<string | undefined> {
+    await this.atHead()
     if (!this.change) return undefined
     const output = this.ctx.personalFile
     await vscode.env.clipboard.writeText(copyPrompt({ ...this.change, output, skill: this.skillFolder(), cwd: this.ctx.worktree }))

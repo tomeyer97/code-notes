@@ -24,7 +24,7 @@ import { folderUri, isOpenHere, openFolders } from '../window/openFolders'
 import { forgetRecent } from '../window/recents'
 import {
   checkedOutHere, dirtyQuestion, hostQuestion, keepButton, NEW_WINDOW, notOpened, ON_GITHUB, OPEN_THERE, openedNotice, openingTitle,
-  ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, SWITCH_ANYWAY, switchQuestion, writingQuestion,
+  ownCheckoutQuestion, REVIEW_WORKTREE, SAVE_AND_SWITCH, stillWriting, SWITCH_ANYWAY, switchQuestion, writingQuestion,
 } from './openTexts'
 import { recordOf, type ReviewStore } from '../window/prRecords'
 import { linkWithGitHub, type PrInfo } from '../prInfo'
@@ -43,6 +43,8 @@ export interface OpenPrDeps {
   takeHere(worktree: string): Promise<void>
   /** Hosts other than github.com the person said yes to. */
   hosts: { known(host: string): boolean; approve(host: string): Thenable<void> }
+  /** Other links are being opened in this window (switching it would lose them). */
+  othersOpening(): boolean
   /** The pull request whose tour is being written in this window, if any (switching away would stop it). */
   writing?(): number | undefined
 }
@@ -131,12 +133,18 @@ async function mayLeave(l: PrLink, deps: OpenPrDeps): Promise<'reuse' | 'new' | 
 const saveAll = async () => (await vscode.workspace.saveAll(true)) && !vscode.workspace.textDocuments.some((d) => d.isDirty)
 
 /** Opens the worktree: here (it is this window's folder), in this window instead of its own pull request (one
- *  review window per repository; unsaved files asked about first), or in its own window (VS Code focuses the window
- *  that has it open already). */
+ *  review window per repository; unsaved files asked about first; never while it is opening other links), or in its
+ *  own window (VS Code focuses the window that has it open already). */
 async function openWindow(l: PrLink, wt: PrWorktree, deps: OpenPrDeps): Promise<void> {
   if (isOpenHere(wt.path)) return deps.takeHere(wt.path)
-  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) ? await mayLeave(l, deps) : 'new'
+  const reuse = windowMode() === 'reuse' && (await isReviewWindowOf(l, deps)) && !deps.othersOpening() ? await mayLeave(l, deps) : 'new'
   if (!reuse) return
+  // A link clicked while the question was open: it would be lost with this window's reload.
+  return openInWindow(wt, deps.othersOpening() ? 'new' : reuse)
+}
+
+/** The worktree's folder in this window, or in a window of its own. */
+async function openInWindow(wt: PrWorktree, reuse: 'reuse' | 'new'): Promise<void> {
   await vscode.commands.executeCommand('vscode.openFolder', folderUri(wt.path), reuse === 'reuse' ? { forceReuseWindow: true } : { forceNewWindow: true })
   // A window already open on it is only focused: it doesn't take it off Open Recent again itself.
   if (reuse === 'new') forgetRecent(wt.path)
@@ -234,6 +242,11 @@ export async function openPrLink(query: string, deps: OpenPrDeps, handed = false
   const l = parsed.link
   if (!(await hostAllowed(l, deps))) return
   if (!handed && (await handOff(l, query, deps.bus, deps.session))) return
+  // Its tour is being written in this window: moving the worktree now would change the code under it.
+  if (deps.writing?.() === l.pr && (await isReviewWindowOf(l, deps, true))) {
+    fireAndForget(vscode.window.showInformationMessage(stillWriting(l.pr)), 'pull request: being written')
+    return
+  }
   try {
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: openingTitle(l) }, () => openPr(l, deps, handed))
   } catch (e) {

@@ -39,7 +39,7 @@ on **Add Anyway**. A workflow already there is opened, never overwritten, and no
 may be their work in progress): a missing `.gitattributes` line is asked about ("Add a .gitattributes line (shared
 tours collapsed on GitHub)?", **Add**), or named in Update's message; when its pin (`uses:` at
 another ref than this version; a `# v<version>` comment after a commit counts), its triggers or its permissions are
-not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.28.0),
+not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.28.1),
 triggers and permissions, and adds a .gitattributes line (shared tours collapsed on GitHub)." **Update** replaces only those (the `on:` and `permissions:` blocks, the pin moved to
 `v<version>`), keeps the job, its name and its `with:` inputs, and says what it changed. An older grant of
 `checks: write` alone doesn't count as out of date (harmless, unused). A pin to a commit is kept (its new sha can't be
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v0.28.0
+      - uses: tomeyer97/code-notes/action@v0.28.1
 ```
 
 **When it runs**: when a pull request opens, reopens or is marked ready for review, and on a push to a branch that
@@ -259,7 +259,8 @@ it on when another window should act on it:
 5. **Open** it: in this window when it is the worktree's, in the review window (switched to it; a tour being written
    there is asked about first, "A tour of #1 is being written. Switching this window to #2 stops it.", **Switch
    Anyway** / **Open in a New Window**; then unsaved files, "Switch this window to pull request #2?", **Save and
-   Switch** / **Open in a New Window**; a cancel says the pull request wasn't opened), or in a new window. A window handed a link whose worktree folder
+   Switch** / **Open in a New Window**; a cancel says the pull request wasn't opened), or in a new window (also while this window is still opening another
+   link: switching reloads it, and that link would be lost). A window handed a link whose worktree folder
    was deleted makes it again before it is brought to the front.
    The window picks up the intent from a small pending file (`pr-intents/<hash of the worktree path>.json`: repo, pr,
    head, branch, base, author, host, fork, a notice to show, created at), read and deleted when it starts; older than

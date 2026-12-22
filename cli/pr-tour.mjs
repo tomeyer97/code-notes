@@ -901,7 +901,7 @@ function coverage(journey, changes) {
 }
 
 // cli/pr-tour/version.ts
-var VERSION = true ? "0.28.0" : "0.0.0";
+var VERSION = true ? "0.28.1" : "0.0.0";
 
 // cli/pr-tour/main.ts
 var EXIT = { ok: 0, failed: 2 };

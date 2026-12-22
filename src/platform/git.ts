@@ -110,6 +110,24 @@ export function gitTry(cwd: string, args: string[], limits: GitLimits = {}): Pro
   }))
 }
 
+/** A name no other fetch uses, in this window or another. */
+let fetches = 0
+const fetchRef = () => `refs/code-notes/fetch/${process.pid}-${Date.now().toString(36)}-${++fetches}`
+
+/**
+ * Fetches `ref` (a full ref name) of `remote`: git's outcome, its `out` the fetched commit. Never read from FETCH_HEAD:
+ * that is one file per checkout, and another window, or VS Code's own background fetch, may write it before it is read
+ * (a pull request then opened at another one's commit). The commit comes through a ref of this call's own, removed after.
+ */
+export async function fetchCommit(cwd: string, remote: string, ref: string): Promise<GitResult> {
+  const limits = noHooks(NETWORK_GIT), mine = fetchRef()
+  const fetched = await gitTry(cwd, ['fetch', '--no-tags', '--', remote, `+${ref}:${mine}`], limits)
+  if (!fetched.ok) return fetched
+  const commit = await gitTry(cwd, ['rev-parse', '--verify', `${mine}^{commit}`])
+  await gitTry(cwd, ['update-ref', '-d', mine], limits)
+  return commit
+}
+
 /** The repository at `dir` has commit `sha` (false for none, or anything that is no commit). */
 export async function hasCommit(dir: string, sha: string | undefined): Promise<boolean> {
   return !!sha && (await gitTry(dir, ['cat-file', '-e', `${sha}^{commit}`])).ok
