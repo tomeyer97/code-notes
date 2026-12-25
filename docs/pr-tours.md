@@ -39,7 +39,7 @@ on **Add Anyway**. A workflow already there is opened, never overwritten, and no
 may be their work in progress): a missing `.gitattributes` line is asked about ("Add a .gitattributes line (shared
 tours collapsed on GitHub)?", **Add**), or named in Update's message; when its pin (`uses:` at
 another ref than this version; a `# v<version>` comment after a commit counts), its triggers or its permissions are
-not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.28.1),
+not this version's, one line names which: "pr-tour.yml is out of date. Update changes its pin (v0.26.0 → v0.29.0),
 triggers and permissions, and adds a .gitattributes line (shared tours collapsed on GitHub)." **Update** replaces only those (the `on:` and `permissions:` blocks, the pin moved to
 `v<version>`), keeps the job, its name and its `with:` inputs, and says what it changed. An older grant of
 `checks: write` alone doesn't count as out of date (harmless, unused). A pin to a commit is kept (its new sha can't be
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v0.28.1
+      - uses: tomeyer97/code-notes/action@v0.29.0
 ```
 
 **When it runs**: when a pull request opens, reopens or is marked ready for review, and on a push to a branch that
