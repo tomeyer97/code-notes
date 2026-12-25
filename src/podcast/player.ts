@@ -28,6 +28,7 @@ import { remapTime, resumeTime } from './resume'
 import { Session } from './session'
 import { ListenStatusItem } from './statusItem'
 import { PodcastStore } from './store'
+import { watchTourPodcasts } from './watchTours'
 
 export type { TimeReport } from './reportClock'
 export { SEEK_SETTLE_MS } from './follow'
@@ -110,6 +111,7 @@ export class Podcasts implements vscode.Disposable {
     this.subs.push(
       this.statusItem, this.host, this.host.listen.register(), this.camera, this.follow, this.marks, this.failed, this.whyAsked,
       ports.journeys.onDidChange(scan),
+      ...watchTourPodcasts(scan),
       ports.mapPanel.setPodcast({
         episodeFor: (lj, toUri) => { this.host.panelShows(lj); return this.episodeFor(lj, toUri) },
         stateFor: (lj) => this.stateFor(lj),
@@ -282,11 +284,12 @@ export class Podcasts implements vscode.Disposable {
     }
   }
 
-  /** The journey after `lj` (in the Journeys view's order) with a podcast that plays: the end's "Next journey". */
+  /** The journey after `lj` (in the Journeys view's order) with a podcast that plays: the end's "Next journey" (none
+   *  after a pull request's tour: it is not one of them). */
   private nextOf(lj: LoadedJourney): LoadedJourney | undefined {
     const all = this.ports.journeys.all()
     const i = all.findIndex((x) => x.key === lj.key)
-    return all.slice(i + 1).find((x) => this.has(x))
+    return i < 0 ? undefined : all.slice(i + 1).find((x) => this.has(x))
   }
 
   /** What the panel's remote draws for `lj` right after its episode: the audio's own state when the host has it, else
@@ -628,7 +631,7 @@ export class Podcasts implements vscode.Disposable {
     // The journey here has a podcast that can't be played: why, not another journey's.
     const broken = candidates.find((x) => x && this.library.brokenOf(x.key))
     if (broken) { this.cantPlay(broken); return undefined }
-    const all = this.ports.journeys.all().filter((x) => this.has(x))
+    const all = this.ports.journeys.withPodcasts().filter((x) => this.has(x))
     if (!all.length) { vscode.window.setStatusBarMessage(NO_PODCAST_HERE, 3000); return undefined }
     // Walking another journey: asked, never switched silently.
     const walking = this.tour.touring() ? this.tour.tourJourney() : undefined

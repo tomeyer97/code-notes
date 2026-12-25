@@ -4,6 +4,7 @@ import { parseJourney } from '../core/format/journeyModel'
 import { folderName, folderSetting } from '../notes/notesFolder'
 import { jsonFilesIn, jsonName, readText, watchJsonFiles } from '../platform/jsonFolder'
 import { LoadedJourney, carryPositions, writtenAt } from './steps'
+import { SHARED_TOURS_DIR } from '../core/ownFiles'
 import { pathIn, settingFolder } from '../core/paths'
 import { isPodcastFile } from '../core/format/podcast/model'
 import { fireAndForget } from '../platform/run'
@@ -16,6 +17,13 @@ import { SHOWING_LAST_GOOD, classifyUnreadable, invalidRow } from './fileStates'
 /** Where journeys are committed (codeNotes.journeys.folder, default `journeys`), relative to the workspace folder. */
 export function journeysFolderName(): string {
   return settingFolder(folderSetting('journeys.folder', 'journeys'))
+}
+
+/** The folders podcasts and their audio are in, in every workspace folder: beside the journeys, and beside the shared
+ *  tours of pull requests. A webview that plays them must be allowed to load from these. */
+export function podcastFolders(): vscode.Uri[] {
+  const rels = [...new Set([journeysFolderName(), `${folderName()}/journeys`, SHARED_TOURS_DIR])]
+  return (vscode.workspace.workspaceFolders ?? []).flatMap((f) => rels.map((rel) => vscode.Uri.joinPath(f.uri, rel)))
 }
 
 /** A journey file that was never readable: a dimmed row in the list says why. */

@@ -60,7 +60,7 @@ export class CheckTours {
       return undefined
     }
     const j = { ...parsed.value, id: pr?.id ?? checkTourId(branch) }
-    const lj: LoadedJourney = { key, folder, uri, j, at: writtenAt(j), check: { branch }, ...(pr ? { pr: pr.of } : {}) }
+    const lj: LoadedJourney = { key, folder, uri, j, at: writtenAt(j), check: { branch }, writtenId: parsed.value.id, ...(pr ? { pr: pr.of } : {}) }
     if (prev) carryPositions(prev.lj, lj)
     this.tours.set(key, { lj, text })
     await this.ports.locate(lj)

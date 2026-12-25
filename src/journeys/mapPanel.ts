@@ -6,7 +6,7 @@ import { escapeHtml } from '../core/escape'
 import { WebviewChannel } from '../webview/channel'
 import { fileName } from '../platform/jsonFolder'
 import { LoadedJourney } from './steps'
-import { journeysFolderName } from './journeys'
+import { podcastFolders } from './journeys'
 import { folderName } from '../notes/notesFolder'
 import { fireAndForget } from '../platform/run'
 import { STATE, StateStore } from '../platform/state'
@@ -198,11 +198,7 @@ export class MapPanel implements vscode.Disposable {
   }
 
   private options(): vscode.WebviewPanelOptions & vscode.WebviewOptions {
-    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, ...PAGES_DIR), vscode.Uri.joinPath(this.extensionUri, 'out', 'vendor')]
-    // A podcast's audio: next to its journey, in the journeys folders (and below them).
-    for (const f of vscode.workspace.workspaceFolders ?? []) {
-      for (const rel of new Set([journeysFolderName(), `${folderName()}/journeys`])) roots.push(vscode.Uri.joinPath(f.uri, rel))
-    }
+    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, ...PAGES_DIR), vscode.Uri.joinPath(this.extensionUri, 'out', 'vendor'), ...podcastFolders()]
     // Ctrl+F finds words in the map and the storyline.
     return { enableScripts: true, enableFindWidget: true, localResourceRoots: roots, retainContextWhenHidden: true }
   }

@@ -55,12 +55,12 @@ test('every setting that picks what runs, its model or its skills is ignored fro
 
 /**
  * The words the menus' `when` clauses look for in a comment thread's and a tree row's contextValue (flags joined by
- * `;`), in one list. They come from src/threads/sync.ts (threads), src/sidebar/rowItems.ts and journeyRows.ts (rows);
+ * `;`), in one list. They come from src/threads/sync.ts (threads), src/sidebar/rowItems.ts, journeyRows.ts and src/prs/page/prView.ts (rows);
  * no code writes `stepAsk`, nor `check` on a row, today.
  */
 const CONTEXT_WORDS: Record<string, string[]> = {
   commentThread: ['asking', 'check', 'concern', 'open', 'resolved', 'stepAsk', 'todo'],
-  viewItem: ['asking', 'broken', 'check', 'hidden', 'journey', 'known', 'named', 'note', 'open', 'podcast', 'replied', 'resolved', 'session', 'shown', 'stale', 'unread'],
+  viewItem: ['asking', 'broken', 'check', 'hidden', 'journey', 'known', 'named', 'note', 'open', 'podcast', 'replied', 'resolved', 'session', 'shown', 'stale', 'tour', 'unread'],
 }
 
 test('the menus look for known context words only', () => {
@@ -140,9 +140,11 @@ test('the inbox actions that need no row are in the palette; Reload Notes is in 
 })
 
 test('journey commands are in the palette only where there are journeys', () => {
-  for (const id of ['refreshJourney', 'playPodcast', 'sortJourneys', 'toggleAnimation']) {
+  for (const id of ['refreshJourney', 'sortJourneys', 'toggleAnimation']) {
     assert.deepEqual(menu('commandPalette', `codeNotes.${id}`).map((m) => m.when), ['codeNotes.hasJourneys'], id)
   }
+  // A pull request's tour can be listened to as well.
+  assert.deepEqual(menu('commandPalette', 'codeNotes.playPodcast').map((m) => m.when), ['codeNotes.hasJourneys || codeNotes.prHasTour'])
 })
 
 test('titles say what they do', () => {
@@ -224,4 +226,9 @@ test('settings read "Code Journeys" and their own names: one section per key pre
     for (const key of Object.keys(c.properties)) assert.equal(key.slice(0, key.lastIndexOf('.')), c.id, key)
   }
   assert.match(pkg.description, /pull request/, 'the description names what the badge on every pull request does')
+})
+
+test('the Listen view, where every podcast plays, is hidden by nothing but the lack of a podcast', () => {
+  const listen = Object.values(pkg.contributes.views as Record<string, { id: string; when?: string }[]>).flat().find((v) => v.id === 'codeNotes.listen')
+  assert.equal(listen?.when, 'codeNotes.listening', 'another condition (a pull request\'s window) leaves the audio nowhere to play')
 })

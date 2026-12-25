@@ -1,6 +1,6 @@
 // Listening to a journey: the podcast player (player.ts and its parts), its Listen view and the panel's player.
-// Started on first use, or once the workspace has journeys (a podcast sits next to its journey): a workspace without
-// journeys never loads it.
+// Started on first use, or once the workspace has a journey or a pull request's shared tour (a podcast sits next to
+// it): a workspace without either never loads it.
 import * as vscode from 'vscode'
 import { chord, STEP_PRIORITY, Steppers } from '../platform/chordKey'
 import { Cmd, HiddenCmd } from '../platform/commands'
@@ -31,7 +31,7 @@ export function activatePodcast(context: vscode.ExtensionContext, ports: Podcast
     return started
   }
   const whenStarted = (f: (p: Podcasts) => void) => { if (started) f(started); else waiting.push(f) }
-  const startWithJourneys = () => { if (!started && ports.journeys.all().length) player() }
+  const startWithJourneys = () => { if (!started && ports.journeys.withPodcasts().length) player() }
   context.subscriptions.push(
     ports.journeys.onDidChange(startWithJourneys),
     more.drafting((on) => { if (!started) return; if (on) started.hold('note'); else started.released('note') }),

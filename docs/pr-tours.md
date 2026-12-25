@@ -280,7 +280,7 @@ each opening its diff; Remove This Worktree once it is merged or closed). The pa
 "tour": **Show the PR Tour** (the tour or the page comes back after the panel was closed; asked for, so the panel
 shows even in a narrow window), **Write a Tour of This PR**, **Refresh the PR Tour**, **Close the PR Tour** (Show,
 Refresh and Close only while the pull request has a tour). The author-side understanding check (its sidebar section and status
-item) and the Listen section are not shown in a review window.
+item) is not shown in a review window. The Listen section comes, as in any window, while a podcast plays.
 
 **Code Journeys: Open Pull Request…** (any window) takes a number of the open folder's repository (`42`, `#42`) or a
 pull request's link (with or without `https://` and `www.`; a link to another page of a repository says so: "That's
@@ -323,6 +323,9 @@ PR comment's Action reads too, so the comment and the panel never disagree about
 2. **Your own**: (c) a personal tour in the extension's global storage,
    `pr-tours/<host>/<owner>/<name>/<number>.json`, never in the worktree.
 3. **None** (d): the pull request's page (below).
+
+The shared tour can have a podcast beside it (`<branch-slug>.podcast.json` and its audio, docs/podcast-format.md): its
+row in the sidebar shows how long it is and has ▶ Listen, and its panel has the player.
 
 A file that is there but can't be walked is passed over and said on the page, not only in the log: a newer format
 ("This PR's tour needs a newer Code Journeys · Update", Write then only a link; beside your own tour, under its header

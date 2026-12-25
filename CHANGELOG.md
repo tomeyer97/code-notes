@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A pull request's tour can be listened to.** A podcast next to the shared tour (`.code-notes/tours/<branch>.podcast.json`
+  and its audio) plays in the window the pull request's link opens: ▶ and its length on the tour's row in the Pull
+  Request section, the player in its panel, the code following the voice.
+
+### Fixed
+
+- **No podcast played in a pull request's window**: ▶ on a journey said "The Listen view could not be opened, so the
+  audio has nowhere to play."
+
 ## 0.28.1
 
 ### Fixed

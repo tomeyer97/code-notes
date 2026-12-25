@@ -13,11 +13,11 @@ import { freePort } from './integration/support/freePort'
 import { CHECK_AUTHOR, CHECK_BRANCH, makeCheckRepo, makeMainWorkspace, makeUntrustedWorkspace } from './integration/fixtures'
 
 test('suites: SUITES, argv and the older ONLY_<SUITE> add up, in the suites\' own order; none picks all', () => {
-  assert.deepEqual(selectedSuites({}), ['main', 'untrusted', 'check'])
+  assert.deepEqual(selectedSuites({}), ['main', 'untrusted', 'check', 'prWindow'])
   assert.deepEqual(selectedSuites({ SUITES: 'check,main' }), ['main', 'check'])
   assert.deepEqual(selectedSuites({ ONLY_MAIN: '1', ONLY_CHECK: '1' }), ['main', 'check'])
   assert.deepEqual(selectedSuites({ ONLY_UNTRUSTED: '1' }, ['check']), ['untrusted', 'check'])
-  assert.deepEqual(selectedSuites({}, ['--help']), ['main', 'untrusted', 'check'])
+  assert.deepEqual(selectedSuites({}, ['--help']), ['main', 'untrusted', 'check', 'prWindow'])
   assert.throws(() => selectedSuites({ SUITES: 'mian' }), /unknown suite mian/)
 })
 

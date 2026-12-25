@@ -27,6 +27,7 @@ export interface StepAt {
  * the tour of an understanding check (embedded in the check file `uri`), walked like any journey; the checks' tours
  * are kept apart from the journey files (checkTours.ts) and never listed with them. `pr`: a pull request's tour
  * (src/prs/), kept and walked like a check's tour: where it came from, and the pull request and head it records.
+ * `writtenId`: a tour's id as its file has it (it is walked under another, `j.id`); its podcast names that one.
  */
 export interface LoadedJourney {
   key: string
@@ -37,6 +38,7 @@ export interface LoadedJourney {
   readError?: string
   check?: { branch: string }
   pr?: PrTourOf
+  writtenId?: string
 }
 
 /** Where a pull request's tour came from (prs/tour/tourLookup.ts): the check file, the shared tour on the branch, or

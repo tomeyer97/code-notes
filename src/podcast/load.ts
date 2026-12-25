@@ -40,7 +40,8 @@ export async function readPodcast(lj: LoadedJourney, audioLength: AudioLength, r
   const raw = await readText(file)
   if (raw === undefined) return undefined
   const read = readPodcastText(raw)
-  const journey = journeyShapeOf(lj.j)
+  // A tour is walked under an id of its own: its podcast names the one in its file.
+  const journey = { ...journeyShapeOf(lj.j), id: lj.writtenId ?? lj.j.id }
   const audio = await audioOf(file, read.podcast)
   const ctx: PodcastContext = {
     journey,

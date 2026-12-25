@@ -7,6 +7,8 @@ import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { execFileSync } from 'child_process'
+import { sharedTourOf, SHARED_TOURS_DIR, slugOf } from '../../src/core/ownFiles'
+import { intentFile, intentOf } from '../../src/prs/window/intent'
 
 /** The repository's root (this file is compiled to out/test/integration/). */
 export const REPO_ROOT = path.resolve(__dirname, '../../..')
@@ -120,6 +122,64 @@ export const CHECK_BRANCH = 'feat/limits'
 export const CHECK_TOUR_BRANCH = 'feat/tour'
 /** Who made the fixture repository's commits (and is the git user while the suite runs). */
 export const CHECK_AUTHOR = { name: 'Ada', email: 'ada@example.com' }
+
+// ---------- a pull request's window ----------
+
+/** The pull request the prWindow suite's window is opened for (a host with no API: nothing is asked of GitHub). */
+export const PR_BRANCH = 'feat/greeting'
+export const PR = { host: 'git.example.com', repo: 'octo/hello', pr: 7 }
+
+/** A 25 s podcast at `file` (`<name>.podcast.json`) for steps "s1" and "s2" of the journey with id `id`; the tone is its audio. */
+function writeTwoStepPodcast(file: string, id: string): void {
+  const audio = `${path.basename(file, '.podcast.json')}.mp3`
+  const seg = (sid: string, at: object | null, start: number, end: number) => ({ id: sid, at, speaker: 'host', text: `Part ${sid}.`, start, end })
+  fs.copyFileSync(fixturePath('podcast/tone.mp3'), path.join(path.dirname(file), audio))
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1, title: id, journey: { id }, audio, duration: 40,
+    segments: [seg('intro', null, 0, 4.8), seg('one', { step: 's1' }, 5, 14.8), seg('two', { step: 's2' }, 15, 39)],
+  }))
+}
+
+/**
+ * The prWindow suite's workspace, a pull request's worktree: a commit on main, then PR_BRANCH with the change, a
+ * journey with a podcast ("greeting") and the shared tour with one beside it (its file's id: "tour"); another branch's
+ * tour, merged earlier, has a podcast there too.
+ */
+export function makePrWorktree(): string {
+  const ws = tempDir('code-notes-pr-')
+  const { name, email } = CHECK_AUTHOR
+  const g = (...a: string[]) => execFileSync('git', ['-c', `user.name=${name}`, '-c', `user.email=${email}`, ...a], { cwd: ws, encoding: 'utf8' }).trim()
+  g('init', '-q', '-b', 'main')
+  writeLines(path.join(ws, 'src', 'hello.ts'), ['export function hello() {', "  return 'hi'", '}'])
+  g('add', '-A')
+  g('commit', '-qm', 'hello')
+  g('checkout', '-qb', PR_BRANCH)
+  writeLines(path.join(ws, 'src', 'hello.ts'), ['export function hello(name: string) {', '  return greet(name)', '}'])
+  writeLines(path.join(ws, 'src', 'greet.ts'), ['export function greet(name: string) {', '  return `hello ${name}`', '}'])
+  const steps = [step('src/hello.ts', 1, 3, { id: 's1', title: 'hello() takes a name' }), step('src/greet.ts', 1, 3, { id: 's2', title: 'greet() says hello' })]
+  writeJourney(path.join(ws, 'journeys'), journey('greeting', steps, { title: 'Greeting' }))
+  writeTwoStepPodcast(path.join(ws, 'journeys', 'greeting.podcast.json'), 'greeting')
+  g('add', '-A')
+  g('commit', '-qm', 'greet by name')
+  const tours = path.join(ws, SHARED_TOURS_DIR)
+  const { host, repo, pr: number } = PR
+  writeJourney(tours, journey('tour', steps, { title: 'Greet by name', pr: { host, repo, number, head: g('rev-parse', 'HEAD') } }), slugOf(PR_BRANCH))
+  writeTwoStepPodcast(path.join(ws, sharedTourOf(PR_BRANCH).replace(/json$/, 'podcast.json')), 'tour')
+  writeJourney(tours, journey('tour', steps, { title: 'An older one', pr: { host, repo, number: 3, head: g('rev-parse', 'main') } }), 'feat-older')
+  writeTwoStepPodcast(path.join(tours, 'feat-older.podcast.json'), 'tour')
+  g('add', '-A')
+  g('commit', '-qm', 'tour')
+  return ws
+}
+
+/** Leaves in the profile what a clicked pull request link leaves for the window it opens on `ws` (window/intent.ts). */
+export function leavePrIntent(ws: string, userData: string): void {
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ws, encoding: 'utf8' }).trim()
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'))
+  const file = intentFile(path.join(userData, 'User', 'globalStorage', `${pkg.publisher}.${pkg.name}`.toLowerCase()), ws)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(intentOf({ ...PR, branch: PR_BRANCH, base: 'main' }, { worktree: ws, head, now: new Date() })))
+}
 
 /**
  * The check suite's workspace: examples/shop committed on main by CHECK_AUTHOR, then CHECK_BRANCH with the change

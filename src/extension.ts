@@ -102,7 +102,8 @@ async function compose(context: vscode.ExtensionContext) {
     refreshJourneyList, openPrLink: prs.openLink,
   })
   const podcast = activatePodcast(context, {
-    journeys: journeys.journeys, mapPanel: journeys.mapPanel, beats: codeLinks.beats, tour: tour.api, refreshJourneyList,
+    journeys: journeys.journeys, mapPanel: journeys.mapPanel, beats: codeLinks.beats, tour: tour.api,
+    refreshJourneyList: () => { refreshJourneyList(); prs.refreshList() },
   }, { steppers, drafting: notes.onDidChangeDrafting })
   const checkFeature = activateCheck(context, {
     store: notes.store, mapPanel: journeys.mapPanel, tour: tour.api, refreshJourneyList,

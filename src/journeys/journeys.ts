@@ -15,7 +15,7 @@ import { CheckTours } from './checkTours'
 import { keys } from './keys'
 import { whenThere } from './fileStates'
 
-export { journeysFolderName } from './repository'
+export { journeysFolderName, podcastFolders } from './repository'
 
 // The journeys feature's model, put together: the journey files (repository.ts), the checks' tours (checkTours.ts)
 // and where their steps are (stepLocator.ts), three objects with one job each. This hands what is read to the
@@ -71,6 +71,10 @@ export class Journeys implements vscode.Disposable {
   /** The journeys of the lists, lenses and search: never a check's tour (it is reached from the Check view).
    *  By title: an order that never jumps while journeys change. */
   all(): LoadedJourney[] { return [...this.files.values()].sort((a, b) => a.j.title.localeCompare(b.j.title)) }
+
+  /** The journeys a podcast may sit next to: the journey files, and a pull request's shared tour (committed on its
+   *  branch, so its podcast can be too; a tour of one's own is in the extension's storage). */
+  withPodcasts(): LoadedJourney[] { return [...this.all(), ...[...this.tours.values()].filter((lj) => lj.pr?.source === 'shared')] }
 
   byPos(key: string | undefined): LoadedJourney | undefined {
     return key ? [...this.list.values()].find((x) => posKey(x) === key) : undefined

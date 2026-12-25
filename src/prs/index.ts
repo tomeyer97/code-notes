@@ -42,6 +42,8 @@ export { pendingPrIntent } from './window/reviewWindow'
 export interface PrsFeature {
   /** The /pr link's query: the pull request opened in its worktree's window. */
   openLink(query: string): Promise<void>
+  /** The Pull Request section drawn again (its tour's podcast came, went, or plays). */
+  refreshList(): void
   /** Everything is shown: the tour of the pull request this window was opened for (if it was) opens, or is offered. */
   showTour(): Promise<void>
 }
@@ -93,6 +95,7 @@ export function activatePrs(context: vscode.ExtensionContext, ports: Omit<PrTour
   })
   return {
     openLink: (query) => win.openLink(query),
+    refreshList: () => win.view.refresh(),
     showTour: () => win.showWhenReady(mine),
   }
 }
