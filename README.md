@@ -108,7 +108,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: tomeyer97/code-notes/action@v0.28.1
+      - uses: tomeyer97/code-notes/action@v0.29.0
 ```
 
 > **Roll out.** Cost: one short job per pull request, plus one when the tour changes; no model, no server, no secret. A
