@@ -8,7 +8,7 @@ import * as os from 'os'
 import { spawn } from 'child_process'
 import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron'
 import { connectCdp } from './connectCdp'
-import { REPO_ROOT, fixturePath, makeCheckRepo, makeMainWorkspace, makeUntrustedWorkspace } from './fixtures'
+import { REPO_ROOT, fixturePath, leavePrIntent, makeCheckRepo, makeMainWorkspace, makePrWorktree, makeUntrustedWorkspace } from './fixtures'
 import { writeSlowGit, SLOW_GIT_MARKER } from '../helpers/slowGit'
 import { freePort } from './support/freePort'
 import { ENV_HELP, SuiteName, selectedSuites, testEnv } from './support/testEnv'
@@ -130,6 +130,12 @@ const SUITES: Suite[] = [
     workspace: makeCheckRepo, settings: ROOMY_EDITOR,
     env: (_ws, userData) => ({ CODE_NOTES_SHOTS: testEnv.shots ?? '', CODE_NOTES_SLOW_GIT: slowGit(userData) }),
     failOn: { treeErrors: false, consoleErrors: true },
+  },
+  {
+    name: 'prWindow', covers: 'prWindow.ts: the window a pull request link opens, its tour and their podcasts', tests: 'prWindow.js',
+    workspace: makePrWorktree, settings: ROOMY_EDITOR,
+    env: (ws, userData) => { leavePrIntent(ws, userData); return {} },
+    failOn: { treeErrors: true, consoleErrors: true },
   },
 ]
 

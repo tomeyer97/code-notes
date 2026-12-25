@@ -3,7 +3,7 @@
 // (some are set while the suite runs, e.g. FAKE_CLAUDE_LOG). No VS Code API here: run.ts and the unit tests use it.
 
 /** The suites run.ts can start, in the order they run when none is picked. */
-export const SUITE_NAMES = ['main', 'untrusted', 'check'] as const
+export const SUITE_NAMES = ['main', 'untrusted', 'check', 'prWindow'] as const
 export type SuiteName = (typeof SUITE_NAMES)[number]
 
 type Env = Record<string, string | undefined>

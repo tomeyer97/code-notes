@@ -3,16 +3,19 @@
 // the author's), its changed files (each opens its diff), and Remove This Worktree once it is merged or closed.
 import * as path from 'path'
 import * as vscode from 'vscode'
+import { clock } from '../../core/clock'
 import { NEEDS_NEWER } from '../../core/prTour'
+import type { LoadedJourney } from '../../journeys/steps'
 import { Cmd } from '../../platform/commands'
 import type { PrTourController } from '../tour/tourController'
-import { stepCount, tourName } from '../tour/tourLookup'
+import { stepCount, tourName, type FoundTour } from '../tour/tourLookup'
 import { isDone, type PrRecord } from '../window/prRecords'
 import { prRowLabel } from '../prVocab'
 
 export const PR_VIEW = 'codeNotes.pullRequest'
 
-type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]> }
+/** `kind` and `lj`: the tour with a podcast, as Listen to Journey takes a row (tour/pick.ts journeyRefOf). */
+type Row = { item: vscode.TreeItem; kids?: () => Promise<Row[]>; kind?: 'journey'; lj?: LoadedJourney }
 
 /** Show the PR Tour's argument: none, the tour shown (or the page); OTHER_TOUR, the other tour instead. */
 export interface ShowPrArg { which: 'other' }
@@ -57,9 +60,19 @@ export class PrView implements vscode.TreeDataProvider<Row>, vscode.Disposable {
     if (!shown) return newer.length ? newer : [this.tourRow('No tour yet', undefined, [])]
     const other = t.other
     return [
-      this.tourRow(tourName(shown, t.allTours), `${stepCount(shown)} steps · shown`, []),
+      this.shownRow(t, shown),
       ...(other ? [this.tourRow(tourName(other, t.allTours), `${stepCount(other)} steps`, [OTHER_TOUR])] : newer),
     ]
+  }
+
+  /** The tour shown; with a podcast that plays: its length, and ▶ Listen on the row. */
+  private shownRow(t: PrTourController, shown: FoundTour): Row {
+    const pod = t.podcast
+    const length = pod ? ` · ♪ ${clock(pod.duration ?? 0)}` : ''
+    const row = this.tourRow(tourName(shown, t.allTours), `${stepCount(shown)} steps${length} · shown`, [])
+    if (!pod) return row
+    row.item.contextValue = 'tour;podcast'
+    return { ...row, kind: 'journey', lj: pod.lj }
   }
 
   private tourRow(label: string, description: string | undefined, args: ShowPrArgs): Row {

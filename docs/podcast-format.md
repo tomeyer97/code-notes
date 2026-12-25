@@ -21,7 +21,19 @@ journeys/
   place-order.mp3             the audio (any name: `audio` says which)
 ```
 
-`audio` is a path relative to the podcast file. It must be inside the journeys folder (or a folder under it): the
+A pull request's shared tour can have one too, beside it and named like it (`journey.id`: the `id` in the tour's file):
+
+```
+.code-notes/tours/
+  feat-greeting.json            the tour of the pull request from feat/greeting
+  feat-greeting.podcast.json    its podcast
+  feat-greeting.mp3             the audio
+```
+
+It plays in the window the pull request's link opens. Your own tour, and your refreshed copy of the author's, have none:
+they are kept outside the repository.
+
+`audio` is a path relative to the podcast file. It must be in the podcast file's folder (or a folder under it): the
 panel can only load files from there, so a path that leaves it (`../x.mp3`), an absolute path or a URL is refused
 ("audio must be in the journeys folder (got ../x.mp3)"). mp3 plays in VS Code (tested); so do ogg/opus and wav. The
 Listen view loads the file whole before it plays (it is held in memory while it is loaded), so seeking works wherever
@@ -29,7 +41,7 @@ VS Code runs: in the browser and in remote windows a webview's files are served 
 streamed file can't be sought in.
 
 A journey with a podcast has ▶ Listen on its row in the Journeys view (and its length, "♪ 12:47"), and its panel has
-the player at the bottom.
+the player at the bottom. A tour with one has them on its row in the Pull Request section, and in its panel.
 
 ## The file
 

@@ -28,7 +28,7 @@ function snapshot(p: Podcasts, ports: Pick<PodcastPorts, 'journeys' | 'mapPanel'
   const id = (key: string) => ports.journeys.list.get(key)?.j.id ?? key
   const { session, follow, host, camera, statusItem } = p
   return {
-    journeys: ports.journeys.all().filter((x) => p.has(x)).map((x) => x.j.id),
+    journeys: ports.journeys.withPodcasts().filter((x) => p.has(x)).map((x) => x.j.id),
     session: lj?.j.id,
     t: p.sessionTime,
     playing: session.playing,

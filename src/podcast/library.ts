@@ -75,7 +75,7 @@ export class PodcastLibrary {
 
   private async readAll(): Promise<{ lj: LoadedJourney; read: PodcastRead }[]> {
     const out: { lj: LoadedJourney; read: PodcastRead }[] = []
-    for (const lj of this.journeys().all()) {
+    for (const lj of this.journeys().withPodcasts()) {
       const read = await readPodcast(lj, (u, size) => this.audioLen.get(audioKey(u, size)), this.journeys().renames(lj))
       if (read) out.push({ lj, read })
     }
@@ -108,7 +108,8 @@ export class PodcastLibrary {
     }
   }
 
-  /** Podcast files in the journeys folders that no journey reads: why each is ignored, in the output (once). */
+  /** Podcast files in the journeys folders that no journey reads: why each is ignored, in the output (once). Not in
+   *  the shared tours' folder: other pull requests' tours, and their podcasts, stay there once merged. */
   private async strays(): Promise<void> {
     const all = this.journeys().all()
     const dirs = new Map(all.map((lj) => { const d = vscode.Uri.joinPath(lj.uri, '..'); return [d.toString(), d] }))

@@ -90,6 +90,13 @@ export class PrTourController implements PrTourPanel, vscode.Disposable {
 
   /** The tour shown, if any. */
   get shownTour(): FoundTour | undefined { return this.state.tour }
+  /** The podcast of the tour shown, when it has one that plays: the tour as the ▶ takes it, and its length (s). */
+  get podcast(): { lj: LoadedJourney; duration?: number } | undefined {
+    const { lj } = this.state
+    if (!lj) return undefined
+    const status = this.ports.tour.podcast()?.status(lj)
+    return status?.state === 'ok' ? { lj, duration: status.duration } : undefined
+  }
   /** The author's tour is there but needs a newer Code Journeys (it is said beside yours, never dropped silently). */
   get newerAuthorTour(): boolean { return newerAuthorTour(this.tours) }
   /** The author's tour is there but can't be read (beside your own tour: said, never dropped silently). */

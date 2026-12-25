@@ -101,7 +101,7 @@
           "type": "webview",
           "id": "codeNotes.listen",
           "name": "Listen",
-          "when": "codeNotes.listening && !codeNotes.prWindow"
+          "when": "codeNotes.listening"
         }
       ]
     },
@@ -1259,6 +1259,11 @@
           "command": "codeNotes.playPodcast",
           "group": "inline@0",
           "when": "view == codeNotes.journeys && viewItem =~ /^journey.*;podcast($|;)/"
+        },
+        {
+          "command": "codeNotes.playPodcast",
+          "group": "inline@0",
+          "when": "view == codeNotes.pullRequest && viewItem =~ /^tour;podcast$/"
         }
       ],
       "commandPalette": [
@@ -1580,7 +1585,7 @@
         },
         {
           "command": "codeNotes.playPodcast",
-          "when": "codeNotes.hasJourneys"
+          "when": "codeNotes.hasJourneys || codeNotes.prHasTour"
         },
         {
           "command": "codeNotes.sortJourneys",

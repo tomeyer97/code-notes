@@ -14,8 +14,7 @@ import * as vscode from 'vscode'
 import type { FromListen, ToListen } from '../protocol/listen'
 import { PAGES_DIR, pageScript, webviewPage } from '../webview/page'
 import { WebviewChannel } from '../webview/channel'
-import { journeysFolderName } from '../journeys/journeys'
-import { folderName } from '../notes/notesFolder'
+import { podcastFolders } from '../journeys/journeys'
 import { setCtx } from '../platform/context'
 import { fireAndForget } from '../platform/run'
 
@@ -74,13 +73,9 @@ export class ListenView implements vscode.WebviewViewProvider, vscode.Disposable
     )
   }
 
-  /** The extension's media, and the journeys folders (a podcast's audio is next to its journey). */
+  /** The extension's media, and the folders podcasts are in. */
   private roots(): vscode.Uri[] {
-    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, ...PAGES_DIR)]
-    for (const f of vscode.workspace.workspaceFolders ?? []) {
-      for (const rel of new Set([journeysFolderName(), `${folderName()}/journeys`])) roots.push(vscode.Uri.joinPath(f.uri, rel))
-    }
-    return roots
+    return [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, ...PAGES_DIR), ...podcastFolders()]
   }
 
   private disposed(): void {
