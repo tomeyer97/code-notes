@@ -229,7 +229,10 @@ While it plays:
   down (nearer first, up before down; `nth` counts within the shifted lines), said once in the output; not found
   there either: the whole `lines` light (each line from its text, never its indentation). Lines past the end of the file: nothing.
 - A mark that lights while it plays and is off screen is scrolled to (centred), with column 1 kept in view: the code
-  scrolls right only when the mark starts past the right edge. One on screen never moves the editor.
+  scrolls right only when the mark runs past the right edge (of a long mark, its first 60 characters are shown).
+- A mark on a line already on screen but past the editor's right edge (or left of the view, after a scroll right)
+  scrolls the code sideways just enough to show it, without a wait; one near the line's start brings column 1 back.
+  One in view stays where it is.
   A reader looking around on their own (the follow lock) is never scrolled: marks still light where they are.
 - A mark in another file than the one on screen is a view change: it opens that file only once the view has been on
   screen at least `VIEW_HOLD_S` (8 s); sooner, it is skipped (the output says so at debug level).

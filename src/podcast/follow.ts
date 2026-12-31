@@ -23,6 +23,11 @@ import { viewFile, viewOf, viewTarget, withId } from './views'
 
 /** A scroll by the reader moves the first visible line at least this far (a resize or a fold moves it less). */
 const SCROLL_LINES = 3
+/** Scrolling sideways to a line near the editor's top or bottom, VS Code may also scroll up to this many lines (it
+ *  keeps the sticky scroll's lines clear)… */
+const NUDGE_LINES = 6
+/** …and reports it up to this long (ms) after. */
+const NUDGE_TAIL_MS = 400
 /** A seek's move waits this long for another seek (⏭ ⏭ pressed quickly: only the last target opens). */
 export const SEEK_SETTLE_MS = 250
 /** For this much audio after a seek (s) the code moves without a camera wait (the reader moved it). */
@@ -45,6 +50,8 @@ export class FollowLock implements vscode.Disposable {
   /** The extension's own moves in progress, and until when their late editor events still arrive (ms). */
   private ownMoves = 0
   private ownTail = 0
+  /** Sideways moves of the extension's in progress. */
+  private nudges = 0
   /** The first visible line of each editor where the extension last left it (to see a scroll: the reader's scroll
    *  is measured from there, so a slow scroll in small steps counts too). */
   private tops = new WeakMap<vscode.TextEditor, number>()
@@ -66,7 +73,7 @@ export class FollowLock implements vscode.Disposable {
         // The extension's own moves (and the first sight of an editor) set where it was left; the reader's scroll is
         // measured from there.
         if (was === undefined || !this.watching(e.textEditor)) { this.tops.set(e.textEditor, top); return }
-        if (Math.abs(top - was) < SCROLL_LINES) return
+        if (Math.abs(top - was) < (this.nudges ? NUDGE_LINES + 1 : SCROLL_LINES)) return
         this.tops.set(e.textEditor, top)
         this.readerMoved(e.textEditor, 'scrolled')
       }),
@@ -85,6 +92,22 @@ export class FollowLock implements vscode.Disposable {
     if (out instanceof Promise) return out.finally(done) as T
     done()
     return out
+  }
+
+  /**
+   * Runs `move`, the extension's sideways scroll of `e`: a scroll of a few lines meanwhile is its, a longer one is
+   * still the reader's (`asOurs` would miss that one: marks light often, each hiding the reader's scroll a while).
+   */
+  async sideways(e: vscode.TextEditor, move: () => Promise<void>): Promise<void> {
+    this.nudges++
+    try {
+      await move()
+      await new Promise((res) => setTimeout(res, NUDGE_TAIL_MS))
+    } finally {
+      this.nudges--
+      const top = e.visibleRanges[0]?.start.line
+      if (top !== undefined && this.locked) this.tops.set(e, top)
+    }
   }
 
   private ours(): boolean { return this.ownMoves > 0 || Date.now() < this.ownTail }

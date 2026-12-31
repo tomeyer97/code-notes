@@ -5,7 +5,7 @@ import * as vscode from 'vscode'
 import assert from 'assert'
 import { sleep, SCALE } from '../../helpers'
 import { ctx, tour } from '../context'
-import { CAM_FAR_LINE, Cue, FAR_MARKER, focusAt, LONG_CUES, LONG_S, LONG_SEGS, nearCue, WALK_CUES, WALK_FROM, writeCamJourney, writeLongJourney, writeWalkJourney, writeWideJourney } from './fixtures'
+import { CAM_FAR_LINE, Cue, FAR_MARKER, focusAt, LONG_CUES, LONG_S, LONG_SEGS, nearCue, SIDE_MARKER, WALK_CUES, WALK_FROM, writeCamJourney, writeLongJourney, writeWalkJourney, writeWideJourney } from './fixtures'
 import {
   AFTER_OWN_MOVE_MS, AFTER_SEEK_MS, closeAllButPanel, closePanel, listenTo, noChangeFor, openPanel, outlast, pause, play,
   podTest, seekTo, send, setListenCollapsed, startPlaying, toggle,
@@ -282,6 +282,22 @@ export const cameraTests = [
     const left = await scrollLeft('wide300')
     const view = await editorBox('wide300', FAR_MARKER)
     assert.ok(left > 0 && view.markLeft >= view.left && view.markLeft < view.right, `the mark's start is shown (scrollLeft ${left}, ${JSON.stringify(view)})`)
+    // The next marks are on lines on screen already: the lines stay, the code moves sideways. Near a line's start:
+    // back to column 1.
+    const top = ed.visibleRanges[0].start.line
+    const waits = pod().camera.waits.length
+    await podUntil('line 301 lit', () => litOn(301, true), 9000)
+    await podUntil('column 1 back', async () => (await scrollLeft('wide301')) === 0, 3000)
+    // Far right again: all of it in view, to its last character.
+    await podUntil('line 302 lit', () => litOn(302, true), 9000)
+    const inView = async () => {
+      const [a, b] = [await editorBox('wide302', SIDE_MARKER[0]), await editorBox('wide302', SIDE_MARKER.slice(-1))]
+      return b.scrollLeft > 0 && a.markLeft >= a.left && b.markLeft > 0 && b.markLeft < b.right
+    }
+    await podUntil('scrolled right to the mark', inView, 3000)
+    assert.equal(ed.visibleRanges[0].start.line, top, 'the lines stayed where they were')
+    assert.equal(pod().camera.waits.length, waits, 'no camera wait')
+    assert.equal(pod().follow, true, 'still following')
     await pause()
   }),
 
