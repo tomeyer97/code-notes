@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.1
+
+### Fixed
+
+- **Listen.** Code highlighted past the editor's right edge scrolls into view, also when its line is already on
+  screen; the code goes back to column 1 for the next highlight near a line's start.
+
 ## 0.29.0
 
 ### Added

@@ -8,7 +8,7 @@ import { showInCodeGroup, stepFileUri } from '../journeys/codeGroup'
 import type { MapPanel } from '../journeys/mapPanel'
 import type { LoadedJourney } from '../journeys/steps'
 import type { TourApi } from '../tour/api'
-import { revealKeepingIndent } from '../platform/reveal'
+import { revealKeepingIndent, revealSideways } from '../platform/reveal'
 import { fireAndForget } from '../platform/run'
 import { type Camera, cueText } from './camera'
 import { CUE_HORIZON_MS, CUE_LEAD_S } from './cameraRules'
@@ -38,6 +38,8 @@ export class MarkScheduler implements vscode.Disposable {
   /** Lights the next mark on time while playing. */
   private timer: NodeJS.Timeout | undefined
   private plans = new Map<string, PlannedMark[]>()
+  /** Counts the marks brought into view: a newer one ends the sideways scroll of the one before. */
+  private brought = 0
 
   constructor(log: vscode.LogOutputChannel, private readonly ports: MarkPorts, private readonly session: Session,
     private readonly library: PodcastLibrary, private readonly follow: Follow, private readonly camera: Camera) {
@@ -135,24 +137,31 @@ export class MarkScheduler implements vscode.Disposable {
   }
 
   /**
-   * A mark that just lit while it plays: on screen if it isn't (centred), never under a reader looking around (the
-   * follow lock); in another file, that file opens only when the plan lets it (the view hold). Leaving the view on
-   * screen is a camera move: the read time first, then the settle, unless the reader just sought.
+   * A mark that just lit while it plays: on screen if it isn't (centred; on a line on screen, sideways only), never
+   * under a reader looking around (the follow lock); in another file, that file opens only when the plan lets it (the
+   * view hold). Leaving the view on screen is a camera move: the read time first, then the settle, unless the reader
+   * just sought.
    */
   private async bring(p: PlannedMark, r: vscode.Range, doc: vscode.TextDocument): Promise<void> {
     const { lock } = this.follow
+    const mine = ++this.brought
     if (!lock.locked || !this.follow.drives()) { this.camera.lit(); return }
     const uri = doc.uri.toString()
     const shown = () => vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri && e.viewColumn !== this.ports.mapPanel().viewColumn)
     const ed = shown()
-    if (ed ? ed.visibleRanges.some((v) => v.contains(r.start) && v.contains(r.end)) : !p.opens) { this.camera.lit(); return }
+    const turn = this.follow.turn
+    if (ed ? ed.visibleRanges.some((v) => v.contains(r.start) && v.contains(r.end)) : !p.opens) {
+      this.camera.lit()
+      // visibleRanges says which lines are on screen, never which columns. No camera wait: the lines stay.
+      if (ed) await lock.sideways(ed, () => revealSideways(ed, r, () => lock.locked && this.follow.turn === turn && this.brought === mine))
+      return
+    }
     const from = ed ?? this.follow.narratedEditor()
     const where = (from && cueText(from, uri, r.start.line)?.text) ?? `→ ${p.file.split('/').pop()}`
     const key = this.session.key
     const onMap = !!key && this.library.get(key)?.episode.segments[this.seg]?.step === 0
     // The walk moved or the reader sought meanwhile (the read time, or VS Code slow to draw): this move is stale, and
     // finishing it would take the editor away from the code the walk just showed.
-    const turn = this.follow.turn
     const wanted = () => lock.locked && this.follow.turn === turn
     await this.camera.move(() => lock.asOurs(async () => {
       if (!wanted()) return

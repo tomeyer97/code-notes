@@ -260,9 +260,12 @@ export const writeWalkJourney = () => once('podwalk', () => {
 
 /** The text in the line of src/wide.ts whose first mark is far right (past column 260). */
 export const FAR_MARKER = 'FARMARK'
-/** src/wide.ts line `i` (1-based): its tag "/* wide<i> *\/", then 307 characters; line 300 has FAR_MARKER. */
-const wideLine = (i: number) => `/* wide${i} */ export const w${i} = '${'x'.repeat(240)}${i === 300 ? FAR_MARKER : 'yyyyyyy'}${'z'.repeat(60)}'`
-/** "podwide": src/wide.ts of long lines; marks on line 150 (a short match at column 15) and line 300 (FAR_MARKER). */
+/** The same on line 302, for a mark on a line already on screen; its last character is nowhere else in the file. */
+export const SIDE_MARKER = 'SIDEMAQ'
+/** src/wide.ts line `i` (1-based): its tag "/* wide<i> *\/", then 307 characters; line 300 has FAR_MARKER, 302 SIDE_MARKER. */
+const wideLine = (i: number) => `/* wide${i} */ export const w${i} = '${'x'.repeat(240)}${i === 300 ? FAR_MARKER : i === 302 ? SIDE_MARKER : 'yyyyyyy'}${'z'.repeat(60)}'`
+/** "podwide": src/wide.ts of long lines; marks on line 150 (a short match at column 15) line 300 (FAR_MARKER),
+ *  then, on screen with it, line 301 (a short match at column 15) and line 302 (SIDE_MARKER). */
 export const writeWideJourney = () => once('podwide', () => {
   writeLines(wsPath('src', 'wide.ts'), Array.from({ length: 320 }, (_, i) => wideLine(i + 1)))
   writeJourney(journeysDir(), journey('podwide', [step('src/wide.ts', 1, 5, { id: 'X1', title: 'wide one', scene: { actors: actors('wide()'), wires: [], beats: [
@@ -270,9 +273,11 @@ export const writeWideJourney = () => once('podwide', () => {
   ] } })], { title: 'Pod wide' }))
   writePodcast('podwide', 'Pod wide', [
     { ...seg('intro', null, 0, 3.8), text: 'Hello.' },
-    { ...seg('x1', { step: 'X1', beat: 1 }, 4, 38), text: 'This constant, and that far mark.', marks: [
+    { ...seg('x1', { step: 'X1', beat: 1 }, 4, 38), text: 'This constant, and that far mark. The next constant, and its far end.', marks: [
       { phrase: 'This constant', at: 3.5, lines: [150, 150], match: 'export const w150' },
       { phrase: 'that far mark', at: 6.5, lines: [300, 300], match: FAR_MARKER },
+      { phrase: 'The next constant', at: 12, lines: [301, 301], match: 'export const w301' },
+      { phrase: 'its far end', at: 16, lines: [302, 302], match: SIDE_MARKER },
     ] },
     { ...seg('outro', null, 38.2, 40), text: 'Bye.' },
   ])
